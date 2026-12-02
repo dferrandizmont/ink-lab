@@ -1,7 +1,7 @@
 # Politique de confidentialité d'Ink Lab
 
 
-Dernière mise à jour : 2026-11-20
+Dernière mise à jour : 2026-12-01
 
 Traduction de courtoisie. Seule la [version espagnole](https://inklab.mainshai.com/es/privacy/) fait foi.
 
@@ -31,8 +31,8 @@ gardons une copie dans Proton et répondons via Resend sans suivi des ouvertures
 Votre marque active, les packs et feutres que vous possédez, vos favoris, votre liste de souhaits, le niveau d'encre de
 vos feutres (plein, bientôt vide ou sec) et vos notes de recharge, les photos de vos échantillons réels, les couleurs
 personnelles que vous enregistrez pour vos feutres, vos palettes enregistrées, vos recettes de mélange et leurs photos,
-l'historique de vos derniers choix lors de l'association de couleurs, les entrées et les photos de votre journal, vos
-idées favorites et vues récemment, vos réglages, l'étape de l'accueil où vous vous êtes arrêté, la date de votre dernier
+l'historique de vos derniers choix lors de l'association de couleurs, les entrées et les photos de votre journal, les pages que vous
+coloriez dans « Essayer sur une page », vos idées favorites et vues récemment, vos réglages, l'étape de l'accueil où vous vous êtes arrêté, la date de votre dernier
 fichier de sauvegarde, les compteurs de l'avis dans la boutique et l'historique des erreurs (voir ci-dessous) sont
 enregistrés uniquement dans l'espace de stockage privé de l'application, sur votre appareil. Pour chaque couleur
 personnelle, seul son code hexadécimal est enregistré, jamais la photo dont vous l'avez tirée. Les catalogues des 15
@@ -48,13 +48,15 @@ aucun de nos serveurs.
 La sauvegarde système d'Android est **désactivée** pour cette application : elle exclut tous les fichiers de
 l'application de la sauvegarde dans le cloud et du transfert entre appareils, de sorte que ni vos réglages, ni votre
 clé, ni vos données, ni vos photos, ni l'historique des erreurs ne quittent le téléphone par ce biais. Sur
-iPhone, les préférences, le journal, les recettes de mélange, les photos conservées par l'application et l'historique
-des erreurs peuvent faire partie de la sauvegarde de l'appareil ou d'iCloud que vous gérez avec votre compte Apple : c'est un mécanisme d'Apple, sous votre contrôle, et non
-un transfert effectué par le développeur.
+iPhone, les préférences, le journal, les recettes de mélange, les photos conservées par l'application (y compris les
+pages que vous enregistrez dans le journal) et l'historique des erreurs peuvent faire partie de la sauvegarde de
+l'appareil ou d'iCloud que vous gérez avec votre compte Apple : c'est un mécanisme d'Apple, sous votre contrôle, et non
+un transfert effectué par le développeur. Le brouillon d'« Essayer sur une page » n'en fait pas partie : l'application
+l'exclut de cette sauvegarde.
 
 ### Appareil photo et galerie
-Ce n'est que lorsque vous utilisez « Associer », « À partir d’une photo » (dans « Palette ») ou « Ma couleur » (dans
-le détail d'un feutre), ou que vous ajoutez une photo à une entrée du « Journal » (dans « Idées »), à l'« Échantillon
+Ce n'est que lorsque vous utilisez « Associer », « À partir d’une photo » (dans « Palette »), « Ma couleur » (dans
+le détail d'un feutre) ou « Essayer sur une page », ou que vous ajoutez une photo à une entrée du « Journal » (dans « Idées »), à l'« Échantillon
 réel » d'un feutre ou à une recette de mélange, et que vous choisissez de prendre une photo ou d'en choisir une dans la
 galerie que l'application demande l'autorisation ou ouvre le sélecteur du système. La photo est décodée et analysée
 **sur votre téléphone** : elle n'est envoyée nulle part et n'est jamais transmise à un fournisseur d'IA ; sauf dans le
@@ -63,6 +65,7 @@ local. Dans « À partir d’une photo », ses couleurs principales sont extrait
 collection ; la photo n'est conservée en mémoire que pendant que vous consultez le résultat et, si vous enregistrez la
 palette, ce sont les codes des feutres qui sont enregistrés, jamais la photo. Dans « Ma couleur », vous touchez
 l'échantillon peint sur la photo et seule sa couleur est enregistrée, sous forme de code hexadécimal, jamais la photo.
+Dans « Essayer sur une page », la photo n'est pas enregistrée non plus (voir « Essayer sur une page »).
 
 ### Journal
 Dans l'onglet « Idées », « Journal » vous permet de consigner les œuvres que vous peignez : titre, date, support,
@@ -74,6 +77,46 @@ OpenRouter, ni à Gemini Nano, ni à ML Kit), et elles sont supprimées lorsque 
 l'application lorsque vous la désinstallez. « Partager cette entrée » dessine, uniquement lorsque vous le touchez, une
 image avec le titre, la date, le statut, la première photo, les feutres utilisés et les couleurs de la palette liée,
 et ne la remet qu'à l'application que vous choisissez dans le menu de partage du système.
+
+### Essayer sur une page
+« Essayer sur une page » (dans « Nuanciers », dans « Palette » et dans « Ma collection » → « Outils ») vous permet
+d'essayer vos feutres sur une page de coloriage imprimée. Vous prenez la page en photo ou vous en choisissez une dans
+la galerie. L'application la traite **sur votre téléphone**, sans connexion et sans IA : elle repère la page, la
+redresse et en extrait les traits et les zones que vous pouvez colorier. Si la page est déjà en partie coloriée,
+l'application lit sur la photo les couleurs des zones coloriées et, si vous le souhaitez, remplit chacune avec le
+feutre le plus proche de votre collection. Cela se passe aussi sur votre téléphone.
+
+**La photo de la page n'est jamais enregistrée.** Elle reste seulement dans la mémoire du téléphone pendant que vous
+ajustez le cadrage et regardez l'aperçu. L'application la supprime de la mémoire dès que vous commencez à colorier, que
+vous abandonnez la page ou que vous la quittez avant de colorier.
+L'application supprime aussi la copie temporaire que le sélecteur de photos du système laisse dans son cache. La photo
+de votre galerie n'est pas modifiée.
+
+Pour que vous ne perdiez pas la page si le système ferme l'application, Ink Lab conserve **un seul brouillon** dans
+son stockage privé. Le brouillon contient une image en niveaux de gris des traits de la page, les zones, les couleurs que vous avez appliquées, les
+couleurs lues sur la photo et l'historique pour annuler, mais jamais la photo. Il ne fait partie ni du journal ni
+d'aucune sauvegarde : sur Android, parce que la sauvegarde système est désactivée, et sur iPhone, parce que
+l'application l'exclut de la sauvegarde de l'appareil et d'iCloud. Il est supprimé lorsque vous abandonnez la page,
+lorsque vous en commencez une autre ou lorsque vous l'enregistrez dans le journal.
+
+Seulement si vous le demandez :
+
+- Si vous enregistrez la page dans le journal, l'application crée ou met à jour une entrée du journal avec une image de
+  la page coloriée et avec la page modifiable (les traits en niveaux de gris, les zones, les couleurs et l'historique ;
+  jamais la photo), pour que vous puissiez « Continuer à colorier » plus tard. L'entrée indique aussi les feutres
+  utilisés ; ceux que vous n'avez pas, vous pouvez les ajouter à votre liste de souhaits si vous le voulez. L'image ne
+  contient que les traits et les couleurs, sans les données cachées d'une photo (comme le lieu de prise de vue). Les
+  deux sont conservées dans le dossier privé de l'application, comme les autres photos du journal, et figurent dans le
+  fichier de sauvegarde (voir « Sauvegarde »). Elles sont supprimées lorsque vous supprimez l'entrée, et la version
+  précédente est supprimée lorsque vous enregistrez à nouveau la page. Dans de rares cas (par exemple, si l'application
+  se ferme à ce moment précis), un fichier peut rester dans le dossier privé de l'application jusqu'à ce que vous
+  effaciez ses données ou la désinstalliez ; il n'est pas visible dans l'application et ne figure pas dans le fichier de
+  sauvegarde. Sur iPhone, il peut faire partie de la sauvegarde de l'appareil ou d'iCloud.
+- Si vous la partagez, l'application remet une image de la page coloriée à l'application que vous choisissez dans le
+  menu de partage du système. Avant, elle vous rappelle de ne partager que des dessins que vous avez le droit de
+  diffuser. L'application supprime ensuite le fichier temporaire qu'elle prépare pour le partage.
+
+Cette fonction ne demande aucune nouvelle autorisation : elle utilise l'appareil photo et la galerie, comme le journal.
 
 ### Échantillons réels, niveau d'encre et recettes de mélange
 Dans le détail d'un feutre que vous possédez, vous pouvez indiquer son niveau d'encre (plein, bientôt vide ou sec),
@@ -127,7 +170,8 @@ données.
 « Exporter » (Réglages → Sauvegarde) génère un texte JSON, et non un fichier, contenant vos réglages, les réglages non
 secrets de l'IA, votre collection, favoris, liste de souhaits, feutres secs, niveaux d'encre et notes de recharge,
 couleurs personnelles, palettes, historique, idées favorites et vues récemment, les entrées du journal et vos recettes
-de mélange (avec les noms de fichier internes de leurs photos et des photos de vos échantillons, pas les photos), et le **copie dans le presse-papiers** pour que vous le colliez où vous le souhaitez ;
+de mélange (avec les noms de fichier internes de leurs photos et des photos de vos échantillons, pas les photos ni les pages
+modifiables), et le **copie dans le presse-papiers** pour que vous le colliez où vous le souhaitez ;
 « Importer » le reçoit par collage. Lors de l'importation, la sauvegarde remplace vos données actuelles, journal
 compris : les entrées qui n'y figurent pas sont supprimées avec leurs photos, et l'application vous en avertit avant.
 La sauvegarde n'est pas chiffrée, ne contient aucun identifiant et n'inclut jamais votre clé d'API ni aucune photo. Ce que vous en faites ensuite (l'enregistrer dans votre cloud, l'envoyer dans un message...) se fait en
@@ -135,14 +179,17 @@ dehors de l'application. Sachez que, selon votre système, le presse-papiers peu
 d'autres applications.
 
 « Partager la sauvegarde » (Réglages → Tes données → Fichier de sauvegarde) crée un fichier ZIP avec cette même
-sauvegarde et, en plus, les photos de votre journal, de vos échantillons réels et de vos recettes de mélange, l'écrit dans le dossier temporaire (cache) de l'application et ouvre le
+sauvegarde et, en plus, les photos de votre journal (y compris les pages coloriées), de vos échantillons réels et de
+vos recettes de mélange, ainsi que les pages modifiables enregistrées depuis « Essayer sur une page ». Il l'écrit dans
+le dossier temporaire (cache) de l'application et ouvre le
 menu de partage du système pour que vous l'enregistriez dans Fichiers, Drive ou l'application de votre choix : il ne va
 que là où vous l'envoyez, et l'application supprime les fichiers de sauvegarde précédents de ce dossier lorsqu'elle
 crée le suivant. « Restaurer depuis un fichier » ouvre le sélecteur de documents du système, qui n'a besoin d'aucune
 autorisation (le sélecteur laisse une copie du fichier choisi dans le cache de l'application, et l'application la
 supprime une fois terminé) ; le fichier est vérifié en entier avant d'écrire quoi que ce soit et l'application vous
 demande confirmation, car elle remplace vos données actuelles, photos comprises, et supprime les photos qui ne sont pas
-dans le fichier. Aucune sauvegarde, ni celle du presse-papiers ni le fichier, n'inclut votre clé d'API.
+dans le fichier. Aucune sauvegarde, ni celle du presse-papiers ni le fichier, n'inclut votre clé d'API ni le brouillon
+d'« Essayer sur une page ».
 
 L'application mémorise en outre, uniquement sur votre téléphone, la date à laquelle vous avez enregistré un fichier de
 sauvegarde pour la dernière fois, afin de vous l'afficher et de vous suggérer une nouvelle sauvegarde lorsque plus de 30
@@ -213,12 +260,12 @@ supprimer à tout moment dans « Réglages ». Si l'IA échoue, l'application re
 ### Autorisations
 L'application ne demande l'autorisation d'accès à l'**appareil photo ou aux photos** que lorsque vous utilisez «
 Associer », « À partir d’une photo » ou « Ma couleur », ou que vous ajoutez une photo au « Journal », à un échantillon
-réel ou à une recette de mélange. Sur Android, elle
+réel ou à une recette de mélange, ou que vous prenez ou choisissez la photo d'une page dans « Essayer sur une page ». Sur Android, elle
 déclare l'accès à **Internet** et à l'**état du réseau** (`INTERNET` et `ACCESS_NETWORK_STATE`), qui ne sont utilisés
 qu'avec l'IA activée : pour l'IA facultative avec OpenRouter et pour les diagnostics que ML Kit envoie à Google lorsque
 l'IA sur l'appareil est utilisée. Elle ne demande ni la localisation, ni les contacts, ni l'agenda, ni le micro, ni les
-notifications, et n'utilise pas l'identifiant publicitaire. Si vous partagez une palette, un nuancier ou une entrée du
-journal sous forme d'image, un fichier de sauvegarde ou l'historique des erreurs, il n'est remis qu'à l'application que
+notifications, et n'utilise pas l'identifiant publicitaire. Si vous partagez une palette, un nuancier, une entrée du
+journal ou une page coloriée sous forme d'image, un fichier de sauvegarde ou l'historique des erreurs, il n'est remis qu'à l'application que
 vous choisissez dans le menu de partage du système ; l'application n'a besoin d'aucune autorisation pour cela, ni pour
 choisir un fichier de sauvegarde avec le sélecteur du système. Le mode chevalet, les raccourcis et l'avis sur la
 boutique ne demandent aucune autorisation. Sur iPhone, le manifeste de confidentialité de l'application indique, comme
@@ -306,8 +353,8 @@ envoyez l'historique des erreurs, nous ne l'utilisons que pour localiser et corr
 
 | Traitement | Finalité | Base juridique (RGPD) |
 |---|---|---|
-| Collections, niveau d'encre et notes, liste de souhaits, couleurs personnelles, favoris, palettes, recettes de mélange, journal et réglages sur votre téléphone | Vous permettre d'utiliser l'application et de conserver votre travail | Nous ne les recevons pas : ces données restent sur votre appareil, sous votre contrôle |
-| Photo de « Associer », de « À partir d’une photo », de « Ma couleur », du « Journal », d'un échantillon réel ou d'une recette de mélange | Trouver les feutres les plus proches, lire la couleur de votre échantillon ou conserver la photo d'une œuvre, d'un échantillon ou d'une recette | Traitée (et, dans le journal, l'échantillon réel et les recettes, enregistrée) uniquement sur votre téléphone, à votre demande ; nous ne la recevons pas |
+| Collections, niveau d'encre et notes, liste de souhaits, couleurs personnelles, favoris, palettes, recettes de mélange, journal, pages d'« Essayer sur une page » et réglages sur votre téléphone | Vous permettre d'utiliser l'application et de conserver votre travail | Nous ne les recevons pas : ces données restent sur votre appareil, sous votre contrôle |
+| Photo de « Associer », de « À partir d’une photo », de « Ma couleur », d'« Essayer sur une page », du « Journal », d'un échantillon réel ou d'une recette de mélange | Trouver les feutres les plus proches, lire la couleur de votre échantillon, extraire les traits, les zones et les couleurs d'une page de coloriage ou conserver la photo d'une œuvre, d'un échantillon ou d'une recette | Traitée (et, dans le journal, l'échantillon réel et les recettes, enregistrée) uniquement sur votre téléphone, à votre demande ; la photo d'« Essayer sur une page » n'est pas enregistrée ; nous ne la recevons pas |
 | Historique des erreurs sur votre téléphone | Localiser et corriger les erreurs de l'application | Conservé uniquement sur votre téléphone ; nous ne le recevons pas. Si vous choisissez de nous l'envoyer : votre demande et notre intérêt légitime à corriger l'erreur (art. 6, paragraphe 1, point f)) |
 | Diagnostics de ML Kit (uniquement avec l'IA sur l'appareil, sur Android) | Diagnostic et analyse d'utilisation du SDK, selon Google | Envoyés uniquement si vous décidez d'activer l'IA facultative ; Google les traite en tant que fournisseur de ML Kit, selon ses propres conditions et sa politique de confidentialité ; nous ne les recevons pas |
 | IA avec OpenRouter (facultative) | Générer des suggestions de palette | Votre consentement lorsque vous l'activez et utilisez votre propre clé ; le traitement est effectué par OpenRouter selon ses conditions |
@@ -366,8 +413,12 @@ conditions.
 
 - **Données sur votre téléphone :** jusqu'à ce que vous désinstalliez l'application ou effaciez ses données depuis les
   réglages du système (et, le cas échéant, les textes ou fichiers de sauvegarde que vous avez conservés). Les photos du
-  journal, des échantillons et des recettes sont en outre supprimées dès que vous retirez la photo, l'entrée ou la
-  recette.
+  journal (y compris les pages coloriées et modifiables d'« Essayer sur une page »), des échantillons et des recettes
+  sont en outre supprimées lorsque vous retirez la photo, l'entrée ou la recette (pour les pages
+  enregistrées, avec la nuance expliquée dans « Essayer sur une page »).
+- **Brouillon d'« Essayer sur une page » :** sur votre téléphone, jusqu'à ce que vous abandonniez la page, en
+  commenciez une autre ou l'enregistriez dans le journal, ou jusqu'à ce que vous effaciez les données de l'application
+  ou la désinstalliez. La photo de la page n'est jamais conservée.
 - **Historique des erreurs :** sur votre téléphone, jusqu'à ce que vous l'effaciez avec « Effacer l’historique des
   erreurs », que vous effaciez les données de l'application ou que vous la désinstalliez. Comme il ne dépasse jamais
   environ 200 Ko plus un fichier précédent, les entrées les plus anciennes sont supprimées au fur et à mesure.

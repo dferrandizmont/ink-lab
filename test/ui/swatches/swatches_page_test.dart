@@ -21,6 +21,7 @@ import 'package:ink_lab/ui/widgets/ink_button.dart';
 import 'package:ink_lab/ui/widgets/ink_chip.dart';
 import 'package:ink_lab/ui/widgets/ink_overflow_menu.dart';
 import 'package:ink_lab/ui/widgets/ink_sheet.dart';
+import 'package:ink_lab/ui/widgets/page_header.dart' show InkPageHeader;
 import 'package:ink_lab/ui/widgets/swatch_list_tile.dart';
 
 import '../../support/l10n.dart';
@@ -37,7 +38,9 @@ MarkerRepository diskMarkers() =>
 Future<AppScope> pumpSwatches(
   WidgetTester tester, {
   ThemeData? theme,
-  Size size = const Size(390, 844),
+  // Tall enough for the grid to keep its rows on screen under the card of
+  // "Try on a page" (104 dp).
+  Size size = const Size(390, 960),
   Locale locale = const Locale('en'),
   bool showAll = true,
   ValueChanged<MarkerColor>? onBlendingChain,
@@ -231,7 +234,13 @@ void main() {
     // The brand is Ohuhu (Oahu is a series). The subtitle says no number:
     // the count of the range is on the title line.
     expect(find.text('Ohuhu · Oahu'), findsOneWidget);
-    expect(find.textContaining('markers'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(InkPageHeader),
+        matching: find.textContaining('markers'),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('the grid leaves the hex out and the list keeps it', (
@@ -1088,10 +1097,10 @@ void main() {
 
       await openDetail(tester);
 
-      // Half of the 844 dp of the test phone.
+      // Half of the 960 dp of the test phone.
       expect(
         tester.getTopLeft(find.byType(InkSheet)).dy,
-        moreOrLessEquals(422, epsilon: 2),
+        moreOrLessEquals(480, epsilon: 2),
       );
 
       await expandSheet(tester);
@@ -1319,7 +1328,15 @@ void main() {
 
       await openDetail(tester);
 
-      expect(find.byType(InkButton), findsOneWidget);
+      // The page under the sheet has its own buttons (the "Try on a page"
+      // card); the sheet has one.
+      expect(
+        find.descendant(
+          of: find.byType(InkSheet),
+          matching: find.byType(InkButton),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey<String>('swatch-primary')),
         findsOneWidget,

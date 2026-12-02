@@ -1,7 +1,7 @@
 # Política de privacidade do Ink Lab
 
 
-Última atualização: 2026-11-20
+Última atualização: 2026-12-01
 
 Tradução de cortesia. Prevalece a [versão espanhola](https://inklab.mainshai.com/es/privacy/).
 
@@ -31,7 +31,7 @@ A sua marca ativa, os packs e marcadores que tem, os seus favoritos, a sua lista
 marcadores (cheio, a acabar ou seco) e as suas notas de recarga, as fotografias das suas amostras reais, as cores
 próprias que guarda para os seus marcadores, as suas paletas guardadas, as suas receitas de mistura e as respetivas
 fotografias, o histórico das suas últimas escolhas ao associar cores, as entradas e as fotografias do seu diário, as
-suas ideias favoritas e vistas há pouco, as suas definições, o passo das boas-vindas em que ficou, a data em que guardou
+páginas que pinta em «Testar numa página», as suas ideias favoritas e vistas há pouco, as suas definições, o passo das boas-vindas em que ficou, a data em que guardou
 pela última vez uma cópia em ficheiro, os contadores da avaliação na loja e o registo de erros (ver abaixo) são
 guardados apenas no armazenamento privado da aplicação, no seu dispositivo. De cada cor própria guarda-se apenas o
 código hexadecimal, nunca a fotografia de onde a tirou. Os catálogos das 15 marcas de marcadores (Ohuhu, DecoTime,
@@ -46,12 +46,14 @@ nenhum servidor nosso.
 A cópia de segurança do sistema Android está **desativada** para esta aplicação: exclui todos os ficheiros da aplicação
 da cópia na nuvem e da transferência entre dispositivos, pelo que nem as suas definições, nem a sua chave, nem os seus
 dados, nem as suas fotografias, nem o registo de erros saem do telemóvel por essa via. No iPhone, as preferências,
-o diário, as receitas de mistura, as fotografias que a aplicação guarda e o registo de erros podem fazer parte da cópia
-de segurança do dispositivo ou do iCloud que gere com a sua conta Apple: é um mecanismo da Apple, sob o seu controlo, e não um envio feito pelo programador.
+o diário, as receitas de mistura, as fotografias que a aplicação guarda (incluindo as páginas que guarda no diário) e
+o registo de erros podem fazer parte da cópia de segurança do dispositivo ou do iCloud que gere com a sua conta Apple:
+é um mecanismo da Apple, sob o seu controlo, e não um envio feito pelo programador. O rascunho de «Testar numa
+página» não faz parte dela: a aplicação exclui-o dessa cópia.
 
 ### Câmara e galeria
-Só quando utiliza «Comparar», «A partir de uma foto» (em «Paleta») ou «A minha cor» (no detalhe de um marcador), ou
-adiciona uma fotografia a uma entrada do «Diário» (em «Ideias»), à «Amostra real» de um marcador ou a uma receita de
+Só quando utiliza «Comparar», «A partir de uma foto» (em «Paleta»), «A minha cor» (no detalhe de um marcador) ou
+«Testar numa página», ou adiciona uma fotografia a uma entrada do «Diário» (em «Ideias»), à «Amostra real» de um marcador ou a uma receita de
 mistura, e opta por tirar uma fotografia ou escolher uma da galeria é que a aplicação pede a permissão ou abre o
 seletor do sistema. A fotografia é descodificada e analisada **no seu telemóvel**: não é carregada para lado nenhum e
 nunca é enviada a um fornecedor de IA; salvo no diário, na amostra real e nas receitas (ver abaixo), também não é
@@ -59,7 +61,8 @@ guardada. Em «Comparar», da escolha conservam-se apenas a cor amostrada e o ma
 no seu histórico local. Em «A partir de uma foto», extraem-se as suas cores principais para lhe propor marcadores da
 sua coleção; a fotografia só é mantida em memória enquanto vê o resultado e, se guardar a paleta, guardam-se os
 códigos dos marcadores, nunca a fotografia. Em «A minha cor», toca na amostra pintada na fotografia e apenas a sua cor
-é guardada, como código hexadecimal, nunca a fotografia.
+é guardada, como código hexadecimal, nunca a fotografia. Em «Testar numa página», a fotografia também não é
+guardada (ver «Testar numa página»).
 
 ### Diário
 No separador «Ideias», «Diário» permite-lhe registar as obras que pinta: título, data, sobre o que a pintou, estado,
@@ -71,6 +74,42 @@ nem ao ML Kit), e são apagadas quando remove a fotografia ou a entrada, e com a
 «Partilhar esta entrada» desenha, só quando lhe toca, uma imagem com o título, a data, o estado, a primeira
 fotografia, os marcadores usados e as cores da paleta associada, e entrega-a apenas à aplicação que escolher no menu
 de partilha do sistema.
+
+### Testar numa página
+«Testar numa página» (em «Amostras», em «Paleta» e em «A minha coleção» → «Ferramentas») permite-lhe
+experimentar os seus marcadores numa página para colorir impressa. Tira uma fotografia da página ou escolhe uma da
+galeria. A aplicação processa-a **no seu telemóvel**, sem ligação e sem IA: encontra a página, endireita-a e extrai as
+linhas e as zonas que pode pintar. Se a página já estiver meio pintada, a aplicação lê na fotografia as cores das zonas
+pintadas e, se quiser, preenche cada uma com o marcador mais parecido da sua coleção. Isso também acontece no seu
+telemóvel.
+
+**A fotografia da página nunca é guardada.** Fica apenas na memória do telemóvel enquanto ajusta o recorte e vê a
+pré-visualização. A aplicação descarta-a quando começa a pintar, quando descarta a página ou quando sai antes de pintar. A aplicação também apaga a cópia temporária que o seletor
+de fotografias do sistema deixa na sua cache. A fotografia da sua galeria não é alterada.
+
+Para que não perca a página se o sistema fechar a aplicação, o Ink Lab guarda **um único rascunho** no seu
+armazenamento privado. O rascunho contém uma imagem em tons de cinzento das linhas da página, as zonas, as cores que aplicou, as cores lidas na
+fotografia e o histórico para anular, mas nunca a fotografia. Não faz parte do diário nem de nenhuma cópia de
+segurança: no Android, porque a cópia do sistema está desativada, e no iPhone, porque a aplicação o exclui da cópia do
+dispositivo e do iCloud. É apagado quando descarta a página, quando começa outra ou quando a guarda no diário.
+
+Só se o pedir:
+
+- Se guardar a página no diário, a aplicação cria ou atualiza uma entrada do diário com uma imagem da página pintada e
+  com a página editável (as linhas em tons de cinzento, as zonas, as cores e o histórico; nunca a fotografia), para que
+  mais tarde possa retomá-la com «Continuar a pintar». A entrada inclui também os marcadores usados; os que não tem pode
+  adicioná-los à sua lista de desejos, se quiser. A imagem só tem as linhas e as cores, sem os dados ocultos de uma
+  fotografia (como o local onde foi tirada). As duas ficam guardadas na pasta privada da aplicação, como as outras
+  fotografias do diário, e vão na cópia em ficheiro (ver «Cópia de segurança»). São apagadas quando apaga a entrada, e a
+  versão anterior é apagada quando volta a guardar a página. Em casos pouco frequentes (por exemplo, se a aplicação
+  fechar nesse preciso momento), algum ficheiro pode ficar na pasta privada da aplicação até apagar os seus dados ou a
+  desinstalar; não se vê na aplicação nem entra na cópia em ficheiro. No iPhone pode entrar na cópia do dispositivo ou
+  do iCloud.
+- Se a partilhar, a aplicação entrega uma imagem da página pintada à aplicação que escolher no menu de partilha do
+  sistema. Antes, lembra-lhe que só deve partilhar desenhos que tenha o direito de divulgar. Depois, a aplicação apaga
+  o ficheiro temporário que prepara para a partilha.
+
+Esta função não pede novas permissões: usa a câmara e a galeria, tal como o diário.
 
 ### Amostras reais, nível de tinta e receitas de mistura
 No detalhe de um marcador que tem, pode indicar o nível de tinta (cheio, a acabar ou seco), escrever uma nota de
@@ -119,7 +158,7 @@ não levam dados seus.
 definições não secretas da IA, a sua coleção, favoritos, lista de desejos, marcadores secos, níveis de tinta e notas de
 recarga, cores próprias, paletas, histórico, ideias favoritas e vistas há pouco, as entradas do diário e as suas
 receitas de mistura (com os nomes internos dos ficheiros das respetivas fotografias e das fotografias das suas amostras,
-não as fotografias), e **copia-o para a área de transferência** para que o cole onde quiser; «Importar»
+não as fotografias nem as páginas editáveis), e **copia-o para a área de transferência** para que o cole onde quiser; «Importar»
 recebe-o quando o cola. Ao importar, a cópia substitui os seus dados atuais, incluindo o diário: as entradas que não
 constem dela são apagadas juntamente com as suas fotografias, e a aplicação avisa-o antes. A cópia não está cifrada,
 não contém nenhum identificador e nunca inclui a sua chave de API nem nenhuma fotografia. O que fizer com ele
@@ -127,14 +166,16 @@ depois (guardá-lo na sua nuvem, enviá-lo numa mensagem...) fica fora da aplica
 sistema, a área de transferência pode ser visível para o seu teclado ou para outras aplicações.
 
 «Partilhar cópia de segurança» (Definições → Os teus dados → Cópia em ficheiro) cria um ficheiro ZIP com essa mesma
-cópia e, além disso, as fotografias do seu diário, das suas amostras reais e das suas receitas de mistura, escreve-o na pasta temporária (cache) da aplicação e abre o menu de
+cópia e, além disso, as fotografias do seu diário (incluindo as páginas pintadas), das suas amostras reais e das suas
+receitas de mistura, e as páginas editáveis guardadas a partir de «Testar numa página». Escreve-o na pasta
+temporária (cache) da aplicação e abre o menu de
 partilha do sistema para que o guarde em Ficheiros, Drive ou na aplicação que escolher: só vai para onde o enviar, e a
 aplicação apaga os ficheiros de cópia anteriores dessa pasta ao criar o seguinte. «Restaurar de um ficheiro» abre o
 seletor de documentos do sistema, que não precisa de nenhuma permissão (o seletor deixa uma cópia do ficheiro
 escolhido na cache da aplicação, e a aplicação apaga-a ao terminar); o ficheiro é verificado por inteiro antes de se
 escrever o que quer que seja e a aplicação pede-lhe confirmação, porque substitui os seus dados atuais, fotografias
 incluídas, e apaga as fotografias que não estejam no ficheiro. Nenhuma cópia, nem a da área de transferência
-nem o ficheiro, inclui a sua chave de API.
+nem o ficheiro, inclui a sua chave de API nem o rascunho de «Testar numa página».
 
 A aplicação memoriza ainda, apenas no seu telemóvel, a data em que guardou pela última vez uma cópia em ficheiro, para
 lha mostrar e lhe sugerir uma nova cópia quando tiverem passado mais de 30 dias. Essa data não faz parte de nenhuma
@@ -201,11 +242,12 @@ quando quiser. Se a IA falhar, a aplicação volta à teoria da cor.
 
 ### Permissões
 A aplicação pede a permissão de **câmara ou fotografias** apenas quando utiliza «Comparar», «A partir de uma foto» ou «A
-minha cor», ou adiciona uma fotografia ao «Diário», a uma amostra real ou a uma receita de mistura. No Android declara o acesso à **Internet** e ao **estado da rede**
+minha cor», ou adiciona uma fotografia ao «Diário», a uma amostra real ou a uma receita de mistura, ou tira ou escolhe a fotografia de uma
+página em «Testar numa página». No Android declara o acesso à **Internet** e ao **estado da rede**
 (`INTERNET` e `ACCESS_NETWORK_STATE`), que só são utilizados com a IA ativada: para a IA opcional com o OpenRouter e
 para os diagnósticos que o ML Kit envia à Google quando se utiliza a IA no dispositivo. Não pede localização, contactos,
 calendário, microfone nem notificações, e não utiliza o identificador de publicidade. Se partilhar uma paleta, uma carta
-de amostras ou uma entrada do diário como imagem, um ficheiro de cópia ou o registo de erros, só é entregue à aplicação
+de amostras, uma entrada do diário ou uma página pintada como imagem, um ficheiro de cópia ou o registo de erros, só é entregue à aplicação
 que escolher no menu de partilha do sistema; a aplicação não precisa de nenhuma permissão para isso, nem para escolher
 um ficheiro de cópia com o seletor do sistema. O modo cavalete, os atalhos e a avaliação na loja não precisam de
 permissões. No iPhone, o manifesto de privacidade da aplicação declara, como a Apple exige, que uma biblioteca usada pela
@@ -287,8 +329,8 @@ apenas para localizar e corrigir a falha.
 
 | Tratamento | Finalidade | Fundamento jurídico (RGPD) |
 |---|---|---|
-| Coleções, nível de tinta e notas, lista de desejos, cores próprias, favoritos, paletas, receitas de mistura, diário e definições no seu telemóvel | Permitir-lhe utilizar a aplicação e conservar o seu trabalho | Não os recebemos: ficam no seu dispositivo, sob o seu controlo |
-| Fotografia de «Comparar», de «A partir de uma foto», de «A minha cor», do «Diário», de uma amostra real ou de uma receita de mistura | Encontrar os marcadores mais parecidos, ler a cor da sua amostra ou guardar a fotografia de uma obra, de uma amostra ou de uma receita | É processada (e, no diário, na amostra real e nas receitas, guardada) apenas no seu telemóvel, a seu pedido; não a recebemos |
+| Coleções, nível de tinta e notas, lista de desejos, cores próprias, favoritos, paletas, receitas de mistura, diário, páginas de «Testar numa página» e definições no seu telemóvel | Permitir-lhe utilizar a aplicação e conservar o seu trabalho | Não os recebemos: ficam no seu dispositivo, sob o seu controlo |
+| Fotografia de «Comparar», de «A partir de uma foto», de «A minha cor», de «Testar numa página», do «Diário», de uma amostra real ou de uma receita de mistura | Encontrar os marcadores mais parecidos, ler a cor da sua amostra, extrair as linhas, as zonas e as cores de uma página para colorir ou guardar a fotografia de uma obra, de uma amostra ou de uma receita | É processada (e, no diário, na amostra real e nas receitas, guardada) apenas no seu telemóvel, a seu pedido; a fotografia de «Testar numa página» não é guardada; não a recebemos |
 | Registo de erros no seu telemóvel | Localizar e corrigir as falhas da aplicação | É guardado apenas no seu telemóvel e não o recebemos. Se optar por no-lo enviar: o seu pedido e o nosso interesse legítimo em corrigir a falha (artigo 6.º, n.º 1, alínea f)) |
 | Diagnósticos do ML Kit (apenas com a IA no dispositivo, no Android) | Diagnóstico e análise de utilização do SDK, segundo a Google | São enviados apenas se decidir ativar a IA opcional; são tratados pela Google enquanto fornecedora do ML Kit, segundo as suas próprias condições e a sua política de privacidade; não os recebemos |
 | IA com o OpenRouter (opcional) | Gerar sugestões de paleta | O seu consentimento ao ativá-la e utilizar a sua própria chave; o tratamento é feito pelo OpenRouter segundo as suas condições |
@@ -344,8 +386,12 @@ condições.
 
 
 - **Dados no seu telemóvel:** até desinstalar a aplicação ou apagar os seus dados nas definições do sistema (e, se for o
-  caso, dos textos ou ficheiros de cópia de segurança que tiver guardado). As fotografias do diário, das amostras e das
-  receitas são ainda apagadas assim que remove a fotografia, a entrada ou a receita.
+  caso, dos textos ou ficheiros de cópia de segurança que tiver guardado). As fotografias do diário (incluindo as páginas
+  pintadas e editáveis de «Testar numa página»), das amostras e das receitas são ainda apagadas quando remove a
+  fotografia, a entrada ou a receita (no caso das páginas guardadas, com a ressalva explicada em «Testar numa
+  página»).
+- **Rascunho de «Testar numa página»:** no seu telemóvel, até descartar a página, começar outra ou guardá-la no
+  diário, ou até apagar os dados da aplicação ou a desinstalar. A fotografia da página nunca é conservada.
 - **Registo de erros:** no seu telemóvel, até o limpar com «Limpar registo de erros», apagar os dados da aplicação ou
   desinstalá-la. Como nunca ultrapassa cerca de 200 KB mais um ficheiro anterior, as entradas mais antigas vão sendo
   descartadas.

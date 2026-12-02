@@ -1,7 +1,7 @@
 # Datenschutzerklärung von Ink Lab
 
 
-Zuletzt aktualisiert: 2026-11-20
+Zuletzt aktualisiert: 2026-12-01
 
 Unverbindliche Übersetzung. Maßgeblich ist die [spanische Fassung](https://inklab.mainshai.com/es/privacy/).
 
@@ -30,7 +30,8 @@ Proton und antworten über Resend ohne Öffnungs- oder Klick-Tracking.
 Ihre aktive Marke, die Packs und Marker, die Sie besitzen, Ihre Favoriten, Ihre Wunschliste, der Tintenstand Ihrer
 Marker (voll, fast leer oder ausgetrocknet) und Ihre Nachfüll-Notizen, die Fotos Ihrer echten Farbproben, die eigenen
 Farben, die Sie für Ihre Marker speichern, Ihre gespeicherten Paletten, Ihre Mischrezepte und deren Fotos, der Verlauf
-Ihrer letzten Auswahlen beim Farbabgleich, die Einträge und Fotos Ihres Tagebuchs, Ihre Favoriten und zuletzt
+Ihrer letzten Auswahlen beim Farbabgleich, die Einträge und Fotos Ihres Tagebuchs, die Seiten, die Sie in „Seite ausprobieren“
+ausmalen, Ihre Favoriten und zuletzt
 angesehenen Ideen, Ihre Einstellungen, wie weit Sie in der Einführung gekommen sind, das Datum Ihrer letzten
 Sicherungsdatei, die Zähler für die Bewertung im Store und das Fehlerprotokoll (siehe unten) werden ausschließlich im
 privaten Speicher der App auf Ihrem Gerät gespeichert. Von jeder eigenen Farbe wird nur ihr Hex-Code gespeichert,
@@ -46,14 +47,15 @@ keine Kopie auf einem unserer Server.
 Die Systemsicherung von Android ist für diese App **deaktiviert**: Sie schließt alle Dateien der App von der
 Cloud-Sicherung und von der Übertragung zwischen Geräten aus, sodass weder Ihre Einstellungen noch Ihr Schlüssel, Ihre
 Daten, Ihre Fotos oder das Fehlerprotokoll auf diesem Weg das Handy verlassen. Auf dem iPhone können die
-Einstellungen, das Tagebuch, die Mischrezepte, die von der App gespeicherten Fotos und das Fehlerprotokoll Teil der
-Geräte- oder iCloud-Sicherung sein, die Sie mit Ihrem
+Einstellungen, das Tagebuch, die Mischrezepte, die von der App gespeicherten Fotos (auch die Seiten, die Sie im
+Tagebuch speichern) und das Fehlerprotokoll Teil der Geräte- oder iCloud-Sicherung sein, die Sie mit Ihrem
 Apple-Account verwalten: Das ist ein Mechanismus von Apple unter Ihrer Kontrolle, keine Übermittlung durch den
-Entwickler.
+Entwickler. Der Entwurf von „Seite ausprobieren“ gehört nicht dazu: Die App schließt ihn von dieser
+Sicherung aus.
 
 ### Kamera und Galerie
-Nur wenn Sie „Abgleich“, „Aus einem Foto“ (in „Palette“) oder „Meine Farbe“ (in der Detailansicht eines Markers)
-verwenden oder einem Eintrag im „Tagebuch“ (unter „Ideen“), der „Echten Farbprobe“ eines Markers oder einem Mischrezept
+Nur wenn Sie „Abgleich“, „Aus einem Foto“ (in „Palette“), „Meine Farbe“ (in der Detailansicht eines Markers) oder
+„Seite ausprobieren“ verwenden oder einem Eintrag im „Tagebuch“ (unter „Ideen“), der „Echten Farbprobe“ eines Markers oder einem Mischrezept
 ein Foto hinzufügen und ein Foto aufnehmen oder eines aus der Galerie auswählen, fragt die App nach der Berechtigung
 oder öffnet die Auswahl des Systems. Das Foto wird **auf Ihrem Handy** dekodiert und analysiert: Es wird nirgendwohin
 hochgeladen und niemals an einen KI-Anbieter gesendet; außer im Tagebuch, bei der echten Farbprobe und bei den Rezepten
@@ -62,7 +64,8 @@ abgetastete Farbe und der zugeordnete Marker in Ihrem lokalen Verlauf aufbewahrt
 Hauptfarben des Fotos ermittelt, um Ihnen Marker aus Ihrer Sammlung vorzuschlagen; das Foto wird nur im
 Arbeitsspeicher gehalten, solange Sie das Ergebnis ansehen, und wenn Sie die Palette speichern, werden die Codes der
 Marker gespeichert, niemals das Foto. Bei „Meine Farbe“ tippen Sie auf das gemalte Farbmuster im Foto, und nur seine
-Farbe wird als Hex-Code gespeichert, niemals das Foto.
+Farbe wird als Hex-Code gespeichert, niemals das Foto. Auch bei „Seite ausprobieren“ wird das Foto nicht
+gespeichert (siehe „Seite ausprobieren“).
 
 ### Tagebuch
 Im Tab „Ideen“ können Sie unter „Tagebuch“ die Werke festhalten, die Sie malen: Titel, Datum, worauf Sie gemalt haben,
@@ -74,6 +77,46 @@ an OpenRouter noch an Gemini Nano oder ML Kit); sie werden gelöscht, wenn Sie d
 zusammen mit der App, wenn Sie diese deinstallieren. „Diesen Eintrag teilen“ zeichnet nur dann, wenn Sie darauf
 tippen, ein Bild mit Titel, Datum, Status, dem ersten Foto, den verwendeten Markern und den Farben der verknüpften
 Palette und übergibt es ausschließlich an die App, die Sie im Teilen-Menü des Systems auswählen.
+
+### Seite ausprobieren
+Mit „Seite ausprobieren“ (in „Farbmuster“, in „Palette“ und unter „Meine Sammlung“ → „Werkzeuge“) können
+Sie Ihre Marker auf einer gedruckten Malvorlage ausprobieren. Sie fotografieren die Seite oder wählen ein Foto aus der
+Galerie. Die App verarbeitet es **auf Ihrem Handy**, ohne Verbindung und ohne KI: Sie erkennt die Seite, richtet sie
+gerade aus und ermittelt die Linien und die Flächen, die Sie ausmalen können. Ist die Seite schon teilweise
+ausgemalt, liest die App im Foto die Farben der ausgemalten Flächen und füllt, wenn Sie das möchten, jede davon mit
+dem ähnlichsten Marker Ihrer Sammlung. Auch das geschieht auf Ihrem Handy.
+
+**Das Foto der Seite wird nie gespeichert.** Es liegt nur im Arbeitsspeicher des Handys, während Sie den Ausschnitt
+festlegen und die Vorschau ansehen. Die App verwirft es, sobald Sie mit dem Ausmalen beginnen, die Seite verwerfen oder
+die Funktion vor dem Ausmalen verlassen. Die App löscht
+auch die temporäre Kopie, die die Fotoauswahl des Systems in ihrem Cache hinterlässt. Das Foto in Ihrer Galerie
+bleibt unverändert.
+
+Damit Sie die Seite nicht verlieren, wenn das System die App schließt, speichert Ink Lab **einen einzigen Entwurf** im
+privaten Speicher der App. Der Entwurf enthält ein Graustufenbild der Linien der Seite, die Flächen, die Farben, die Sie aufgetragen
+haben, die aus dem Foto gelesenen Farben und den Verlauf zum Rückgängigmachen, aber nie das Foto. Er gehört weder zum
+Tagebuch noch zu einer Sicherung: unter Android, weil die Systemsicherung deaktiviert ist, und auf dem iPhone, weil die
+App ihn von der Geräte- und iCloud-Sicherung ausschließt. Er wird gelöscht, wenn Sie die Seite verwerfen, eine andere
+beginnen oder sie im Tagebuch speichern.
+
+Nur wenn Sie es möchten:
+
+- Wenn Sie die Seite im Tagebuch speichern, legt die App einen Tagebucheintrag an oder aktualisiert ihn, mit einem Bild
+  der ausgemalten Seite und mit der bearbeitbaren Seite (die Linien in Graustufen, die Flächen, die Farben und der
+  Verlauf; nie das Foto), damit Sie später mit „Weitermalen“ fortfahren können. Der Eintrag enthält auch die verwendeten
+  Marker; die, die Sie nicht besitzen, können Sie auf Wunsch Ihrer Wunschliste hinzufügen. Das Bild enthält nur die
+  Linien und die Farben, ohne die verborgenen Daten eines Fotos (etwa den Aufnahmeort). Beides wird im privaten Ordner
+  der App gespeichert, wie die übrigen Fotos des Tagebuchs, und ist in der Sicherungsdatei enthalten (siehe
+  „Sicherungskopie“). Beides wird gelöscht, wenn Sie den Eintrag löschen, und die vorherige Fassung wird gelöscht, wenn
+  Sie die Seite erneut speichern. In seltenen Fällen (zum Beispiel, wenn die App genau in diesem Moment geschlossen
+  wird) kann eine Datei im privaten Ordner der App bleiben, bis Sie deren Daten löschen oder sie deinstallieren; sie ist
+  in der App nicht sichtbar und nicht in der Sicherungsdatei enthalten. Auf dem iPhone kann sie in die Geräte- oder
+  iCloud-Sicherung gelangen.
+- Beim Teilen übergibt die App ein Bild der ausgemalten Seite an die App, die Sie im Teilen-Menü des Systems
+  auswählen. Vorher erinnert sie Sie daran, nur Zeichnungen zu teilen, die Sie verbreiten dürfen. Die temporäre Datei,
+  die sie dafür vorbereitet, löscht die App danach.
+
+Diese Funktion verlangt keine neuen Berechtigungen: Sie nutzt die Kamera und die Galerie, genau wie das Tagebuch.
 
 ### Echte Farbproben, Tintenstand und Mischrezepte
 In der Detailansicht eines Markers, den Sie besitzen, können Sie den Tintenstand festlegen (voll, fast leer oder
@@ -125,7 +168,8 @@ enthalten keine Daten von Ihnen.
 „Export“ (Optionen → Sicherung) erzeugt einen JSON-Text, keine Datei, mit Ihren Einstellungen, den nicht geheimen
 KI-Einstellungen, Ihrer Sammlung, Favoriten, Wunschliste, ausgetrockneten Markern, Tintenständen und Nachfüll-Notizen,
 eigenen Farben, Paletten, Ihrem Verlauf, Ihren Favoriten und zuletzt angesehenen Ideen, den Tagebucheinträgen und Ihren
-Mischrezepten (mit den internen Dateinamen ihrer Fotos und der Fotos Ihrer Farbproben, nicht den Fotos selbst) und **kopiert ihn in die Zwischenablage**, damit Sie ihn einfügen können, wo Sie
+Mischrezepten (mit den internen Dateinamen ihrer Fotos und der Fotos Ihrer Farbproben, nicht den Fotos selbst und nicht den
+bearbeitbaren Seiten) und **kopiert ihn in die Zwischenablage**, damit Sie ihn einfügen können, wo Sie
 möchten; „Import“ nimmt ihn durch Einfügen entgegen. Beim Import ersetzt die Sicherung Ihre aktuellen Daten, auch das
 Tagebuch: Einträge, die nicht darin enthalten sind, werden zusammen mit ihren Fotos gelöscht, und die App weist Sie
 vorher darauf hin. Die Sicherung ist nicht verschlüsselt, enthält keine Kennung und niemals Ihren API-Schlüssel oder
@@ -134,14 +178,16 @@ außerhalb der App. Beachten Sie, dass die Zwischenablage je nach System für Ih
 sichtbar sein kann.
 
 „Sicherungsdatei teilen“ (Optionen → Deine Daten → Sicherungsdatei) erzeugt eine ZIP-Datei mit derselben Sicherung
-und zusätzlich den Fotos Ihres Tagebuchs, Ihrer echten Farbproben und Ihrer Mischrezepte, schreibt sie in den temporären Ordner (Cache) der App und öffnet das Teilen-Menü des
+und zusätzlich den Fotos Ihres Tagebuchs (auch den ausgemalten Seiten), Ihrer echten Farbproben und Ihrer
+Mischrezepte sowie den bearbeitbaren Seiten, die Sie aus „Seite ausprobieren“ gespeichert haben. Sie schreibt
+sie in den temporären Ordner (Cache) der App und öffnet das Teilen-Menü des
 Systems, damit Sie sie in „Dateien“, Drive oder der App Ihrer Wahl speichern: Sie geht nur dorthin, wohin Sie sie
 senden, und die App löscht die früheren Sicherungsdateien in diesem Ordner, wenn sie die nächste erzeugt. „Aus Datei
 wiederherstellen“ öffnet die Dokumentauswahl des Systems, die keine Berechtigung benötigt (die Auswahl hinterlässt eine
 Kopie der gewählten Datei im Cache der App, und die App löscht sie, wenn sie fertig ist); die Datei wird vollständig
 geprüft, bevor etwas geschrieben wird, und die App bittet Sie um Bestätigung, denn sie ersetzt Ihre aktuellen Daten,
 Fotos eingeschlossen, und löscht die Fotos, die nicht in der Datei enthalten sind. Keine Sicherung, weder die
-in der Zwischenablage noch die Datei, enthält Ihren API-Schlüssel.
+in der Zwischenablage noch die Datei, enthält Ihren API-Schlüssel oder den Entwurf von „Seite ausprobieren“.
 
 Außerdem merkt sich die App, nur auf Ihrem Handy, wann Sie zuletzt eine Sicherungsdatei gespeichert haben, um Ihnen
 dieses Datum anzuzeigen und eine neue Sicherung vorzuschlagen, wenn mehr als 30 Tage vergangen sind. Dieses Datum ist in
@@ -207,11 +253,12 @@ können ihn jederzeit in „Optionen“ löschen. Wenn die KI fehlschlägt, kehr
 
 ### Berechtigungen
 Die App fragt nach der Berechtigung für **Kamera oder Fotos** nur, wenn Sie „Abgleich“, „Aus einem Foto“ oder „Meine
-Farbe“ verwenden oder dem „Tagebuch“, einer echten Farbprobe oder einem Mischrezept ein Foto hinzufügen. Unter Android deklariert sie den Zugriff auf das **Internet**
+Farbe“ verwenden oder dem „Tagebuch“, einer echten Farbprobe oder einem Mischrezept ein Foto hinzufügen oder in „Seite
+ausprobieren“ das Foto einer Seite aufnehmen oder auswählen. Unter Android deklariert sie den Zugriff auf das **Internet**
 und den **Netzwerkstatus** (`INTERNET` und `ACCESS_NETWORK_STATE`), die nur bei aktivierter KI genutzt werden: für die
 optionale KI mit OpenRouter und für die Diagnosedaten, die ML Kit bei Nutzung der KI auf dem Gerät an Google sendet. Sie
 fragt nicht nach Standort, Kontakten, Kalender, Mikrofon oder Benachrichtigungen und verwendet nicht die Werbe-ID. Wenn
-Sie eine Palette, eine Farbmusterkarte oder einen Tagebucheintrag als Bild, eine Sicherungsdatei oder das
+Sie eine Palette, eine Farbmusterkarte, einen Tagebucheintrag oder eine ausgemalte Seite als Bild, eine Sicherungsdatei oder das
 Fehlerprotokoll teilen, wird der Inhalt nur an die App übergeben, die Sie im Teilen-Menü des Systems auswählen; die App
 benötigt dafür keine Berechtigung, auch nicht, um eine Sicherungsdatei mit der Auswahl des Systems zu öffnen. Der
 Staffelei-Modus, die Verknüpfungen und die Bewertung im Store benötigen keine Berechtigung. Auf dem iPhone gibt das
@@ -299,8 +346,8 @@ Fehler zu finden und zu beheben.
 
 | Verarbeitung | Zweck | Rechtsgrundlage (DSGVO) |
 |---|---|---|
-| Sammlungen, Tintenstand und Notizen, Wunschliste, eigene Farben, Favoriten, Paletten, Mischrezepte, Tagebuch und Einstellungen auf Ihrem Handy | Damit Sie die App nutzen und Ihre Arbeit behalten können | Wir erhalten sie nicht: Sie bleiben auf Ihrem Gerät, unter Ihrer Kontrolle |
-| Foto von „Abgleich“, „Aus einem Foto“, „Meine Farbe“, „Tagebuch“, einer echten Farbprobe oder eines Mischrezepts | Die ähnlichsten Marker finden, die Farbe Ihres Farbmusters auslesen oder das Foto eines Werks, einer Farbprobe oder eines Rezepts aufbewahren | Wird nur auf Ihrem Handy und auf Ihren Wunsch verarbeitet (und im Tagebuch, bei der Farbprobe und bei den Rezepten gespeichert); wir erhalten es nicht |
+| Sammlungen, Tintenstand und Notizen, Wunschliste, eigene Farben, Favoriten, Paletten, Mischrezepte, Tagebuch, Seiten aus „Seite ausprobieren“ und Einstellungen auf Ihrem Handy | Damit Sie die App nutzen und Ihre Arbeit behalten können | Wir erhalten sie nicht: Sie bleiben auf Ihrem Gerät, unter Ihrer Kontrolle |
+| Foto von „Abgleich“, „Aus einem Foto“, „Meine Farbe“, „Seite ausprobieren“, „Tagebuch“, einer echten Farbprobe oder eines Mischrezepts | Die ähnlichsten Marker finden, die Farbe Ihres Farbmusters auslesen, die Linien, Flächen und Farben einer Malvorlage ermitteln oder das Foto eines Werks, einer Farbprobe oder eines Rezepts aufbewahren | Wird nur auf Ihrem Handy und auf Ihren Wunsch verarbeitet (und im Tagebuch, bei der Farbprobe und bei den Rezepten gespeichert); das Foto von „Seite ausprobieren“ wird nicht gespeichert; wir erhalten es nicht |
 | Fehlerprotokoll auf Ihrem Handy | Fehler der App finden und beheben | Wird nur auf Ihrem Handy gespeichert; wir erhalten es nicht. Wenn Sie es uns senden: Ihre Anfrage und unser berechtigtes Interesse an der Fehlerbehebung (Art. 6 Abs. 1 lit. f) |
 | Diagnosedaten von ML Kit (nur mit der KI auf dem Gerät, unter Android) | Diagnose und Nutzungsanalyse des SDK, laut Google | Werden nur gesendet, wenn Sie sich entscheiden, die optionale KI zu aktivieren; Google verarbeitet sie als Anbieter von ML Kit nach seinen eigenen Bedingungen und seiner Datenschutzerklärung; wir erhalten sie nicht |
 | KI mit OpenRouter (optional) | Palettenvorschläge erzeugen | Ihre Einwilligung, indem Sie sie aktivieren und Ihren eigenen Schlüssel verwenden; die Verarbeitung erfolgt durch OpenRouter nach dessen Bedingungen |
@@ -358,8 +405,13 @@ eines kopierten Textes oder einer geteilten Datei oder eines geteilten Bildes), 
 
 
 - **Daten auf Ihrem Handy:** bis Sie die App deinstallieren oder ihre Daten in den Systemeinstellungen löschen (und
-  gegebenenfalls die Sicherungstexte oder -dateien, die Sie aufbewahrt haben). Die Fotos des Tagebuchs, der Farbproben
-  und der Rezepte werden außerdem gelöscht, sobald Sie das Foto, den Eintrag oder das Rezept entfernen.
+  gegebenenfalls die Sicherungstexte oder -dateien, die Sie aufbewahrt haben). Die Fotos des Tagebuchs (auch die ausgemalten
+  und bearbeitbaren Seiten aus „Seite ausprobieren“), der Farbproben und der Rezepte werden außerdem
+  gelöscht, wenn Sie das Foto, den Eintrag oder das Rezept entfernen (bei gespeicherten Seiten mit der Einschränkung,
+  die unter „Seite ausprobieren“ erklärt ist).
+- **Entwurf von „Seite ausprobieren“:** auf Ihrem Handy, bis Sie die Seite verwerfen, eine andere beginnen
+  oder sie im Tagebuch speichern, oder bis Sie die Daten der App löschen oder sie deinstallieren. Das Foto der Seite
+  wird zu keinem Zeitpunkt aufbewahrt.
 - **Fehlerprotokoll:** auf Ihrem Handy, bis Sie es mit „Fehlerprotokoll löschen“ löschen, die Daten der App löschen oder
   die App deinstallieren. Da es nie größer als etwa 200 KB plus eine vorherige Datei wird, werden die ältesten Einträge
   laufend verworfen.

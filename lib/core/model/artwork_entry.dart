@@ -36,10 +36,12 @@ final class ArtworkEntry with JsonValue {
     this.paletteId,
     this.notes = '',
     List<String> photos = const <String>[],
+    String? paintedPhoto,
     required this.createdAtEpochMs,
   }) : date = DateTime(date.year, date.month, date.day),
        markerIds = List<String>.unmodifiable(markerIds),
-       photos = List<String>.unmodifiable(photos);
+       photos = List<String>.unmodifiable(photos),
+       paintedPhoto = photos.contains(paintedPhoto) ? paintedPhoto : null;
 
   /// Photos an entry can hold.
   static const int maxPhotos = 4;
@@ -66,7 +68,28 @@ final class ArtworkEntry with JsonValue {
   /// Photo file names, relative to the private artwork folder.
   final List<String> photos;
 
+  /// The photo with an editable page, if any.
+  final String? paintedPhoto;
+
   final int createdAtEpochMs;
+
+  ArtworkEntry withPhotosAndMarkers({
+    required List<String> photos,
+    required List<String> markerIds,
+    required String? paintedPhoto,
+  }) => ArtworkEntry(
+    id: id,
+    title: title,
+    date: date,
+    onWhat: onWhat,
+    status: status,
+    markerIds: markerIds,
+    paletteId: paletteId,
+    notes: notes,
+    photos: photos,
+    paintedPhoto: paintedPhoto,
+    createdAtEpochMs: createdAtEpochMs,
+  );
 
   /// `yyyy-MM-dd`, the way [date] is stored.
   static String formatDate(DateTime date) {
@@ -95,6 +118,10 @@ final class ArtworkEntry with JsonValue {
       paletteId: json['paletteId'] as String?,
       notes: json['notes'] as String? ?? '',
       photos: strings(json['photos']).take(maxPhotos).toList(),
+      paintedPhoto: switch (json['paintedPhoto']) {
+        final String name => name,
+        _ => null,
+      },
       createdAtEpochMs: createdAt,
     );
   }
@@ -110,6 +137,7 @@ final class ArtworkEntry with JsonValue {
     'paletteId': paletteId,
     'notes': notes,
     'photos': photos,
+    if (paintedPhoto != null) 'paintedPhoto': paintedPhoto,
     'createdAtEpochMs': createdAtEpochMs,
   };
 }

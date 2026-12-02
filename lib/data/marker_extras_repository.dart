@@ -102,6 +102,7 @@ abstract class MarkerExtrasRepository {
     Iterable<String>? runningOut,
     Map<String, String>? notes,
     Map<String, String>? photos,
+    bool deleteRemovedPhotos = true,
   });
 }
 
@@ -118,7 +119,12 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     required this._photos,
     Random? random,
   }) : _random = random ?? Random.secure(),
-       _runningOut = StoredColorIdSetRepository(_store, runningOutKey);
+       _runningOut = StoredColorIdSetRepository(_store, runningOutKey) {
+    _photoReferences.register(
+      ArtworkPhotoOwner.swatches,
+      () => photoNames.values,
+    );
+  }
 
   static const String runningOutKey = 'running_out_marker_ids';
   static const String notesKey = 'marker_refill_notes';
@@ -129,6 +135,7 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
 
   final KeyValueStore _store;
   final ArtworkPhotoStore _photos;
+  late final _photoReferences = ArtworkPhotoReferences.of(_photos);
   final Random _random;
   final StoredColorIdSetRepository _runningOut;
   final StreamController<int> _controller = StreamController<int>.broadcast();
@@ -262,10 +269,10 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
         (Map<String, String> m) => _photoNames = m,
       );
     } catch (_) {
-      await _photos.delete(name);
+      await _photoReferences.deleteUnused([name]);
       rethrow;
     }
-    if (previous != null) await _photos.delete(previous);
+    if (previous != null) await _photoReferences.deleteUnused([previous]);
     return true;
   });
 
@@ -279,7 +286,7 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
       _normalizePhotos(<String, String>{..._photoNames}..remove(scoped)),
       (Map<String, String> m) => _photoNames = m,
     );
-    await _photos.delete(name);
+    await _photoReferences.deleteUnused([name]);
   });
 
   @override
@@ -287,6 +294,7 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     Iterable<String>? runningOut,
     Map<String, String>? notes,
     Map<String, String>? photos,
+    bool deleteRemovedPhotos = true,
   }) => _serial(() async {
     if (runningOut != null) await _runningOut.restore(runningOut);
     if (notes != null) {
@@ -305,9 +313,8 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
         (Map<String, String> m) => _photoNames = m,
       );
       // The photos of markers that go away leave the device too.
-      final Set<String> kept = next.values.toSet();
-      for (final String name in before.values) {
-        if (!kept.contains(name)) await _photos.delete(name);
+      if (deleteRemovedPhotos) {
+        await _photoReferences.deleteUnused(before.values);
       }
     }
     _changed();

@@ -8,7 +8,16 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
-## Unreleased
+## 1.7.0 · 2026-12-01
+
+- Try on a page: photograph a printed colouring page, or pick one from your gallery, and try your markers on it before you touch the paper. Adjust the four corners and rotate the photo if you need to; the app straightens it and draws the lines with a short animation, always in black.
+- Paint it on your phone with your own markers: tap an area to fill it, zoom in with the magnifier and undo as many times as you like.
+- If the page is already half coloured, the app asks whether to keep your colours, choosing the closest marker in your collection for each one, or to start from scratch. Press and hold an area to see which marker it uses and swap it for another.
+- Simulate colour blindness: see how the page looks to people with the most common kinds of colour blindness.
+- Save in Diary keeps the page so you can pick it up later with Continue painting. You can also share the image.
+- Everything happens on your phone, with no connection needed, and the photo is never saved.
+- Open it from the «Try your markers» card in Swatches or from its own row in Settings. The card can be closed with its X (with Undo); Try on a page then stays in Settings.
+- Privacy policy (1 December 2026): it now explains Try on a page. The photo is processed only on your phone, is never sent anywhere and is never saved; only the pages you save in the Diary stay on your device (and in your backup file), and you can share an image yourself if you choose to.
 
 ## 1.6.0 · 2026-11-26
 

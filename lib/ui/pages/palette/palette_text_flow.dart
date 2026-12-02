@@ -200,6 +200,18 @@ extension _PaletteTextFlow on _PalettePageState {
     return null;
   }
 
+  /// Opens "Try on a page" with the palette on screen: its markers are the
+  /// ones to paint with. A page already open keeps its photo and paint.
+  Future<void> _tryOnPage() => PageTryPage.open(
+    context,
+    palette: PageTryPalette(
+      name: context.l10n.pageTryFromPalette,
+      colors: <MarkerColor>[
+        for (final SharedPaletteColor item in _sharedColors()) item.color,
+      ],
+    ),
+  );
+
   /// Opens Easel mode: the palette on screen as large swatches, with the
   /// screen kept awake.
   Future<void> _openEasel() {

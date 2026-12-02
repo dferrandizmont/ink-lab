@@ -9,6 +9,7 @@ English version: [LEEME.en.md](LEEME.en.md).
 | `politica-privacidad.md` | Política de privacidad para publicar (RGPD y LOPDGDD), en tuteo. Refleja [`docs/privacy.md`](../privacy.md), que es la fuente de verdad técnica. | Sin marcadores: titular, correo y fecha ya rellenos. Las notas de redacción están al final de este fichero; la política no lleva comentarios ni notas internas. |
 | `politica-privacidad.en.md` | Traducción de cortesía al inglés. Manda la española. | Mantenerla al día con la española. |
 | `politica-privacidad.de.md`, `.fr.md`, `.pt.md`, `.it.md` | Traducciones de cortesía al alemán, francés, portugués e italiano (de, fr y pt en trato formal; it en tuteo). Manda la española. Cada una cita las etiquetas de la interfaz en su idioma (`lib/l10n/app_<idioma>.arb`). | Mantenerlas al día con la española; misma fecha de «Última actualización» en las seis. |
+| `tiendas-pagina.md` | Qué cambia por «Probar en una página» en «Seguridad de los datos» (Play) y «Privacidad de la app» (App Store), con la justificación. | 2026-12-01: no cambia nada. |
 | `../privacy.md` y `../privacy.en.md` | Inventario técnico de datos, permisos, copias, IA y exportaciones, comprobado contra el código. | Revisar cada vez que cambie el flujo de datos. |
 | `../../PRIVACY.md` | Puntero corto a los documentos anteriores. | — |
 | `../../SECURITY.es.md` y `SECURITY.md` | Cómo avisar de una vulnerabilidad sin mandar datos reales. | — |
@@ -19,12 +20,12 @@ política además en `*.de.md`, `*.fr.md`, `*.pt.md` y `*.it.md`.
 
 | Política | Idioma | Trato | Última actualización |
 |---|---|---|---|
-| `politica-privacidad.md` | Español (original) | Tuteo | 2026-11-20 |
-| `politica-privacidad.en.md` | Inglés | — | 2026-11-20 |
-| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2026-11-20 |
-| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2026-11-20 |
-| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2026-11-20 |
-| `politica-privacidad.it.md` | Italiano | Tuteo | 2026-11-20 |
+| `politica-privacidad.md` | Español (original) | Tuteo | 2026-12-01 |
+| `politica-privacidad.en.md` | Inglés | — | 2026-12-01 |
+| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2026-12-01 |
+| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2026-12-01 |
+| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2026-12-01 |
+| `politica-privacidad.it.md` | Italiano | Tuteo | 2026-12-01 |
 
 ## Cómo se mantienen en sincronía con la web
 La política se publica en la web de la app, **generada desde este markdown** y nunca editada a mano en HTML:
@@ -145,3 +146,32 @@ desde inklab@mainshai.com. Si alguna vez se responde desde dev@mainshai.com, com
   Resend sigue en https://www.dataprivacyframework.gov/list («Active - Re-certification under Review» el 20-11-2026); que https://resend.com/security/gdpr.md sigue
   diciendo 30 días y copias de siete días (si algo cambia, revisar la política); y el pendiente de Brevo, comprobando
   mientras tanto que no sale nada nuevo de inklab@mainshai.com por Brevo.
+
+### «Probar en una página» (2026-12-01)
+Redactado por Opus contra el código de la rama de la función (`lib/ui/pages/page_try/`, `lib/core/line_art/`,
+`lib/data/page_try_draft.dart`, `lib/data/artwork_diary_repository.dart`, `lib/data/artwork_photo_store.dart`,
+`lib/data/backup_archive.dart`) y las decisiones del dueño en `docs/ideas/colorear-foto.md`. Pendiente de la revisión de
+Fable, como todo texto legal.
+
+**Qué cambió en la política (seis idiomas):** apartado nuevo «Probar en una página» (la foto se procesa en el móvil, sin
+red ni IA, y nunca se guarda; se borra la copia temporal del selector; lectura de colores de una página a medio pintar
+en el móvil; un único borrador sin la foto, fuera del diario y de las copias, excluido de iCloud; «Guardar en el Diario»
+con imagen pintada sin EXIF y página editable; «Compartir» con el aviso de derechos y borrado del temporal; sin permisos
+nuevos); la función en «Datos que se quedan en tu móvil», en la copia de iPhone, en «Cámara y galería», en «Copia de
+seguridad» (el ZIP lleva las páginas; el texto, no; ninguna copia lleva el borrador), en «Permisos», en la tabla del
+apartado 3 y en el apartado 6 (plazo del borrador). Fecha: 2026-12-01, igual que `privacy_date` en
+`web/content/*.json`. Tiendas: `tiendas-pagina.md` (no cambia nada).
+
+**Nombres en de, fr, it y pt (fijados el 1-dic-2026):** «Seite ausprobieren», «Essayer sur une page»,
+«Provare su una pagina» y «Testar numa página». Las cadenas `pageTry*` de esos ARB aún están en inglés y se
+traducirán con esos nombres y con los botones que cita la política. En esos cuatro idiomas la política
+no cita entre comillas «Guardar en el Diario», «Mantener mis colores…» ni el aviso de derechos: los describe. Al traducir
+los ARB, revisar que la descripción siga cuadrando.
+
+**Borrado diferido (ronda 1 de Fable, FIX):** tras guardar en el Diario y limpiar el borrador, la cola de borrado se
+reintenta enseguida (cambio de código de Codex), así que lo sustituido al volver a guardar se borra en ese momento.
+Quedan cuatro casos poco frecuentes: una copia `.bak` desfasada, un fallo de borrado, que el borrador aún lo nombre o
+que la app se cierre justo en medio. La política lo dice con un matiz corto en la viñeta «Guardar en el Diario» (puede
+quedar algún fichero en la carpeta privada; no se ve ni entra en la copia en archivo; en iPhone sí puede entrar en la
+copia del dispositivo o de iCloud) y el apartado 6 remite a él; `docs/privacy.md` detalla el camino normal y los cuatro
+casos.

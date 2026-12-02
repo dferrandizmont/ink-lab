@@ -22,7 +22,14 @@ val releaseKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
 val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
 val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
     releaseKeyAlias != null && releaseKeyPassword != null
-val allowDebugSigning = project.findProperty("allowDebugSigning")?.toString() == "true"
+// Test build for devices that already have the store app: its own
+// applicationId and name, so installing it never replaces Ink Lab from Play.
+// Enable with -PinklabDev=true or INKLAB_DEV=1. It is always debug-signed and
+// can never reach a store (Play only accepts es.inklab.app).
+val inklabDev = project.findProperty("inklabDev")?.toString() == "true" ||
+    System.getenv("INKLAB_DEV") == "1"
+val allowDebugSigning = inklabDev ||
+    project.findProperty("allowDebugSigning")?.toString() == "true"
 
 android {
     namespace = "dev.inklab.ink_lab"
@@ -47,6 +54,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Ink Lab"
+        if (inklabDev) {
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "Ink Lab Dev"
+        }
     }
 
     signingConfigs {
@@ -64,6 +76,7 @@ android {
     buildTypes {
         release {
             signingConfig = when {
+                inklabDev -> signingConfigs.getByName("debug")
                 hasReleaseSigning -> signingConfigs.getByName("release")
                 allowDebugSigning -> signingConfigs.getByName("debug")
                 else -> null // blocked by the task graph check below

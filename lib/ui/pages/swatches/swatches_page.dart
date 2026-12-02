@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SliverConstraints;
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
@@ -34,6 +35,8 @@ import '../collection/collection_page.dart';
 import '../collection/collection_summary.dart';
 import '../match/color_sampling.dart';
 import '../match/image_picker_service.dart';
+import '../page_try/page_try_entry_slot.dart';
+import '../page_try/page_try_page.dart';
 import '../../shell/app_shortcuts.dart' show swatchesSearchFocus;
 import '../settings/dialogs.dart';
 import 'brand_equivalents_index.dart';
@@ -532,26 +535,56 @@ class _SwatchesPageState extends State<SwatchesPage> {
           ),
           const SizedBox(height: InkSpacing.group),
           _chipRow(context, scope, state, colors),
-          const SizedBox(height: InkSpacing.block),
+          // 16 between the chips and the card: the chips are 36 inside a 44
+          // hit area, so the 4 under them already count.
+          const SizedBox(
+            height:
+                InkSpacing.block -
+                (InkGeometry.target - InkGeometry.chipHeight) / 2,
+          ),
         ],
       ),
       slivers: <Widget>[
+        // The way into "Try on a page": the first thing of the list, always
+        // the same height while it is there, so the grid under it never
+        // moves. The user can close it (it is in Settings for good). It
+        // scrolls with the list: a header that held it would take the room of
+        // the grid at large text sizes.
+        SliverToBoxAdapter(
+          child: PageTryEntrySlot(
+            hidden: state.pageTryEntryHidden,
+            onOpen: () => PageTryPage.open(context, ownMarkers: true),
+            onClose: () => PageTryEntrySlot.close(context, scope),
+          ),
+        ),
         if (hexTarget != null && visible.isNotEmpty)
           SliverToBoxAdapter(child: _closestTo(context, hexTarget)),
         if (visible.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: _emptyState(
-              context,
-              noCollection: owned.isEmpty,
-              noFavorites: !candidates.any(
-                (MarkerColor color) => state.favorites.contains(color.colorId),
-              ),
-              noOwnedFavorites: !candidates.any(
-                (MarkerColor color) =>
-                    state.favorites.contains(color.colorId) && isOwned(color),
-              ),
-            ),
+          // The room left under the card, as a minimum height: the empty
+          // state keeps its own height when its button wraps at large text
+          // (a fill-remaining sliver sizes it from one-line intrinsics).
+          SliverLayoutBuilder(
+            builder: (BuildContext context, SliverConstraints constraints) =>
+                SliverToBoxAdapter(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, constraints.remainingPaintExtent),
+                    ),
+                    child: _emptyState(
+                      context,
+                      noCollection: owned.isEmpty,
+                      noFavorites: !candidates.any(
+                        (MarkerColor color) =>
+                            state.favorites.contains(color.colorId),
+                      ),
+                      noOwnedFavorites: !candidates.any(
+                        (MarkerColor color) =>
+                            state.favorites.contains(color.colorId) &&
+                            isOwned(color),
+                      ),
+                    ),
+                  ),
+                ),
           )
         else if (_listLayout)
           SliverPadding(

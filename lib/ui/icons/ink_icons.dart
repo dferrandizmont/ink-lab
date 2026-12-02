@@ -42,6 +42,15 @@ enum InkIcons {
   filterLines,
   image,
   rotateCcw,
+
+  /// Feather rotate-cw: the mirror of [rotateCcw].
+  rotateCw,
+
+  /// Feather corner-up-left: undo.
+  undo,
+
+  /// Feather corner-up-right: redo, the mirror of [undo].
+  redo,
   download,
   upload,
   info,
@@ -321,6 +330,41 @@ class InkIconPainter extends CustomPainter {
               clockwise: false,
             )
             ..lineTo(1, 10),
+        );
+      case InkIcons.rotateCw:
+        draw(poly(<double>[23, 4, 23, 10, 17, 10]));
+        draw(
+          Path()
+            ..moveTo(20.49, 15)
+            ..arcToPoint(
+              const Offset(18.36, 5.64),
+              radius: const Radius.circular(9),
+              largeArc: true,
+              clockwise: true,
+            )
+            ..lineTo(23, 10),
+        );
+      case InkIcons.undo:
+        draw(poly(<double>[9, 14, 4, 9, 9, 4]));
+        draw(
+          Path()
+            ..moveTo(20, 20)
+            ..lineTo(20, 13)
+            ..arcToPoint(
+              const Offset(16, 9),
+              radius: const Radius.circular(4),
+              clockwise: false,
+            )
+            ..lineTo(4, 9),
+        );
+      case InkIcons.redo:
+        draw(poly(<double>[15, 14, 20, 9, 15, 4]));
+        draw(
+          Path()
+            ..moveTo(4, 20)
+            ..lineTo(4, 13)
+            ..arcToPoint(const Offset(8, 9), radius: const Radius.circular(4))
+            ..lineTo(20, 9),
         );
       case InkIcons.download:
       case InkIcons.upload:

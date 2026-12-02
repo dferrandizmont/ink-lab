@@ -22,6 +22,7 @@ import 'palette_draft.dart';
 import 'palette_photo_scene.dart';
 import 'palette_roles.dart';
 import 'palette_share.dart';
+import '../page_try/page_try_page.dart';
 import '../../../l10n/l10n.dart';
 
 /// The palettes saved for one brand, as a draggable selector (spec §2.2):
@@ -394,6 +395,12 @@ class SavedPalettesSheet extends StatelessWidget {
         label: t.paletteShareButton,
         icon: InkIcons.share,
         onSelected: () => onShare(palette),
+      ),
+      InkMenuItem(
+        key: ValueKey<String>('palette-try-${palette.id}'),
+        label: t.pageTryTitle,
+        icon: InkIcons.image,
+        onSelected: () => unawaited(PageTryPage.openSaved(context, palette)),
       ),
       InkMenuItem(
         key: ValueKey<String>('palette-diary-${palette.id}'),

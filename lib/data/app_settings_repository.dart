@@ -49,6 +49,9 @@ abstract class AppSettingsRepository {
   /// icons (default: folded).
   bool get railExpanded;
 
+  /// Whether the user closed the "Try your markers" card of the Swatches tab.
+  bool get pageTryEntryHidden;
+
   /// Emits the current snapshot immediately, then every change.
   Stream<AppSettingsState> get changes;
 
@@ -105,6 +108,10 @@ abstract class AppSettingsRepository {
 
   /// Unfolds (true) or folds (false) the navigation rail of a wide screen.
   Future<void> setRailExpanded(bool value);
+
+  /// Hides (true) or shows (false) the "Try your markers" card of the
+  /// Swatches tab.
+  Future<void> setPageTryEntryHidden(bool value);
 
   /// When a backup file was last saved or shared on this device, or `null`.
   DateTime? get lastBackupAt;
@@ -177,6 +184,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   static const String keyMatchSuggestUnowned = 'match_suggest_unowned';
   static const String keyUseOwnColors = 'use_own_colors';
   static const String keyRailExpanded = 'rail_expanded';
+  static const String keyPageTryEntryHidden = 'page_try_entry_hidden';
   static const String keyFavorites = 'favorite_marker_ids';
   static const String keyLegacyFavorites = 'favorite_marker_codes';
   static const String keyNameDisplayMode = 'name_display_mode';
@@ -238,6 +246,9 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
 
   @override
   bool get railExpanded => _state.railExpanded;
+
+  @override
+  bool get pageTryEntryHidden => _state.pageTryEntryHidden;
 
   @override
   DateTime? get lastBackupAt {
@@ -320,6 +331,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
       matchSuggestUnowned: await _store.getBool(keyMatchSuggestUnowned) ?? true,
       useOwnColors: await _store.getBool(keyUseOwnColors) ?? true,
       railExpanded: await _store.getBool(keyRailExpanded) ?? false,
+      pageTryEntryHidden: await _store.getBool(keyPageTryEntryHidden) ?? false,
       lastBackupAtEpochMs: await _store.getInt(keyLastBackupAt),
     );
     if (migrate) {
@@ -526,6 +538,12 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   );
 
   @override
+  Future<void> setPageTryEntryHidden(bool value) => _apply(
+    _state.copyWith(pageTryEntryHidden: value),
+    boolKeys: {keyPageTryEntryHidden: value},
+  );
+
+  @override
   Future<void> setLanguage(AppLanguage language) => _apply(
     _state.copyWith(language: language),
     keys: {keyLanguage: language.toJson()},
@@ -558,6 +576,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
       keyMatchSuggestUnowned: state.matchSuggestUnowned,
       keyUseOwnColors: state.useOwnColors,
       keyRailExpanded: state.railExpanded,
+      keyPageTryEntryHidden: state.pageTryEntryHidden,
     },
     stringListKeys: {
       keyOwnedSetIds: sortedStrings(state.settings.ownedSetIds),

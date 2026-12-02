@@ -29,28 +29,28 @@ List<String> paletteMarkerIds(SavedPalette palette) => <String>[
 ];
 
 /// The markers with the `brandId:CODE` [ids], own colours applied; an id the
-/// catalogue does not know (or a brand whose catalogue cannot be read) is
-/// left out of the map.
+/// catalogue does not know is left out. With [requireCatalogues], a failure to
+/// read a requested brand is propagated to the caller.
 Future<Map<String, MarkerColor>> loadMarkerColors(
   AppScope scope,
-  Iterable<String> ids,
-) async {
+  Iterable<String> ids, {
+  bool requireCatalogues = false,
+}) async {
   final Set<String> wanted = ids.toSet();
-  final Set<MarkerBrand> brands = <MarkerBrand>{
+  final Set<String> brandIds = <String>{
     for (final String id in wanted)
-      if (id.contains(':'))
-        MarkerBrand.fromId(id.substring(0, id.indexOf(':'))),
+      if (id.contains(':')) id.split(':').first,
   };
   final Map<String, MarkerColor> found = <String, MarkerColor>{};
-  for (final MarkerBrand brand in brands) {
-    List<MarkerColor> colors;
+  for (final String id in brandIds) {
+    final MarkerBrand? brand = MarkerBrand.byId[id];
+    if (brand == null) continue;
     try {
-      colors = await scope.markers.loadColors(brand);
+      for (final MarkerColor color in await scope.markers.loadColors(brand)) {
+        if (wanted.contains(color.colorId)) found[color.colorId] = color;
+      }
     } catch (_) {
-      colors = const <MarkerColor>[];
-    }
-    for (final MarkerColor color in colors) {
-      if (wanted.contains(color.colorId)) found[color.colorId] = color;
+      if (requireCatalogues) rethrow;
     }
   }
   return found;

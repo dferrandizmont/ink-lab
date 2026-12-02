@@ -339,6 +339,13 @@ abstract final class InkGeometry {
   static const double navPillWidth = 56, navPillHeight = 32;
   static const double railWidth = 88;
 
+  /// Width of the side panel that holds a page's controls when the page is
+  /// wider than tall ("Try on a page": its controls and its colour dock).
+  static const double sidePanel = 340;
+
+  /// A marker swatch in a picker grid, and the widest a grid cell may be.
+  static const double pickerSwatch = 48, pickerCellMaxWidth = 96;
+
   static const double swatchBlockHeight = 72;
   static const double paletteStripHeight = 56;
   static const double heroSwatch = 88;

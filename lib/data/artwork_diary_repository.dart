@@ -8,6 +8,7 @@ import 'artwork_photo_store.dart';
 import 'brand_scoping.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
+import 'page_try_draft.dart';
 import 'replay_stream.dart';
 
 /// The artwork diary: a log of finished or in-progress artworks, newest first.
@@ -30,14 +31,36 @@ abstract class ArtworkDiaryRepository {
 
   /// Adds [entry], or replaces the entry with the same id. Photos the old
   /// version had and the new one does not are deleted from the device.
-  Future<void> save(ArtworkEntry entry);
+  Future<void> save(ArtworkEntry entry, {PageTryDraft? editablePage});
+
+  /// Replaces the painted photo in place and keeps the entry's other fields.
+  Future<String> repaint(
+    String id,
+    Uint8List jpeg,
+    PageTryDraft page,
+    Iterable<String> markerIds, {
+    String? expectedPaintedPhoto,
+  });
+
+  /// A validated editable page, if the entry has one.
+  Future<PageTryDraft?> editablePage(String id);
+
+  /// Editable page files, keyed by their painted photo name, for ZIP backups.
+  ArtworkPhotoStore get editablePageStore;
 
   /// Removes the entry and deletes its photos from the device.
   Future<void> delete(String id);
 
+  /// Retries pending attachment deletes after references may have changed.
+  Future<void> retryPendingDeletes();
+
   /// Replaces every entry, as a backup restore does. Photos of the entries
   /// that go away are deleted; a photo name with no file just shows no photo.
-  Future<void> restore(Iterable<ArtworkEntry> entries);
+  /// With no Diary section, only the shared photo cleanup runs.
+  Future<void> restore(
+    Iterable<ArtworkEntry>? entries, {
+    Set<String> previousSharedPhotos = const <String>{},
+  });
 
   /// Copies a new photo into the private folder and returns its file name.
   Future<String> addPhoto(Uint8List bytes);
@@ -59,18 +82,50 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     this._store, {
     required this._photos,
     ArtworkDiaryStorage? storage,
-  }) : _storage = storage ?? FileArtworkDiaryStorage();
+    ArtworkPhotoStore? editablePages,
+    PageTryDraftStore? draftStore,
+  }) : _storage = storage ?? FileArtworkDiaryStorage(),
+       editablePageStore =
+           editablePages ??
+           switch (_photos) {
+             final DirectoryArtworkPhotoStore photos => photos.editablePages(),
+             _ => InMemoryArtworkPhotoStore(),
+           } {
+    _photoReferences.register(
+      ArtworkPhotoOwner.diary,
+      () => _entries.expand((entry) => entry.photos),
+    );
+    _photoReferences.editablePageNames = () =>
+        _entries.map((entry) => entry.paintedPhoto).nonNulls;
+    _photoReferences.registerRecovery(
+      ArtworkPhotoOwner.diary,
+      () => readRecoveryAttachmentNames(
+        _storage,
+        photosField: 'photos',
+        paintedPhotoField: 'paintedPhoto',
+      ),
+    );
+    if (draftStore != null) {
+      _photoReferences.draftNames = draftStore.referencedNames;
+    }
+  }
 
   static const String storageKey = 'artwork_diary';
 
   final KeyValueStore _store;
   final ArtworkPhotoStore _photos;
+  late final _photoReferences = ArtworkPhotoReferences.of(_photos);
   final ArtworkDiaryStorage _storage;
+  @override
+  final ArtworkPhotoStore editablePageStore;
   Future<void> _pending = Future<void>.value();
   final StreamController<List<ArtworkEntry>> _controller =
       StreamController<List<ArtworkEntry>>.broadcast();
 
   List<ArtworkEntry> _entries = const <ArtworkEntry>[];
+  bool _backupCurrent = true;
+  final Set<String> _obsoletePhotos = <String>{};
+  final Set<String> _obsoletePages = <String>{};
 
   @override
   List<ArtworkEntry> get entries => _entries;
@@ -123,7 +178,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       if (raw != null) await _writeVerified(raw);
     } else {
       // Also repairs a missing/stale backup after an interrupted save.
-      await _storage.write(raw, backup: true);
+      await _refreshBackup(raw);
     }
     // A previous migration may have stopped after rename and before remove.
     if (raw != null && await _store.containsKey(storageKey)) {
@@ -134,15 +189,93 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   });
 
   @override
-  Future<void> save(ArtworkEntry entry) => _serial(() async {
+  Future<void> save(ArtworkEntry entry, {PageTryDraft? editablePage}) =>
+      _serial(() => _save(entry, editablePage));
+
+  Future<void> _save(ArtworkEntry entry, PageTryDraft? page) async {
     final ArtworkEntry? previous = byId(entry.id);
-    await _persist(<ArtworkEntry>[
-      for (final ArtworkEntry e in _entries)
-        if (e.id != entry.id) e,
-      entry,
-    ]);
-    if (previous != null) await _deletePhotos(previous.photos);
+    final ArtworkEntry next = _normalizeEntry(entry);
+    final String? name = next.paintedPhoto;
+    Uint8List? previousPage;
+    if (page != null) {
+      if (name == null) throw StateError('The painted photo is missing');
+      previousPage = await editablePageStore.read(name);
+    }
+    try {
+      if (page != null) {
+        await editablePageStore.restore(
+          name!,
+          await page.encode(forDiary: true),
+        );
+      }
+      await _persist(<ArtworkEntry>[
+        for (final ArtworkEntry e in _entries)
+          if (e.id != entry.id) e,
+        next,
+      ]);
+    } catch (_) {
+      if (page != null) {
+        if (previousPage == null) {
+          await _photoReferences.deleteUnusedPages([name!], editablePageStore);
+        } else {
+          await editablePageStore.restore(name!, previousPage);
+        }
+      }
+      rethrow;
+    }
+    await _deleteAttachments([?previous]);
+  }
+
+  @override
+  Future<String> repaint(
+    String id,
+    Uint8List jpeg,
+    PageTryDraft page,
+    Iterable<String> markerIds, {
+    String? expectedPaintedPhoto,
+  }) => _serial(() async {
+    final ArtworkEntry? entry = byId(id);
+    final String? oldPhoto = entry?.paintedPhoto;
+    if (entry == null || oldPhoto == null) {
+      throw StateError('The Diary entry no longer has a painted photo');
+    }
+    if (expectedPaintedPhoto != null && oldPhoto != expectedPaintedPhoto) {
+      throw StateError('The Diary revision changed before saving');
+    }
+    final String name = await _photos.save(jpeg);
+    try {
+      await _save(
+        entry.withPhotosAndMarkers(
+          photos: [
+            for (final photo in entry.photos) photo == oldPhoto ? name : photo,
+          ],
+          markerIds: [...entry.markerIds, ...markerIds],
+          paintedPhoto: name,
+        ),
+        page,
+      );
+    } catch (_) {
+      await _photoReferences.deleteUnused([name]);
+      rethrow;
+    }
+    return name;
   });
+
+  @override
+  Future<PageTryDraft?> editablePage(String id) async {
+    final String? name = byId(id)?.paintedPhoto;
+    if (name == null) return null;
+    try {
+      final Uint8List? bytes = await editablePageStore.read(name);
+      if (bytes == null) return null;
+      final PageTryDraft page = await PageTryDraft.decode(bytes);
+      return page.entryId == null && byId(id)?.paintedPhoto == name
+          ? page
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<void> delete(String id) => _serial(() async {
@@ -152,16 +285,24 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       for (final ArtworkEntry e in _entries)
         if (e.id != id) e,
     ]);
-    await _deletePhotos(gone.photos);
+    await _deleteAttachments([gone]);
   });
 
   @override
-  Future<void> restore(Iterable<ArtworkEntry> entries) => _serial(() async {
-    final List<ArtworkEntry> before = _entries;
-    await _persist(entries);
-    await _deletePhotos(<String>[
-      for (final ArtworkEntry e in before) ...e.photos,
-    ]);
+  Future<void> retryPendingDeletes() =>
+      _serial(() => _retryPendingDeletes(deferIfBusy: false));
+
+  @override
+  Future<void> restore(
+    Iterable<ArtworkEntry>? entries, {
+    Set<String> previousSharedPhotos = const <String>{},
+  }) => _serial(() async {
+    final List<ArtworkEntry> before = entries == null ? const [] : _entries;
+    if (entries != null) await _persist(entries);
+    await _deleteAttachments(
+      before,
+      previousSharedPhotos: previousSharedPhotos,
+    );
   });
 
   @override
@@ -173,41 +314,86 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   @override
   ArtworkPhotoStore get photoStore => _photos;
 
-  /// Deletes the photos in [names] that no entry uses any more.
-  Future<void> _deletePhotos(Iterable<String> names) async {
-    final Set<String> used = <String>{
-      for (final ArtworkEntry e in _entries) ...e.photos,
-    };
-    for (final String name in names.toSet()) {
-      if (!used.contains(name)) await _photos.delete(name);
-    }
+  /// Deletes the files the given entries and shared photos no longer need.
+  ///
+  /// Files that cannot go yet (a stale recovery copy or the page draft still
+  /// names them, or a delete failed) stay in an in-memory queue. A Diary change
+  /// or a draft clear can retry the queue. If the app exits first, the files
+  /// simply remain on disk.
+  Future<void> _deleteAttachments(
+    Iterable<ArtworkEntry> before, {
+    Set<String> previousSharedPhotos = const <String>{},
+  }) {
+    _obsoletePhotos
+      ..addAll(previousSharedPhotos)
+      ..addAll(before.expand((entry) => entry.photos));
+    _obsoletePages.addAll(before.map((entry) => entry.paintedPhoto).nonNulls);
+    return _retryPendingDeletes();
+  }
+
+  Future<void> _retryPendingDeletes({bool deferIfBusy = true}) async {
+    if (_obsoletePhotos.isEmpty && _obsoletePages.isEmpty) return;
+    _obsoletePhotos.removeAll(_photoReferences.liveNames);
+    _obsoletePages.removeAll(
+      _entries.map((entry) => entry.paintedPhoto).nonNulls,
+    );
+    // A previous recovery copy may still refer to the removed attachments.
+    if (!_backupCurrent) return;
+    // A draft clear holds the session chain only for the duration of this
+    // call. Keep busy candidates queued so their deletes cannot outlive it.
+    final photos = await _photoReferences.deleteUnused(
+      _obsoletePhotos,
+      deferIfBusy: deferIfBusy,
+    );
+    final pages = await _photoReferences.deleteUnusedPages(
+      _obsoletePages,
+      editablePageStore,
+      deferIfBusy: deferIfBusy,
+    );
+    _obsoletePhotos
+      ..clear()
+      ..addAll(photos);
+    _obsoletePages
+      ..clear()
+      ..addAll(pages);
   }
 
   Future<void> _persist(Iterable<ArtworkEntry> next) async {
     final List<ArtworkEntry> normalized = _normalize(next);
-    await _writeVerified(
-      jsonEncode(<Object>[for (final ArtworkEntry e in normalized) e.toJson()]),
-    );
+    final String raw = jsonEncode(<Object>[
+      for (final ArtworkEntry e in normalized) e.toJson(),
+    ]);
+    await _writeLiveVerified(raw);
     _entries = normalized;
+    await _refreshBackup(raw);
     _controller.add(_entries);
   }
 
-  Future<void> _writeVerified(String raw) async {
-    await _storage.write(raw);
-    final written = await _storage.read();
-    if (written != raw) {
-      throw const DataStoreException(
-        'diary write verification failed',
-        key: storageKey,
-      );
+  Future<void> _refreshBackup(String raw) async {
+    try {
+      await _storage.write(raw, backup: true);
+      _backupCurrent = true;
+    } on Exception {
+      // The verified live document already references the new files.
+      // Keep the old attachments until a load or save advances the copy.
+      _backupCurrent = false;
     }
-    _decode(written);
+  }
+
+  Future<void> _writeVerified(String raw) async {
+    await _writeLiveVerified(raw);
     await _storage.write(raw, backup: true);
+    _backupCurrent = true;
+  }
+
+  Future<void> _writeLiveVerified(String raw) async {
+    _decode(raw);
+    await _storage.write(raw);
   }
 
   // Queue the whole read/modify/write, including photo cleanup, so rapid
   // overlapping saves cannot overwrite each other's entries or temp files.
-  Future<void> _serial(Future<void> Function() action) {
+  Future<T> _serial<T>(Future<T> Function() action) {
     final result = _pending.then((_) => action());
     _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
@@ -236,17 +422,10 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       final String? scoped = scopedColorId(raw);
       if (scoped != null && !markers.contains(scoped)) markers.add(scoped);
     }
-    return ArtworkEntry(
-      id: entry.id,
-      title: entry.title,
-      date: entry.date,
-      onWhat: entry.onWhat,
-      status: entry.status,
+    return entry.withPhotosAndMarkers(
       markerIds: markers,
-      paletteId: entry.paletteId,
-      notes: entry.notes,
       photos: entry.photos.toSet().take(ArtworkEntry.maxPhotos).toList(),
-      createdAtEpochMs: entry.createdAtEpochMs,
+      paintedPhoto: entry.paintedPhoto,
     );
   }
 

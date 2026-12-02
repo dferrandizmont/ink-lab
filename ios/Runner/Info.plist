@@ -63,9 +63,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Ink Lab uses the camera to match colours to your markers and to add photos of your artworks to the diary. Photos stay on your device and are never uploaded.</string>
+	<string>Ink Lab uses the camera to match colours to your markers, to photograph colouring pages to try your markers on, and to add photos of your artworks to the diary. Photos stay on your device and are never uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Ink Lab lets you choose photos to match their colours to your markers and to add your artworks to the diary. Photos stay on your device and are never uploaded.</string>
+	<string>Ink Lab lets you choose photos to match their colours to your markers, to try your markers on a colouring page and to add your artworks to the diary. Photos stay on your device and are never uploaded.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

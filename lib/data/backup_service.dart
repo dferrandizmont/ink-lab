@@ -110,6 +110,7 @@ final class BackupService {
   /// The user's blending recipes. Without it the backup carries none and an
   /// imported document's recipes are ignored.
   final BlendRecipeRepository? recipes;
+
   /// The ink level, the refill notes and the swatch photos of the markers.
   /// Without it the three sections are neither written nor read.
   final MarkerExtrasRepository? markerExtras;
@@ -157,9 +158,11 @@ final class BackupService {
   ///
   /// Throws a [BackupFormatException] for anything that is not a readable
   /// backup document.
-  Future<void> importJson(String source) async {
+  /// For a ZIP import, [acceptedPages] lists the editable pages staged with
+  /// their JPEGs. A missing page clears just the editable association.
+  Future<void> importJson(String source, {Set<String>? acceptedPages}) async {
     final _BackupDocument document = _readDocument(source);
-    await _writeDocument(document);
+    await _writeDocument(document, acceptedPages);
   }
 
   /// Reads and checks [source] as a backup document, without writing
@@ -214,25 +217,44 @@ final class BackupService {
   /// `null` means the document carries none of those sections: the photos the
   /// user has stay as they are. Only safe names are returned, so a name that
   /// comes from a hostile document can never point outside the photo folder.
-  Set<String>? readPhotoNames(String source) {
+  Set<String>? readPhotoNames(String source) =>
+      readArchiveFileNames(source).photos;
+
+  /// The attachment names used by the ZIP restore.
+  ({Set<String>? photos, Set<String> pages}) readArchiveFileNames(
+    String source,
+  ) {
     final _BackupDocument document = _readDocument(source);
     final List<ArtworkEntry>? diary = document.artworkDiary;
     final List<BlendRecipe>? blends = recipes == null
         ? null
         : document.blendRecipes;
-    final Map<String, String>? swatches = document.swatchPhotos;
-    if (diary == null && blends == null && swatches == null) return null;
-    return <String>{
-      if (diary != null)
-        for (final ArtworkEntry entry in diary)
-          for (final String name in entry.photos)
-            if (isSafePhotoName(name)) name,
-      if (blends != null)
-        for (final BlendRecipe recipe in blends)
-          if (recipe.photo != null && isSafePhotoName(recipe.photo!))
-            recipe.photo!,
-      if (swatches != null) ...swatches.values,
-    };
+    final Map<String, String>? swatches = markerExtras == null
+        ? null
+        : document.swatchPhotos;
+    final Set<String>? photos =
+        diary == null && blends == null && swatches == null
+        ? null
+        : <String>{
+            if (diary != null)
+              for (final ArtworkEntry entry in diary)
+                for (final String name in entry.photos)
+                  if (isSafePhotoName(name)) name,
+            if (blends != null)
+              for (final BlendRecipe recipe in blends)
+                if (recipe.photo != null && isSafePhotoName(recipe.photo!))
+                  recipe.photo!,
+            if (swatches != null) ...swatches.values,
+          };
+    return (
+      photos: photos,
+      pages: {
+        for (final entry in diary ?? const <ArtworkEntry>[])
+          if (entry.paintedPhoto case final String name
+              when isSafePhotoName(name))
+            name,
+      },
+    );
   }
 
   /// Reads every section of the document and checks it. Nothing is written
@@ -291,9 +313,7 @@ final class BackupService {
       appSettings: settings == null
           ? null
           : _parse('appSettings', settings, AppSettingsState.fromJson),
-      savedPalettes: palettes == null
-          ? null
-          : _readPalettes(palettes),
+      savedPalettes: palettes == null ? null : _readPalettes(palettes),
       history: picks == null
           ? null
           : _parseList('colorMatchHistory', picks, ColorMatchPick.fromJson),
@@ -307,18 +327,18 @@ final class BackupService {
       swatchPhotos: swatches == null
           ? null
           : normalizeSwatchPhotos(_readTextMap('swatchPhotos', swatches)),
-      artworkDiary: diary == null
-          ? null
-          : _parseList('artworkDiary', diary, ArtworkEntry.fromJson),
+      artworkDiary: diary == null ? null : _readDiary(diary),
       blendRecipes: blends == null
           ? null
           : _parseList('blendRecipes', blends, BlendRecipe.fromJson),
       // Never let an imported file switch the AI on: it is an explicit opt-in.
       aiSettings: ai == null
           ? null
-          : _parse('aiSettings', ai, AiSettings.fromJson).copyWith(
-              enabled: false,
-            ),
+          : _parse(
+              'aiSettings',
+              ai,
+              AiSettings.fromJson,
+            ).copyWith(enabled: false),
       ideaFavorites: favorites == null
           ? null
           : _parseIdeaIds(
@@ -336,9 +356,11 @@ final class BackupService {
     );
   }
 
-  /// Writes the sections the document carries. The order is the one the
-  /// export uses.
-  Future<void> _writeDocument(_BackupDocument document) async {
+  /// Writes the sections the document carries.
+  Future<void> _writeDocument(
+    _BackupDocument document,
+    Set<String>? acceptedPages,
+  ) async {
     final AppSettingsState? settings = document.appSettings;
     if (settings != null) await appSettings.restore(settings);
 
@@ -358,6 +380,7 @@ final class BackupService {
     if (dry != null) await dried.restore(dry);
 
     final MarkerExtrasRepository? extras = markerExtras;
+    final Set<String> previousSharedPhotos = <String>{};
     if (extras != null &&
         (document.runningOutMarkers != null ||
             document.refillNotes != null ||
@@ -365,7 +388,13 @@ final class BackupService {
       // A marker is in one ink level at a time: the dried-out list (the one
       // the document carries, or else the one the user has) wins over
       // "running out".
-      final Set<String> dryNow = <String>{...?dry, if (dry == null) ...dried.ids};
+      final Set<String> dryNow = <String>{
+        ...?dry,
+        if (dry == null) ...dried.ids,
+      };
+      if (document.swatchPhotos != null) {
+        previousSharedPhotos.addAll(extras.photoNames.values);
+      }
       await extras.restore(
         runningOut: document.runningOutMarkers == null
             ? null
@@ -375,14 +404,18 @@ final class BackupService {
               ],
         notes: document.refillNotes,
         photos: document.swatchPhotos,
+        deleteRemovedPhotos: false,
       );
     }
 
-    final List<ArtworkEntry>? diary = document.artworkDiary;
-    if (diary != null) await artworkDiary.restore(diary);
-
     final List<BlendRecipe>? blends = document.blendRecipes;
-    if (blends != null && recipes != null) await recipes!.restore(blends);
+    final BlendRecipeRepository? recipeRepository = recipes;
+    if (blends != null && recipeRepository != null) {
+      previousSharedPhotos.addAll(
+        recipeRepository.recipes.map((recipe) => recipe.photo).nonNulls,
+      );
+      await recipeRepository.restore(blends, deleteRemovedPhotos: false);
+    }
 
     final AiSettings? ai = document.aiSettings;
     if (ai != null) await aiSettings.replace(ai);
@@ -392,7 +425,42 @@ final class BackupService {
 
     final List<String>? recent = document.recentIdeas;
     if (recent != null) await ideaFavorites.restoreRecent(recent);
+
+    // Publish the Diary last and clean up JPEGs with the final owners in view.
+    final List<ArtworkEntry>? diary = document.artworkDiary;
+    if (diary != null ||
+        (recipeRepository != null && blends != null) ||
+        (extras != null && document.swatchPhotos != null)) {
+      await artworkDiary.restore(
+        acceptedPages == null || diary == null
+            ? diary
+            : [
+                for (final entry in diary)
+                  if (entry.paintedPhoto != null &&
+                      !acceptedPages.contains(entry.paintedPhoto))
+                    entry.withPhotosAndMarkers(
+                      photos: entry.photos,
+                      markerIds: entry.markerIds,
+                      paintedPhoto: null,
+                    )
+                  else
+                    entry,
+              ],
+        previousSharedPhotos: previousSharedPhotos,
+      );
+    }
   }
+
+  /// The repository keeps the last entry for each ID. Apply that rule before
+  /// the ZIP restore decides which attachments belong to the imported diary.
+  List<ArtworkEntry> _readDiary(Object? value) => <String, ArtworkEntry>{
+    for (final entry in _parseList(
+      'artworkDiary',
+      value,
+      ArtworkEntry.fromJson,
+    ))
+      entry.id: entry,
+  }.values.toList();
 
   /// The saved palettes of the document, by brand id.
   Map<String, List<SavedPalette>> _readPalettes(Object? value) {
@@ -507,10 +575,7 @@ List<String> _parseIds(String field, Object? value) {
 List<String> _parseIdeaIds(String field, Object? value, int max) {
   final list = _asList(value, field);
   if (list.length > max) {
-    throw BackupFormatException(
-      'expected at most $max entries',
-      field: field,
-    );
+    throw BackupFormatException('expected at most $max entries', field: field);
   }
   final Set<String> ids = <String>{};
   for (final item in list) {

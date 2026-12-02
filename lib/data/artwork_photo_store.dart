@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'artwork_diary_storage.dart';
+
 /// Where the artwork diary keeps its photos: a private folder on the device.
 ///
 /// Photos are addressed by a bare file name (never a path), so what the
@@ -16,7 +18,7 @@ abstract interface class ArtworkPhotoStore {
   /// (never saved, deleted, or a name that is not a safe file name).
   Future<Uint8List?> read(String name);
 
-  /// Deletes the photo; a missing one is ignored.
+  /// Deletes the photo. A missing file is ignored. Other failures propagate.
   Future<void> delete(String name);
 
   /// Keeps [bytes] under the exact [name], as a restored backup does.
@@ -25,6 +27,176 @@ abstract interface class ArtworkPhotoStore {
   /// refused, so a name that comes from a backup can never point outside the
   /// folder. A photo already saved under that name is replaced.
   Future<void> restore(String name, Uint8List bytes);
+}
+
+enum ArtworkPhotoOwner { diary, recipes, swatches }
+
+/// All repositories that share a photo store register their live references.
+/// Each lookup reads the current state, including sections already published
+/// when a backup import fails partway through.
+///
+/// A file is also kept while a recovery copy (`.bak`) of any owner, or the
+/// temporary page draft, still names it. Leftover files are harmless; losing
+/// a file the user can still reach is not.
+final class ArtworkPhotoReferences {
+  ArtworkPhotoReferences._(this._store);
+
+  static final _byStore = Expando<ArtworkPhotoReferences>();
+
+  static ArtworkPhotoReferences of(ArtworkPhotoStore store) =>
+      _byStore[store] ??= ArtworkPhotoReferences._(store);
+
+  final ArtworkPhotoStore _store;
+  final _owners = <ArtworkPhotoOwner, Iterable<String> Function()>{};
+  final _recovery =
+      <ArtworkPhotoOwner, Future<RecoveryAttachmentNames?> Function()>{};
+  Completer<void>? _attachmentLock;
+  final _deferredDeletes = <Future<void> Function()>[];
+
+  /// The names the temporary page draft refers to, or `null` when the draft
+  /// cannot be read (then nothing is deleted).
+  Future<Set<String>?> Function()? draftNames;
+
+  Iterable<String> Function()? editablePageNames;
+
+  /// Whether a ZIP import is staging or publishing files.
+  bool get importInProgress => _importing;
+  bool _importing = false;
+
+  /// Holds the same lock as deletion from staging through publication or
+  /// rollback. Repository cleanup requested during import is deferred so the
+  /// import can publish without waiting for itself.
+  Future<T> runImport<T>(Future<T> Function() action) async {
+    var held = _attachmentLock;
+    while (held != null) {
+      await held.future;
+      held = _attachmentLock;
+    }
+    return _withAttachmentLock(() async {
+      _importing = true;
+      try {
+        return await action();
+      } finally {
+        _importing = false;
+      }
+    });
+  }
+
+  Future<T> _withAttachmentLock<T>(Future<T> Function() action) async {
+    final lock = _attachmentLock = Completer<void>();
+    try {
+      return await action();
+    } finally {
+      // Publication and rollback have finished before any queued deletion
+      // reads references. More callers can enqueue while the lock is held.
+      try {
+        for (var i = 0; i < _deferredDeletes.length; i++) {
+          await _deferredDeletes[i]();
+        }
+      } finally {
+        _deferredDeletes.clear();
+        _attachmentLock = null;
+        lock.complete();
+      }
+    }
+  }
+
+  void register(ArtworkPhotoOwner owner, Iterable<String> Function() names) {
+    _owners[owner] = names;
+  }
+
+  /// Registers what the recovery copy of [owner] names. `null` means the copy
+  /// could not be read, so every file is kept.
+  void registerRecovery(
+    ArtworkPhotoOwner owner,
+    Future<RecoveryAttachmentNames?> Function() names,
+  ) {
+    _recovery[owner] = names;
+  }
+
+  Set<String> get liveNames => {for (final names in _owners.values) ...names()};
+
+  /// Deletes files only after checking live owners, recovery copies and the
+  /// draft. Returns names whose cleanup was deferred or could not be verified.
+  /// With [deferIfBusy] false, a held lock returns the names without scheduling
+  /// a delete.
+  Future<List<String>> deleteUnused(
+    Iterable<String> names, {
+    ArtworkPhotoStore? from,
+    bool deferIfBusy = true,
+  }) => _scheduleDelete(
+    names,
+    from ?? _store,
+    page: false,
+    deferIfBusy: deferIfBusy,
+  );
+
+  Future<List<String>> deleteUnusedPages(
+    Iterable<String> names,
+    ArtworkPhotoStore pages, {
+    bool deferIfBusy = true,
+  }) => _scheduleDelete(names, pages, page: true, deferIfBusy: deferIfBusy);
+
+  Future<List<String>> _scheduleDelete(
+    Iterable<String> names,
+    ArtworkPhotoStore store, {
+    required bool page,
+    required bool deferIfBusy,
+  }) async {
+    final candidates = names.toSet();
+    if (candidates.isEmpty) return [];
+    if (_attachmentLock != null) {
+      if (deferIfBusy) {
+        _deferredDeletes.add(() async {
+          await _deleteUnused(candidates, store, page: page);
+        });
+      }
+      return candidates.toList();
+    }
+    return _withAttachmentLock(
+      () => _deleteUnused(candidates, store, page: page),
+    );
+  }
+
+  Future<List<String>> _deleteUnused(
+    Set<String> names,
+    ArtworkPhotoStore store, {
+    required bool page,
+  }) async {
+    final kept = <String>[];
+    for (final name in names) {
+      try {
+        if (_isLive(name, page: page)) continue;
+        if (await _holdsFile(name, page: page)) {
+          kept.add(name);
+        } else if (!_isLive(name, page: page)) {
+          await store.delete(name);
+        }
+      } catch (_) {
+        kept.add(name);
+      }
+    }
+    return kept;
+  }
+
+  bool _isLive(String name, {required bool page}) => page
+      ? editablePageNames?.call().contains(name) ?? true
+      : liveNames.contains(name);
+
+  Future<bool> _holdsFile(String name, {required bool page}) async {
+    for (final readNames in _recovery.values.toList()) {
+      final names = await readNames();
+      if (names == null ||
+          (page ? names.pages : names.photos).contains(name) ||
+          _isLive(name, page: page)) {
+        return true;
+      }
+    }
+    final readDraft = draftNames;
+    if (readDraft == null) return false;
+    final names = await readDraft();
+    return names == null || names.contains(name) || _isLive(name, page: page);
+  }
 }
 
 /// Whether [name] is a bare, safe file name the store may touch: letters,
@@ -94,6 +266,11 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
   final FutureOr<Directory> Function() _directory;
   final Random _random;
 
+  /// A separate namespace for editable pages keyed by their painted photo.
+  DirectoryArtworkPhotoStore editablePages() => DirectoryArtworkPhotoStore(
+    () async => Directory('${(await _directory()).path}/.pages'),
+  );
+
   Future<File> _file(String name) async =>
       File('${(await _directory()).path}${Platform.pathSeparator}$name');
 
@@ -122,11 +299,11 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
   @override
   Future<void> delete(String name) async {
     if (!isSafePhotoName(name)) return;
+    final File file = await _file(name);
     try {
-      final File file = await _file(name);
-      if (await file.exists()) await file.delete();
-    } on FileSystemException {
-      // Best effort: a file that cannot be removed is not worth failing for.
+      await file.delete();
+    } on PathNotFoundException {
+      // The file is already gone.
     }
   }
 
@@ -137,8 +314,17 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
     }
     final Directory directory = await _directory();
     await directory.create(recursive: true);
-    await File('${directory.path}${Platform.pathSeparator}$name')
-        .writeAsBytes(bytes, flush: true);
+    final File file = File('${directory.path}${Platform.pathSeparator}$name');
+    final String salt = _random.nextInt(1 << 31).toRadixString(36);
+    final File temporary = File(
+      '${directory.path}${Platform.pathSeparator}.$name.$salt.tmp',
+    );
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(file.path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
   }
 }
 

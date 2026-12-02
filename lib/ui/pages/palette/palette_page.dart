@@ -46,6 +46,8 @@ import 'palette_reasons.dart';
 import 'palette_share.dart';
 import 'palette_type_picker.dart';
 import 'palette_vision.dart';
+import '../page_try/page_try_colors.dart';
+import '../page_try/page_try_page.dart';
 import 'saved_palettes_sheet.dart';
 import '../../../l10n/l10n.dart';
 import 'palette_actions.dart';

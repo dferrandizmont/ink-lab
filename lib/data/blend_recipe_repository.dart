@@ -36,7 +36,10 @@ abstract class BlendRecipeRepository {
 
   /// Replaces every recipe, as a backup restore does. Photos of the recipes
   /// that go away are deleted; a photo name with no file just shows no photo.
-  Future<void> restore(Iterable<BlendRecipe> recipes);
+  Future<void> restore(
+    Iterable<BlendRecipe> recipes, {
+    bool deleteRemovedPhotos = true,
+  });
 
   /// Copies a new photo into the private folder and returns its file name.
   Future<String> addPhoto(Uint8List bytes);
@@ -48,14 +51,19 @@ abstract class BlendRecipeRepository {
 /// [BlendRecipeRepository] on top of an [ArtworkDiaryStorage] document and an
 /// [ArtworkPhotoStore].
 ///
-/// The photo store can be the diary's own: photo names are unique, and each
-/// repository only ever deletes the photos of its own records. A JSON array of
-/// [BlendRecipe] objects; markers are stored brand-scoped (`brandId:CODE`).
+/// Recipes can share photos with the diary and marker swatches. The document
+/// is a JSON array with brand-scoped markers (`brandId:CODE`).
 final class StoredBlendRecipeRepository implements BlendRecipeRepository {
-  StoredBlendRecipeRepository({
-    required this._storage,
-    required this._photos,
-  });
+  StoredBlendRecipeRepository({required this._storage, required this._photos}) {
+    _photoReferences.register(
+      ArtworkPhotoOwner.recipes,
+      () => _recipes.map((recipe) => recipe.photo).nonNulls,
+    );
+    _photoReferences.registerRecovery(
+      ArtworkPhotoOwner.recipes,
+      () => readRecoveryAttachmentNames(_storage, photoField: 'photo'),
+    );
+  }
 
   static const String storageKey = 'blend_recipes';
 
@@ -64,6 +72,7 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
 
   final ArtworkDiaryStorage _storage;
   final ArtworkPhotoStore _photos;
+  late final _photoReferences = ArtworkPhotoReferences.of(_photos);
   Future<void> _pending = Future<void>.value();
   final StreamController<List<BlendRecipe>> _controller =
       StreamController<List<BlendRecipe>>.broadcast();
@@ -107,7 +116,10 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
         raw = null;
       }
       if (raw == null && failure != null) throw failure;
-      if (raw != null) await _writeVerified(raw);
+      if (raw != null) {
+        await _storage.write(raw);
+        await _storage.write(raw, backup: true);
+      }
     } else {
       // Also repairs a missing or stale copy after an interrupted save.
       await _storage.write(raw, backup: true);
@@ -124,7 +136,7 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
         if (r.id != recipe.id) r,
       recipe,
     ]);
-    if (oldPhoto != null) await _deletePhotos(<String>[oldPhoto]);
+    if (oldPhoto != null) await _photoReferences.deleteUnused([oldPhoto]);
   });
 
   @override
@@ -136,14 +148,21 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
         if (r.id != id) r,
     ]);
     final String? photo = gone.photo;
-    if (photo != null) await _deletePhotos(<String>[photo]);
+    if (photo != null) await _photoReferences.deleteUnused([photo]);
   });
 
   @override
-  Future<void> restore(Iterable<BlendRecipe> recipes) => _serial(() async {
+  Future<void> restore(
+    Iterable<BlendRecipe> recipes, {
+    bool deleteRemovedPhotos = true,
+  }) => _serial(() async {
     final List<BlendRecipe> before = _recipes;
     await _persist(recipes);
-    await _deletePhotos(<String>[for (final BlendRecipe r in before) ?r.photo]);
+    if (deleteRemovedPhotos) {
+      await _photoReferences.deleteUnused(<String>[
+        for (final BlendRecipe r in before) ?r.photo,
+      ]);
+    }
   });
 
   @override
@@ -152,35 +171,14 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
   @override
   Future<Uint8List?> photoBytes(String name) => _photos.read(name);
 
-  /// Deletes the photos in [names] that no recipe uses any more.
-  Future<void> _deletePhotos(Iterable<String> names) async {
-    final Set<String> used = <String>{
-      for (final BlendRecipe r in _recipes) ?r.photo,
-    };
-    for (final String name in names.toSet()) {
-      if (!used.contains(name)) await _photos.delete(name);
-    }
-  }
-
   Future<void> _persist(Iterable<BlendRecipe> next) async {
     final List<BlendRecipe> normalized = _normalize(next);
-    await _writeVerified(
-      jsonEncode(<Object>[for (final BlendRecipe r in normalized) r.toJson()]),
-    );
+    final String raw = jsonEncode([
+      for (final BlendRecipe recipe in normalized) recipe.toJson(),
+    ]);
+    await _storage.write(raw);
     _recipes = normalized;
     _controller.add(_recipes);
-  }
-
-  Future<void> _writeVerified(String raw) async {
-    await _storage.write(raw);
-    final String? written = await _storage.read();
-    if (written != raw) {
-      throw const DataStoreException(
-        'recipes write verification failed',
-        key: storageKey,
-      );
-    }
-    _decode(written);
     await _storage.write(raw, backup: true);
   }
 

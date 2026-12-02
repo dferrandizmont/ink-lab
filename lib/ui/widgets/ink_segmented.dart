@@ -36,7 +36,10 @@ class InkSegmented<T> extends StatelessWidget {
   });
 
   final List<InkSegment<T>> segments;
-  final T selected;
+
+  /// The marked segment, or `null` when none is (the control still takes
+  /// taps, each of which chooses its segment).
+  final T? selected;
   final ValueChanged<T>? onChanged;
   final bool numeric;
 
@@ -75,7 +78,7 @@ class InkSegmented<T> extends StatelessWidget {
     }
 
     Widget segment(InkSegment<T> s) {
-      final bool on = s.value == selected;
+      final bool on = selected != null && s.value == selected;
       final Widget child = Semantics(
         inMutuallyExclusiveGroup: true,
         checked: on,

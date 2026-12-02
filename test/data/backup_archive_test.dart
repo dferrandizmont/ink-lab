@@ -5,9 +5,12 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/app_version.dart';
+import 'package:ink_lab/core/line_art/line_art_engine.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
+import 'package:ink_lab/data/page_try_draft.dart';
 
+import '../support/editable_page.dart';
 import 'fixtures.dart';
 
 /// Bytes that look like a JPEG, so the archive takes them for a photo.
@@ -24,11 +27,13 @@ ArtworkEntry entry({
   String id = 'e1',
   String title = 'A painting',
   List<String> photos = const <String>[],
+  String? paintedPhoto,
 }) => ArtworkEntry(
   id: id,
   title: title,
   date: DateTime(2026, 10, 30),
   photos: photos,
+  paintedPhoto: paintedPhoto,
   createdAtEpochMs: 1,
 );
 
@@ -72,11 +77,14 @@ Uint8List archiveOf({
   String? manifest,
   String? document,
   Map<String, List<int>> photos = const <String, List<int>>{'a.jpg': _photo},
+  Map<String, List<int>> pages = const <String, List<int>>{},
 }) => zipOf(<String, List<int>>{
   'manifest.json': utf8.encode(manifest ?? manifestJson()),
   'backup.json': utf8.encode(document ?? documentWith('a.jpg')),
   for (final MapEntry<String, List<int>> photo in photos.entries)
     'photos/${photo.key}': photo.value,
+  for (final MapEntry<String, List<int>> page in pages.entries)
+    'pages/${page.key}': page.value,
 });
 
 /// The bytes of a photo, for the defaults above.
@@ -96,6 +104,337 @@ Matcher refused(BackupArchiveReason reason) => throwsA(
 );
 
 void main() {
+  test(
+    'ZIP keeps JPEGs that move between Diary, recipes and swatches',
+    () async {
+      final target = await harness();
+      final source = await harness();
+      const marker = 'ohuhu_oahu:T2';
+      BlendRecipe recipe(String photo) => BlendRecipe(
+        id: 'blend',
+        title: 'Blend',
+        markerIds: [marker, 'ohuhu_oahu:R1'],
+        photo: photo,
+        createdAtEpochMs: 1,
+        updatedAtEpochMs: 1,
+      );
+      for (final name in ['diary.jpg', 'sw-blend.jpg', 'sw-swatch.jpg']) {
+        target.photos.put(name, photoBytes(1));
+        source.photos.put(name, photoBytes(2));
+      }
+      await target.artworkDiary.save(entry(photos: ['diary.jpg']));
+      await target.blendRecipes.save(recipe('sw-blend.jpg'));
+      await target.markerExtras.restore(photos: {marker: 'sw-swatch.jpg'});
+      await source.artworkDiary.save(entry(photos: ['sw-swatch.jpg']));
+      await source.blendRecipes.save(recipe('diary.jpg'));
+      await source.markerExtras.restore(photos: {marker: 'sw-blend.jpg'});
+
+      await service(target)
+          .importArchive(await service(source).exportArchive());
+
+      expect(target.artworkDiary.entries.single.photos, ['sw-swatch.jpg']);
+      expect(target.blendRecipes.recipes.single.photo, 'diary.jpg');
+      expect(target.markerExtras.photoNames, {marker: 'sw-blend.jpg'});
+      for (final name in ['diary.jpg', 'sw-blend.jpg', 'sw-swatch.jpg']) {
+        expect(await target.photos.read(name), photoBytes(2), reason: name);
+      }
+    },
+  );
+
+  test(
+    'a JPEG shared after ZIP restore survives repaint and owner removal',
+    () async {
+      final source = await harness();
+      final target = await harness();
+      final page = await editablePageFixture();
+      const name = 'sw-shared.jpg';
+      const marker = 'ohuhu_oahu:T2';
+      source.photos.put(name, photoBytes(1));
+      await source.artworkDiary.save(
+        entry(photos: [name], paintedPhoto: name),
+        editablePage: page,
+      );
+      await source.blendRecipes.save(
+        BlendRecipe(
+          id: 'blend',
+          title: 'Blend',
+          markerIds: [marker, 'ohuhu_oahu:R1'],
+          photo: name,
+          createdAtEpochMs: 1,
+          updatedAtEpochMs: 1,
+        ),
+      );
+      await source.markerExtras.restore(photos: {marker: name});
+
+      await service(target)
+          .importArchive(await service(source).exportArchive());
+      final newPhoto = await target.artworkDiary.repaint(
+        'e1',
+        photoBytes(2),
+        page,
+        [],
+      );
+      expect(await target.artworkDiary.photoBytes(newPhoto), photoBytes(2));
+      expect(await target.artworkDiary.editablePageStore.read(name), isNull);
+      expect(await target.blendRecipes.photoBytes(name), photoBytes(1));
+      expect(await target.markerExtras.photoBytes(marker), photoBytes(1));
+
+      await target.artworkDiary.save(entry(photos: [newPhoto, name]));
+      await target.artworkDiary.delete('e1');
+      expect(await target.blendRecipes.photoBytes(name), photoBytes(1));
+      await target.blendRecipes.delete('blend');
+      expect(await target.markerExtras.photoBytes(marker), photoBytes(1));
+      await target.markerExtras.removePhoto(marker);
+      expect(await target.photos.read(name), isNull);
+    },
+  );
+
+  test(
+    'ZIP stages only the last Diary record and its attachments for an ID',
+    () async {
+      final target = await harness();
+      final page = await (await editablePageFixture()).encode(forDiary: true);
+      final first = entry(photos: ['old.jpg'], paintedPhoto: 'old.jpg');
+      final last = entry(photos: ['new.jpg'], paintedPhoto: 'new.jpg');
+      await service(target).importArchive(
+        archiveOf(
+          document: jsonEncode({
+            'artworkDiary': [first.toJson(), last.toJson()],
+          }),
+          photos: {'old.jpg': photoBytes(1), 'new.jpg': photoBytes(2)},
+          pages: {'old.jpg': page, 'new.jpg': page},
+        ),
+      );
+      expect(target.artworkDiary.entries, [last]);
+      expect(target.photos.names, {'new.jpg'});
+      expect(
+        await target.artworkDiary.editablePageStore.read('old.jpg'),
+        isNull,
+      );
+      expect(await target.artworkDiary.editablePage('e1'), isNotNull);
+    },
+  );
+
+  test('an import marks itself in progress and always clears it', () async {
+    final target = await harness();
+    final references = ArtworkPhotoReferences.of(target.photos);
+    final seen = <bool>[];
+    expect(references.importInProgress, isFalse);
+
+    final archive = archiveOf();
+    final done = service(target).importArchive(archive);
+    seen.add(references.importInProgress);
+    await done;
+    expect(seen, [true]);
+    expect(references.importInProgress, isFalse);
+
+    await expectLater(
+      service(target).importArchive(Uint8List.fromList([1, 2, 3])),
+      throwsA(isA<BackupArchiveException>()),
+    );
+    expect(references.importInProgress, isFalse);
+  });
+
+  test(
+    'ZIP skips a valid unreferenced page and restores the referenced files',
+    () async {
+      final target = await harness();
+      final page = await (await editablePageFixture()).encode(forDiary: true);
+      final imported = entry(photos: ['a.jpg'], paintedPhoto: 'a.jpg');
+      await service(target).importArchive(
+        archiveOf(
+          document: jsonEncode({
+            'artworkDiary': [imported.toJson()],
+          }),
+          photos: {'a.jpg': photoBytes(), 'orphan.jpg': photoBytes()},
+          pages: {'a.jpg': page, 'orphan.jpg': page},
+        ),
+      );
+      expect(target.artworkDiary.entries, [imported]);
+      expect(target.photos.names, {'a.jpg'});
+      expect(await target.artworkDiary.editablePage('e1'), isNotNull);
+      expect(
+        await target.artworkDiary.editablePageStore.read('orphan.jpg'),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'unsafe ZIP page names are refused before either attachment store changes',
+    () async {
+      final target = await harness();
+      final page = await editablePageFixture();
+      target.photos.put('a.jpg', photoBytes(1));
+      final local = entry(
+        title: 'Local',
+        photos: ['a.jpg'],
+        paintedPhoto: 'a.jpg',
+      );
+      await target.artworkDiary.save(local, editablePage: page);
+      final pages = target.artworkDiary.editablePageStore;
+      final originalPage = await pages.read('a.jpg');
+      final incoming = entry(
+        photos: ['a.jpg', 'new.jpg'],
+        paintedPhoto: 'new.jpg',
+      );
+      final document = jsonEncode({
+        'artworkDiary': [incoming.toJson()],
+      });
+
+      for (final name in [
+        '../bad.jpg',
+        './bad.jpg',
+        'sub/bad.jpg',
+        '.hidden',
+      ]) {
+        await expectLater(
+          service(target).importArchive(
+            archiveOf(
+              document: document,
+              photos: {'a.jpg': photoBytes(2), 'new.jpg': photoBytes()},
+              pages: {'new.jpg': originalPage!, name: originalPage},
+            ),
+          ),
+          refused(BackupArchiveReason.badEntryName),
+          reason: name,
+        );
+        expect(target.artworkDiary.entries, [local]);
+        expect(target.photos.names, {'a.jpg'});
+        expect(await target.photos.read('a.jpg'), photoBytes(1));
+        expect(await pages.read('a.jpg'), originalPage);
+        expect(await pages.read('new.jpg'), isNull);
+      }
+    },
+  );
+
+  test(
+    'ZIP restores editable ink, colours and history alongside the JPEG',
+    () async {
+      final source = await harness();
+      final page = await editablePageFixture();
+      source.photos.put('paint.jpg', photoBytes());
+      await source.artworkDiary.save(
+        entry(photos: ['paint.jpg'], paintedPhoto: 'paint.jpg'),
+        editablePage: page,
+      );
+      final bytes = await service(source).exportArchive();
+      final zip = ZipDecoder().decodeBytes(bytes);
+      expect(zip.find('pages/paint.jpg'), isNotNull);
+      final target = await harness();
+      await service(target).importArchive(bytes);
+      expect(target.artworkDiary.entries, source.artworkDiary.entries);
+      expect(await target.artworkDiary.photoBytes('paint.jpg'), photoBytes());
+      final PageTryDraft restored = (await target.artworkDiary.editablePage(
+        'e1',
+      ))!;
+      expect(restored.markers, page.markers);
+      expect(restored.undoMarkers, page.undoMarkers);
+      expect(restored.redoMarkers, page.redoMarkers);
+      expect(restored.snapshot.paintState, page.snapshot.paintState);
+      final engine = await LineArtEngine.restore(restored.snapshot);
+      try {
+        expect((await engine.redo()).revision, greaterThan(0));
+      } finally {
+        await engine.dispose();
+      }
+
+      final limited = BackupArchiveService(
+        backup: source.backup(),
+        photos: source.photos,
+        maxTotalBytes: zip.files
+            .where((file) => file.name != 'pages/paint.jpg')
+            .fold(0, (total, file) => total + file.size),
+      );
+      await expectLater(
+        limited.exportArchive(),
+        refused(BackupArchiveReason.tooLarge),
+      );
+      await expectLater(
+        limited.importArchive(bytes),
+        refused(BackupArchiveReason.tooLarge),
+      );
+
+      const path = 'pages/paint.jpg';
+      final valid = zip.find(path)!.content;
+      final localPhoto = photoBytes(1);
+      target.photos.put('paint.jpg', localPhoto);
+      final badZipCrc = Uint8List.fromList(bytes);
+      badZipCrc[centralHeaderOf(badZipCrc, path) + 16] ^= 1;
+      for (final (damaged, reason) in [
+        for (final pageBytes in [
+          [1, 2, 3],
+          Uint8List.fromList(valid)..[3] = 0x34,
+          Uint8List.fromList(valid)..[8] ^= 1,
+          Uint8List.fromList(valid)
+            ..[3] = 0x32
+            ..[8] ^= 1,
+        ])
+          (
+            zipOf({
+              for (final file in zip.files)
+                file.name: file.name == path ? pageBytes : file.content,
+            }),
+            BackupArchiveReason.unsupportedFormat,
+          ),
+        (badZipCrc, BackupArchiveReason.notAnArchive),
+        (breakData(bytes, path), BackupArchiveReason.notAnArchive),
+      ]) {
+        await expectLater(
+          service(target).importArchive(damaged),
+          refused(reason),
+        );
+        expect(target.artworkDiary.byId('e1')?.paintedPhoto, 'paint.jpg');
+        expect(await target.artworkDiary.photoBytes('paint.jpg'), localPhoto);
+        expect(
+          await target.artworkDiary.editablePageStore.read('paint.jpg'),
+          valid,
+        );
+        expect(await target.artworkDiary.editablePage('e1'), isNotNull);
+      }
+    },
+  );
+
+  test(
+    'ZIP keeps JPEGs and current pages alongside a recognized IPD2 page',
+    () async {
+      final target = await harness();
+      final valid = await (await editablePageFixture()).encode(forDiary: true);
+      final pages = {
+        'ipd2.jpg': Uint8List.fromList(valid)..[3] = 0x32,
+        'valid.jpg': valid,
+      };
+      final document = jsonEncode({
+        'artworkDiary': [
+          for (final name in pages.keys)
+            entry(id: name, photos: [name], paintedPhoto: name).toJson(),
+        ],
+        'wishlist': ['ohuhu_oahu:T2'],
+      });
+      final zip = archiveOf(
+        document: document,
+        photos: {for (final name in pages.keys) name: photoBytes()},
+        pages: pages,
+      );
+      await service(target).importArchive(zip);
+
+      expect(target.artworkDiary.entries, hasLength(pages.length));
+      expect(target.wishlist.ids, contains('ohuhu_oahu:T2'));
+      for (final name in pages.keys) {
+        expect(await target.photos.read(name), photoBytes());
+        expect(
+          target.artworkDiary.byId(name)?.paintedPhoto,
+          name == 'valid.jpg' ? name : null,
+        );
+        expect(
+          await target.artworkDiary.editablePageStore.read(name),
+          name == 'valid.jpg' ? valid : null,
+        );
+      }
+      expect(await target.artworkDiary.editablePage('valid.jpg'), isNotNull);
+    },
+  );
+
   test('archive preserves mixed scope and per-marker brands', () async {
     final source = await harness();
     await source.appSettings.setScope(BrandScope.mixedBrands);
@@ -260,45 +599,59 @@ void main() {
       expect(target.photos.names, <String>{'o.jpg'});
     });
 
-    test('puts the photos back when the document cannot be imported', () async {
-      final Harness source = await harness();
-      await source.artworkDiary.save(entry(photos: <String>['a.jpg', 'b.jpg']));
-      source.photos.put('a.jpg', photoBytes(8));
-      source.photos.put('b.jpg', photoBytes(8));
-      final Uint8List archive = await service(source).exportArchive();
+    test(
+      'failed Diary import keeps JPEGs for published recipes and swatches',
+      () async {
+        final Harness source = await harness();
+        final page = await editablePageFixture();
+        const marker = 'ohuhu_oahu:T2';
+        await source.artworkDiary.save(
+          entry(photos: ['a.jpg', 'b.jpg'], paintedPhoto: 'b.jpg'),
+          editablePage: page,
+        );
+        await source.blendRecipes.save(
+          BlendRecipe(
+            id: 'blend',
+            title: 'Blend',
+            markerIds: [marker, 'ohuhu_oahu:R1'],
+            photo: 'recipe.jpg',
+            createdAtEpochMs: 1,
+            updatedAtEpochMs: 1,
+          ),
+        );
+        await source.markerExtras.restore(photos: {marker: 'sw-imported.jpg'});
+        source.photos.put('a.jpg', photoBytes(8));
+        source.photos.put('b.jpg', photoBytes(8));
+        source.photos.put('recipe.jpg', photoBytes(5));
+        source.photos.put('sw-imported.jpg', photoBytes(7));
+        final Uint8List archive = await service(source).exportArchive();
 
-      final Harness target = await harness();
-      // The photo 'a.jpg' exists with other bytes, and must come back as it
-      // was; 'b.jpg' is new, and must go.
-      final Uint8List mine = photoBytes(3);
-      target.photos.put('a.jpg', mine);
-      final StoredArtworkDiaryRepository failingDiary =
-          StoredArtworkDiaryRepository(
-            target.store,
-            photos: target.photos,
-            storage: RefusingDiaryStorage(),
-          );
-      await failingDiary.load();
-      final BackupArchiveService failing = BackupArchiveService(
-        backup: BackupService(
-          appSettings: target.appSettings,
-          savedPalettes: target.savedPalettes,
-          history: target.history,
-          aiSettings: target.aiSettings,
-          ownColors: target.ownColors,
-          wishlist: target.wishlist,
-          dried: target.dried,
-          artworkDiary: failingDiary,
-          ideaFavorites: target.ideaFavorites,
-        ),
-        photos: target.photos,
-      );
-      await expectLater(failing.importArchive(archive), throwsA(anything));
+        final Harness target = await harness(null, RefusingDiaryStorage());
+        // The photo 'a.jpg' exists with other bytes, and must come back as it
+        // was; 'b.jpg' is new, and must go.
+        final Uint8List mine = photoBytes(3);
+        target.photos.put('a.jpg', mine);
+        await expectLater(
+          service(target).importArchive(archive),
+          throwsA(anything),
+        );
 
-      expect(await target.photos.read('a.jpg'), mine);
-      expect(await target.photos.read('b.jpg'), isNull);
-      expect(target.photos.names, <String>{'a.jpg'});
-    });
+        expect(await target.photos.read('a.jpg'), mine);
+        expect(await target.photos.read('b.jpg'), isNull);
+        expect(target.artworkDiary.entries, isEmpty);
+        expect(
+          await target.artworkDiary.editablePageStore.read('b.jpg'),
+          isNull,
+        );
+        expect(target.blendRecipes.recipes.single.photo, 'recipe.jpg');
+        expect(
+          await target.blendRecipes.photoBytes('recipe.jpg'),
+          photoBytes(5),
+        );
+        expect(target.markerExtras.photoNames, {marker: 'sw-imported.jpg'});
+        expect(await target.markerExtras.photoBytes(marker), photoBytes(7));
+      },
+    );
   });
 
   group('the archive that is refused', () {
@@ -496,7 +849,7 @@ void main() {
     test('a manifest of another version', () async {
       final Harness h = await harness();
       await expectLater(
-        service(h).importArchive(archiveOf(manifest: manifestJson(version: 2))),
+        service(h).importArchive(archiveOf(manifest: manifestJson(version: 3))),
         refused(BackupArchiveReason.unsupportedFormat),
       );
     });

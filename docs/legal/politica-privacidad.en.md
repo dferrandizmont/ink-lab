@@ -1,7 +1,7 @@
 # Ink Lab privacy policy
 
 
-Last updated: 2026-11-20
+Last updated: 2026-12-01
 
 Courtesy translation. The [Spanish version](https://inklab.mainshai.com/es/privacy/) is the one that
 applies.
@@ -30,7 +30,7 @@ and we reply through Resend with open and click tracking turned off.
 Your active brand, the packs and markers you own, your favourites, your wishlist, the ink level of your markers (full,
 running out or dried out) and your refill notes, the photos of your real swatches, the own colours you store for your
 markers, your saved palettes, your blending recipes and their photos, the history of your latest colour matches, the
-entries and photos of your diary, your favourite and recently viewed ideas, your settings, how far you got in the
+entries and photos of your diary, the pages you paint in "Try on a page", your favourite and recently viewed ideas, your settings, how far you got in the
 welcome steps, the date you last saved a backup file, the store review counters and the error log (see below) are stored
 only in the app's private storage, on your device. For each own colour only its hex code is stored, never the photo you
 took it from. The catalogues of the 15 marker brands (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker,
@@ -43,20 +43,22 @@ synchronisation or copy on any server of ours.
 
 Android's system backup is **switched off** for this app: it excludes all of the app's files from cloud backup and from
 device-to-device transfer, so neither your settings, nor your key, nor your data, nor your photos, nor the error
-log leave the phone that way. On iPhone, the preferences, the diary, the blending recipes, the photos the app keeps and
-the error log may be part of the device or iCloud backup that you manage with your Apple account: that is Apple's mechanism, under your control, not a transfer
-by the developer.
+log leave the phone that way. On iPhone, the preferences, the diary, the blending recipes, the photos the app keeps (including
+the pages you save in the diary) and the error log may be part of the device or iCloud backup that you manage with your
+Apple account: that is Apple's mechanism, under your control, not a transfer by the developer. The "Try on a page"
+draft is not: the app excludes it from that backup.
 
 ### Camera and gallery
-Only when you use "Match", "From a photo" (in Palette) or "My colour" (in a marker's detail), or add a photo to a
-"Diary" entry (in Ideas), to a marker's "Real swatch" or to a blending recipe, and choose to take a photo or pick one
+Only when you use "Match", "From a photo" (in Palette), "My colour" (in a marker's detail) or "Try on a page", or add
+a photo to a "Diary" entry (in Ideas), to a marker's "Real swatch" or to a blending recipe, and choose to take a photo or pick one
 from the gallery, the app asks for the permission or opens the system picker. The photo is decoded and analysed **on
 your phone**: it is not uploaded anywhere and it is never sent to an AI provider; except in the diary, the real swatch
 and the recipes (see below), it is not stored either. In "Match", only the sampled
 colour and the matched marker are kept, in your local history. In "From a photo", its main colours are found to
 suggest markers from your collection; the photo is only kept in memory while you look at the result, and if you save
 the palette, the marker codes are saved, never the photo. In "My colour", you tap the painted swatch in the photo and
-only its colour is saved, as a hex code, never the photo.
+only its colour is saved, as a hex code, never the photo. In "Try on a page", the photo is not stored either (see
+"Try on a page").
 
 ### Diary
 In the Ideas tab, "Diary" lets you log the artworks you paint: title, date, what it was painted on, status, markers
@@ -67,6 +69,41 @@ anywhere and are not sent to the AI features (not to OpenRouter, Gemini Nano or 
 remove the photo or the entry, and with the app when you uninstall it. "Share this entry" draws, only when you tap it,
 an image with the title, the date, the status, the first photo, the markers used and the colours of the linked
 palette, and hands it only to the app you pick in the system share sheet.
+
+### Try on a page
+"Try on a page" (in Swatches, in Palette and in My collection → Tools) lets you try your markers on a printed colouring
+page. You take a photo of the page or pick one from the gallery. The app processes it **on your phone**, offline and
+without AI: it finds the page, straightens it and extracts the lines and the zones you can paint. If the page is
+already partly coloured, the app reads the colours of the coloured zones in the photo and, if you choose "Keep my
+colours and paint what is missing", fills each one with the closest marker in your collection. That also happens on
+your phone.
+
+**The photo of the page is never stored.** It is only in the phone's memory while you adjust the crop and see the
+preview. The app drops it when you start painting, when you discard the page or when you leave before painting. The app also deletes the temporary copy that the system photo picker leaves
+in its cache. The photo in your gallery is not changed.
+
+So that you do not lose the page if the system closes the app, Ink Lab keeps **a single draft** in its private
+storage. The draft holds a greyscale image of the lines of the page, the zones, the colours you have applied, the colours read from the
+photo and the undo history, but never the photo. It is not part of the diary or of any backup: on Android because the
+system backup is switched off, and on iPhone because the app excludes it from the device and iCloud backup. It is
+deleted when you discard the page, when you start another one or when you save it in the diary.
+
+Only if you ask:
+
+- "Save in Diary" creates or updates a diary entry with an image of the painted page and with the editable page (the
+  greyscale lines, the zones, the colours and the history; never the photo), so that you can "Continue painting" later.
+  The entry also lists the markers you used; you can add the ones you do not own to your wishlist, if you like. The
+  image only carries the lines and the colours, without a photo's hidden data (such as the location). Both are kept in
+  the app's private folder, like the other diary photos, and go into the backup file (see "Backup"). They are deleted
+  when you delete the entry, and the previous version is deleted when you save the page again. In rare cases (for
+  example, if the app closes at that very moment), a file may stay in the app's private folder until you clear its data
+  or uninstall it; it is not visible in the app and does not go into the backup file. On iPhone it may go into the
+  device or iCloud backup.
+- "Share" hands an image of the painted page to the app you pick in the system share sheet. Before that, the app
+  reminds you: "Only share drawings you have the right to distribute." The app then deletes the temporary file it
+  prepares for sharing.
+
+This feature asks for no new permission: it uses the camera and the gallery, just like the diary.
 
 ### Real swatches, ink level and blending recipes
 In the detail of a marker you own you can set its ink level (full, running out or dried out), write a refill note of
@@ -113,20 +150,21 @@ carry none of your data.
 "Export" (Settings → Backup) produces a JSON text, not a file, with your settings, the non-secret AI settings, your
 collection, favourites, wishlist, dried-out markers, ink levels and refill notes, own colours, palettes, history,
 favourite and recently viewed ideas, the diary entries and your blending recipes (with the internal file names of their
-photos and of your swatch photos, not the photos), and **copies it to the clipboard** for you to paste wherever you like; "Import" receives it by pasting. Importing replaces your current data,
+photos and of your swatch photos, not the photos or the editable pages), and **copies it to the clipboard** for you to paste wherever you like; "Import" receives it by pasting. Importing replaces your current data,
 the diary included: entries that are not in the backup are deleted along with their photos, and the app warns you
 before. The backup is not encrypted, carries no identifier and never includes your API key or any photo. What
 you do with it afterwards (saving it in your cloud, sending it in a message...) is outside the app. Note that,
 depending on your system, the clipboard may be visible to your keyboard or to other apps.
 
 "Share backup file" (Settings → Your data → Backup file) makes a ZIP file with that same backup and, in addition, the
-photos of your diary, your real swatches and your blending recipes, writes it to the app's temporary (cache) folder and opens the system share sheet for you to save it to
+photos of your diary (including the painted pages), your real swatches and your blending recipes, and the editable
+pages you saved from "Try on a page". It writes it to the app's temporary (cache) folder and opens the system share sheet for you to save it to
 Files, Drive or the app you choose: it only goes where you send it, and the app deletes the earlier backup files in
 that folder when it makes the next one. "Restore from file" opens the system document picker, which needs no
 permission (the picker leaves a copy of the chosen file in the app's cache, and the app deletes it when it is done);
 the file is checked whole before anything is written and the app asks you to confirm, because it replaces your
 current data, photos included, and deletes the photos that are not in the file. No backup, neither the clipboard
-one nor the file, includes your API key.
+one nor the file, includes your API key or the "Try on a page" draft.
 
 The app also remembers, only on your phone, the date you last saved a backup file, to show it to you and to suggest a
 new backup when more than 30 days have passed. That date is not part of any backup.
@@ -187,11 +225,11 @@ the AI fails, the app goes back to colour theory.
 
 ### Permissions
 The app asks for the **camera or photos** permission only when you use "Match", "From a photo" or "My colour", or add a
-photo to the "Diary", to a real swatch or to a blending recipe. On Android it declares **internet** and **network state** access (`INTERNET` and
+photo to the "Diary", to a real swatch or to a blending recipe, or take or pick the photo of a page in "Try on a page". On Android it declares **internet** and **network state** access (`INTERNET` and
 `ACCESS_NETWORK_STATE`), which are only used with AI turned on: for the optional AI with OpenRouter and for the
 diagnostics ML Kit sends Google when the on-device AI is used. It does not ask for location, contacts, calendar,
-microphone or notifications, and it does not use the advertising identifier. If you share a palette, a swatch chart or a
-diary entry as an image, a backup file or the error log, it is only handed to the app you pick in the system share
+microphone or notifications, and it does not use the advertising identifier. If you share a palette, a swatch chart, a
+diary entry or a painted page as an image, a backup file or the error log, it is only handed to the app you pick in the system share
 sheet; the app needs no permission for it, nor to pick a backup file with the system picker. Easel mode, the shortcuts
 and the store review need no permission. On iPhone, the app's privacy manifest declares, as Apple requires, that a
 library the app uses (to read its own version) may look up file dates; it only does so for the app's own files, inside
@@ -262,8 +300,8 @@ send us the error log, we use it only to find and fix the error.
 
 | Processing | Purpose | Legal basis (GDPR) |
 |---|---|---|
-| Collections, ink levels and notes, wishlist, own colours, favourites, palettes, blending recipes, diary and settings on your phone | So that you can use the app and keep your work | We do not receive them: they stay on your device, under your control |
-| "Match", "From a photo", "My colour", "Diary", real swatch or blending recipe photo | Finding the closest markers, reading the colour of your swatch or keeping the photo of an artwork, a swatch or a recipe | Processed (and, in the diary, the real swatch and the recipes, stored) only on your phone, at your request; we do not receive it |
+| Collections, ink levels and notes, wishlist, own colours, favourites, palettes, blending recipes, diary, "Try on a page" pages and settings on your phone | So that you can use the app and keep your work | We do not receive them: they stay on your device, under your control |
+| "Match", "From a photo", "My colour", "Try on a page", "Diary", real swatch or blending recipe photo | Finding the closest markers, reading the colour of your swatch, extracting the lines, zones and colours of a colouring page or keeping the photo of an artwork, a swatch or a recipe | Processed (and, in the diary, the real swatch and the recipes, stored) only on your phone, at your request; the "Try on a page" photo is not stored; we do not receive it |
 | Error log on your phone | Finding and fixing the app's errors | Kept only on your phone; we do not receive it. If you choose to send it to us: your request and our legitimate interest in fixing the error (art. 6.1.f) |
 | ML Kit diagnostics (only with the on-device AI, on Android) | Diagnostics and usage analytics of the SDK, according to Google | Sent only if you choose to turn on the optional AI; Google processes them as the provider of ML Kit, under its own terms and privacy policy; we do not receive them |
 | AI with OpenRouter (optional) | Generating palette suggestions | Your consent when you turn it on and use your own key; OpenRouter performs the processing under its own terms |
@@ -316,8 +354,11 @@ copied text or of a shared file or image) is governed by its own terms.
 
 
 - **Data on your phone:** until you uninstall the app or clear its data from the system settings (and, where
-  applicable, from the backup texts or files you saved). The diary, swatch and recipe photos are also deleted as soon as
-  you remove the photo, the entry or the recipe.
+  applicable, from the backup texts or files you saved). The diary photos (including the painted and editable pages
+  from "Try on a page"), the swatch photos and the recipe photos are also deleted when you remove the photo, the entry or
+  the recipe (for saved pages, with the caveat explained in "Try on a page").
+- **"Try on a page" draft:** on your phone, until you discard the page, start another one or save it in the diary, or
+  until you clear the app's data or uninstall it. The photo of the page is never kept.
 - **Error log:** on your phone, until you delete it with "Clear error log", clear the app's data or uninstall the app.
   As it never grows beyond about 200 KB plus one previous file, the oldest entries are discarded along the way.
 - **Support emails, feedback and error logs you send us:** as explained in "If you write to us": at most one year from the last

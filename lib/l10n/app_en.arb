@@ -3379,6 +3379,10 @@
     }
   },
   "diarySave": "Save entry",
+  "diarySaveFailed": "Could not save the Diary entry.",
+  "diaryContinuePainting": "Continue painting",
+  "pageTrySavedInDiary": "Saved in the Diary.",
+  "diaryPaintingSaved": "Painting updated in the Diary.",
   "diaryDelete": "Delete entry",
   "diaryDeleteTitle": "Delete this entry?",
   "diaryDeleteBody": "The entry and its photos are removed from this phone. This cannot be undone.",
@@ -3699,5 +3703,189 @@
   "paletteImportTooFew": "Add at least two different recognised marker codes to import a palette.",
   "@paletteImportTooFew": {
     "description": "Import error when fewer than two different known markers were found; the current palette is kept."
-  }
+  },
+  "pageTryTitle": "Try on a page",
+  "pageTrySave": "Save in Diary",
+  "pageTryShare": "Share",
+  "pageTryShareNotice": "Only share drawings you have the right to distribute.",
+  "pageTryExportFailed": "Could not prepare the page for the Diary.",
+  "pageTryDraftTitle": "You have an unfinished page",
+  "pageTryResumeDraft": "Continue with the page",
+  "pageTryDiscardDraft": "Discard",
+  "pageTryDiaryPageUnavailable": "The editable Diary page could not be opened.",
+  "pageTryDraftDeleteFailed": "Could not delete the draft.",
+  "pageTryWishlistTitle": "Markers you don’t own",
+  "pageTryWishlistFailed": "Could not add the selected markers to the wishlist.",
+  "pageTryToolsRowHint": "Photograph a blank coloring page and test your markers on it.",
+  "pageTryCaptureTitle": "Start from a photo of the page",
+  "pageTryCaptureMessage": "Photograph a coloring page that is still blank, cut it to size and tap each zone to try a marker on it.",
+  "pageTryTipsTitle": "Tips for difficult photos",
+  "pageTryTipShadow": "Sharp shadow or glare: shoot again with soft light from the side.",
+  "pageTryTipCurve": "Curved spine or a finger in the shot: crop it out and shoot more from the front.",
+  "pageTryTipThin": "Thin paper with the other side showing through: put a sheet of black card behind it.",
+  "pageTryTipMandala": "Mandalas or a blurry photo: set “Close gaps” to 0 and shoot again.",
+  "pageTryTipGaps": "Strokes that do not quite close: raise “Close gaps” before you start painting.",
+  "pageTryBrightness": "Screens change colours. To see them as they are, set the brightness to the maximum and turn off True Tone, Night Shift or reading mode.",
+  "pageTryCropTitle": "Turn and crop",
+  "pageTryCropSemantics": "Photo to crop. Drag the corners to choose the page.",
+  "pageTryRotateLeft": "Turn left",
+  "pageTryRotateRight": "Turn right",
+  "pageTryCropHint": "Drag the corners to the edges of the drawing.",
+  "pageTryCropHintFound": "Check the corners and move them to the edge of the page if needed.",
+  "pageTryCropReset": "Reset",
+  "pageTryCropCornerTopLeft": "Top-left corner",
+  "pageTryCropCornerTopRight": "Top-right corner",
+  "pageTryCropCornerBottomRight": "Bottom-right corner",
+  "pageTryCropCornerBottomLeft": "Bottom-left corner",
+  "pageTryCropMoveLeft": "Move left",
+  "pageTryCropMoveRight": "Move right",
+  "pageTryCropMoveUp": "Move up",
+  "pageTryCropMoveDown": "Move down",
+  "pageTryStraighten": "Straighten",
+  "pageTryContinue": "Continue",
+  "pageTryOtherPhoto": "Another photo",
+  "pageTryPreviewTitle": "Check the zones",
+  "pageTryPreviewSemantics": "Preview of the zones; each zone has its own tone.",
+  "pageTryZonesInfo": "About zones",
+  "pageTryZonesChip": "Preview of the zones",
+  "pageTryZonesIntro": "Each colour is one area you can fill with a single tap. If two parts share a colour, raise “{closing}”.",
+  "@pageTryZonesIntro": {
+    "placeholders": {
+      "closing": {
+        "type": "String"
+      }
+    }
+  },
+  "pageTryZonesInfoColours": "The colours only show where one area ends and the next begins. This is a preview, not your painting: “{start}” begins with a blank page.",
+  "@pageTryZonesInfoColours": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "pageTryZonesInfoIntensity": "Higher if lines are missing or too faint. Lower if tiny specks of noise turn into zones.",
+  "pageTryZonesInfoClosing": "Higher if two areas merge into one colour because a line does not quite close. Lower for very fine drawings, so small details are kept.",
+  "pageTryZones": "{count, plural, =0{No zones} =1{1 zone} other{{count} zones}}",
+  "@pageTryZones": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageTryIntensity": "Intensity",
+  "pageTryIntensityHint": "Higher picks up fainter lines.",
+  "pageTryClosing": "Close gaps",
+  "pageTryClosingHint": "Higher joins strokes that do not quite meet.",
+  "pageTryNoZones": "No zones found. Raise the intensity or shoot again with more light.",
+  "pageTryClosingFixed": "Gap closing is fixed once you start painting.",
+  "pageTryBackToCrop": "Back to crop",
+  "pageTryStartPainting": "Start painting",
+  "pageTryPreviewFailed": "The page could not be processed. Try another photo.",
+  "pageTryPaintFailed": "Something went wrong while painting. Try again.",
+  "pageTryPhotoDiscarded": "The photo was discarded when you left the page.",
+  "pageTryHint": "Tap to paint or erase. Press and hold to inspect the marker of a zone.",
+  "pageTryHelp": "Help",
+  "pageTryHelpGestures": "Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.",
+  "pageTryCanvasSemantics": "Page to paint: {zones, plural, =1{1 zone} other{{zones} zones}}",
+  "@pageTryCanvasSemantics": {
+    "placeholders": {
+      "zones": {
+        "type": "int"
+      }
+    }
+  },
+  "pageTryToolsLabel": "What a tap does",
+  "pageTryToolPaint": "Paint",
+  "pageTryToolErase": "Erase",
+  "pageTryUndo": "Undo",
+  "pageTryRedo": "Redo",
+  "pageTryFit": "Fit to screen",
+  "pageTryNewTitle": "Start another page?",
+  "pageTryNewBody": "What you painted on this page will be lost.",
+  "pageTryNewConfirm": "Start another",
+  "pageTryViewTitle": "How it looks",
+  "pageTryViewValues": "View in greys",
+  "pageTryViewVision": "Simulate colour blindness",
+  "pageTryViewNote": "These views change how the page looks, not the colours you paint with. They switch off when you leave.",
+  "pageTryBadgeValues": "Greys view",
+  "pageTryBadgeVision": "View: {type}",
+  "@pageTryBadgeVision": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "pageTryColours": "Colours",
+  "pageTryNoColor": "Pick a colour to start",
+  "pageTryPrefillTitle": "This page already has colours",
+  "pageTryPrefillBody": "{count, plural, =1{1 zone already has colour.} other{{count} zones already have colour.}}",
+  "@pageTryPrefillBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageTryPrefillKeep": "Keep my colours and paint what is missing",
+  "pageTryPrefillKeepNote": "Each coloured zone gets your most similar marker. You can undo it.",
+  "pageTryPrefillBlank": "Start from scratch",
+  "pageTryPrefillBlankNote": "Only the lines, on a blank page.",
+  "pageTryPrefillUnavailable": "The page was interrupted. Try again when it is ready.",
+  "pageTryPrefillFailed": "The colours could not be kept. Try again.",
+  "pageTryReplacementUnavailable": "The page was paused. Open the zone again to change its marker.",
+  "pageTryReplacementStale": "The page changed. Open the zone again to change its marker.",
+  "pageTryPrefillNoMatch": "No markers to match with yet. Try again or start from scratch.",
+  "pageTryZoneMarkerTitle": "Marker of this zone",
+  "pageTryZoneMarkerAuto": "Matched automatically",
+  "pageTryZoneMarkerAutoNote": "The page had colour here, so it was filled with your most similar marker.",
+  "pageTryZoneMarkerUnknown": "This marker is no longer in the catalogue.",
+  "pageTryChangeMarker": "Change marker",
+  "pageTryCurrentColor": "Painting with {code}, {name}",
+  "@pageTryCurrentColor": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pageTryRecentSlot": "{code}, {name}",
+  "@pageTryRecentSlot": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pageTrySourceMine": "My markers",
+  "pageTrySourceRange": "Whole brand",
+  "pageTrySourcePalette": "Palette",
+  "pageTrySearch": "Code or name",
+  "pageTryBrandField": "Brand",
+  "pageTrySetField": "Set",
+  "pageTryLineField": "Range",
+  "pageTryAllMyBrands": "All my brands",
+  "pageTryAllSets": "All sets",
+  "pageTryAllRanges": "All ranges",
+  "pageTryRangeNote": "Includes markers you do not own, to try them before you buy.",
+  "pageTryPaletteNone": "No palette yet. Choose a saved one.",
+  "pageTryPalettePick": "Choose a palette",
+  "pageTryMixedBrands": "Mixed brands",
+  "pageTryNoMatches": "No marker matches.",
+  "pageTryNoMarkersOwned": "You do not have any marker yet. Try the whole brand.",
+  "pageTryFromPalette": "From the Palette tab",
+  "pageTryEntryTitle": "Try your markers",
+  "pageTryEntryHint": "Photograph a coloring page and paint it with them.",
+  "pageTryEntryButton": "Try it",
+  "pageTryEntryClose": "Hide this card",
+  "pageTryEntryHiddenNotice": "You can find it in {path}",
+  "@pageTryEntryHiddenNotice": {"placeholders": {"path": {"type": "String"}}}
 }

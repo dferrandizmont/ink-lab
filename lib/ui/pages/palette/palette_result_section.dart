@@ -289,6 +289,7 @@ extension _PaletteResultSection on _PalettePageState {
           )
         : null,
     menuItems: _resultMenuItems(),
+    onTryOnPage: _tryOnPage,
   );
 
   /// The secondary actions of the result: Share · Share as text · Easel mode ·

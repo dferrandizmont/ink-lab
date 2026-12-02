@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/models.dart';
 import '../../../data/data.dart';
+import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ink_adaptive.dart';
@@ -11,6 +12,7 @@ import '../../widgets/section_card.dart';
 import '../collection/collection_page.dart';
 import '../collection/collection_summary.dart';
 import '../onboarding/onboarding_page.dart';
+import '../page_try/page_try_page.dart';
 import 'about_section.dart';
 import 'ai_section.dart';
 import 'appearance_section.dart';
@@ -34,6 +36,9 @@ class SettingsPage extends StatefulWidget {
 
   /// Key of the page body, handy for tests and for state restoration.
   static const Key pageKey = Key('settings-page');
+
+  /// Key of the row that opens "Try on a page".
+  static const Key tryPageRowKey = ValueKey<String>('settings-try-page');
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -131,6 +136,17 @@ class _SettingsPageState extends State<SettingsPage> {
                           title: context.l10n.settingsCollectionGroup,
                           children: <Widget>[
                             _CollectionRow(scope: scope, state: state),
+                            // The way into "Try on a page" for good: the card
+                            // of the Swatches tab can be closed.
+                            InkListRow(
+                              key: SettingsPage.tryPageRowKey,
+                              leading: InkIcons.image,
+                              label: context.l10n.pageTryTitle,
+                              subtitle: context.l10n.pageTryToolsRowHint,
+                              chevron: true,
+                              onTap: () =>
+                                  PageTryPage.open(context, ownMarkers: true),
+                            ),
                             InkListRow(
                               key: const ValueKey<String>(
                                 'settings-setup-again',

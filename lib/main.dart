@@ -17,7 +17,10 @@ import 'core/palette_generator.dart' show PaletteGenerator;
 import 'core/platform_info.dart';
 import 'data/data.dart';
 import 'data/idea_widget_sync.dart';
+import 'data/page_try_draft.dart';
 import 'ui/pages/ideas/idea_deep_link.dart';
+import 'ui/pages/match/image_picker_service.dart';
+import 'ui/pages/page_try/page_try_export.dart';
 
 void main() {
   // The log of unhandled errors lives in the app support folder. Nothing here
@@ -40,6 +43,8 @@ Future<void> _start(ErrorLog errorLog) async {
   WidgetsFlutterBinding.ensureInitialized();
   installErrorHandlers(errorLog);
   unawaited(errorLog.refresh());
+  unawaited(PhotoPickerCache.platform.removeCopies());
+  unawaited(removeExpiredPageTryShares());
   registerBundledLicences();
   final store = SharedPreferencesAsyncStore();
   final settings = StoredAppSettingsRepository(store);
@@ -53,7 +58,12 @@ Future<void> _start(ErrorLog errorLog) async {
     final documents = await artworkDocumentsDirectory();
     return Directory('${documents.path}/artworks');
   });
-  final artworkDiary = StoredArtworkDiaryRepository(store, photos: photoStore);
+  final artworkDiary = StoredArtworkDiaryRepository(
+    store,
+    photos: photoStore,
+    // Files the saved page draft is based on are never deleted.
+    draftStore: PageTryDraftStore(),
+  );
   // The photos of the real paper swatches share the diary's private folder.
   final markerExtras = StoredMarkerExtrasRepository(
     store,

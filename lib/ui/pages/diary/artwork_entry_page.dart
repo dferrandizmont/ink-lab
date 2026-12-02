@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../../../app_scope.dart';
 import '../../../core/collection_selection.dart';
 import '../../../core/models.dart';
+import '../../../data/artwork_photo_store.dart';
+import '../../../data/page_try_draft.dart';
 import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
 import '../../share/diary_entry_card_layout.dart';
@@ -23,6 +25,7 @@ import '../../widgets/ink_sheet.dart';
 import '../../widgets/page_header.dart';
 import '../../widgets/section_card.dart';
 import '../match/image_picker_service.dart';
+import '../page_try/page_try_page.dart';
 import '../settings/dialogs.dart';
 import 'artwork_photo_viewer.dart';
 import 'diary_pickers.dart';
@@ -41,6 +44,10 @@ class ArtworkEntryPage extends StatefulWidget {
     this.entry,
     this.title,
     this.palette,
+    this.initialPhoto,
+    this.initialMarkerIds = const <String>[],
+    this.initialEditablePage,
+    this.onSaved,
     this.picker,
     this.shareSink,
   });
@@ -57,6 +64,12 @@ class ArtworkEntryPage extends StatefulWidget {
   /// A saved palette a new entry starts linked to, with its markers.
   final SavedPalette? palette;
 
+  /// An in-memory image and marker ids to prefill a new entry.
+  final Uint8List? initialPhoto;
+  final List<String> initialMarkerIds;
+  final PageTryDraft? initialEditablePage;
+  final Future<void> Function(String id, String paintedPhoto)? onSaved;
+
   /// Photo picker. Production wraps `image_picker`; tests inject a fake.
   final ImagePickerService? picker;
 
@@ -70,6 +83,10 @@ class ArtworkEntryPage extends StatefulWidget {
     ArtworkEntry? entry,
     String? title,
     SavedPalette? palette,
+    Uint8List? initialPhoto,
+    List<String> initialMarkerIds = const <String>[],
+    PageTryDraft? initialEditablePage,
+    Future<void> Function(String id, String paintedPhoto)? onSaved,
     ImagePickerService? picker,
     ShareSink? shareSink,
   }) async {
@@ -83,6 +100,10 @@ class ArtworkEntryPage extends StatefulWidget {
             entry: entry,
             title: title,
             palette: palette,
+            initialPhoto: initialPhoto,
+            initialMarkerIds: initialMarkerIds,
+            initialEditablePage: initialEditablePage,
+            onSaved: onSaved,
             picker: picker,
             shareSink: shareSink,
           );
@@ -121,14 +142,23 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       widget.picker ?? PlatformImagePickerService(null, 85);
 
   late DateTime _date = widget.entry?.date ?? DateTime.now();
-  late ArtworkStatus _status = widget.entry?.status ?? ArtworkStatus.finished;
+  late ArtworkStatus _status =
+      widget.entry?.status ??
+      (widget.initialEditablePage != null
+          ? ArtworkStatus.inProgress
+          : ArtworkStatus.finished);
   late List<String> _markerIds = <String>[
     ...?widget.entry?.markerIds,
+    if (widget.entry == null) ...widget.initialMarkerIds,
     if (widget.entry == null && widget.palette != null)
       ...paletteMarkerIds(widget.palette!),
   ];
   late String? _paletteId = widget.entry?.paletteId ?? widget.palette?.id;
   final List<_DraftPhoto> _photos = <_DraftPhoto>[];
+  late ArtworkEntry? _entry = widget.entry;
+  _DraftPhoto? _initialPaintedPhoto;
+  PageTryDraft? _editablePage;
+  bool _continuing = false;
 
   AppScope? _scope;
   late bool _photosReady = (widget.entry?.photos ?? const <String>[]).isEmpty;
@@ -155,6 +185,12 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialPhoto case final Uint8List bytes
+        when widget.entry == null) {
+      final photo = _DraftPhoto(bytes: bytes);
+      _photos.add(photo);
+      if (widget.initialEditablePage != null) _initialPaintedPhoto = photo;
+    }
     _markerIds = _markerIds.toSet().toList();
     _detailsOpen =
         _onWhat.text.trim().isNotEmpty ||
@@ -201,6 +237,59 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         ..addAll(loaded);
       _photosReady = true;
     });
+    final ArtworkEntry? entry = _entry;
+    if (entry != null &&
+        loaded.any((photo) => photo.name == entry.paintedPhoto)) {
+      final page = await scope.artworkDiary.editablePage(entry.id);
+      if (mounted && identical(scope, _scope)) {
+        setState(() => _editablePage = page);
+      }
+    }
+  }
+
+  Future<void> _continuePainting() async {
+    final ArtworkEntry? previous = _entry;
+    if (previous == null || _editablePage == null || _continuing || _saving) {
+      return;
+    }
+    final diary = AppScope.of(context).artworkDiary;
+    setState(() => _continuing = true);
+    try {
+      await PageTryPage.openDiary(context, previous.id);
+      if (!mounted) return;
+      final ArtworkEntry? latest = diary.byId(previous.id);
+      if (latest == null || latest.paintedPhoto == previous.paintedPhoto) {
+        return;
+      }
+      final String? name = latest.paintedPhoto;
+      final Uint8List? bytes = name == null
+          ? null
+          : await diary.photoBytes(name);
+      final PageTryDraft? updated = bytes == null
+          ? null
+          : await diary.editablePage(latest.id);
+      if (!mounted) return;
+      setState(() {
+        final int index = _photos.indexWhere(
+          (photo) => photo.name == previous.paintedPhoto,
+        );
+        if (index >= 0) {
+          if (bytes == null) {
+            _photos.removeAt(index);
+          } else {
+            _photos[index] = _DraftPhoto(name: name, bytes: bytes);
+          }
+        }
+        _entry = latest;
+        _editablePage = updated;
+        _markerIds = <String>{
+          ..._markerIds,
+          ...latest.markerIds.where((id) => !previous.markerIds.contains(id)),
+        }.toList();
+      });
+    } finally {
+      if (mounted) setState(() => _continuing = false);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -208,6 +297,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _pickDate() async {
+    if (_saving) return;
     final DateTime today = DateTime.now();
     final DateTime last = _date.isAfter(today) ? _date : today;
     final DateTime? picked = await showDatePicker(
@@ -221,6 +311,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   Future<void> _chooseMarkers() async {
+    if (_saving) return;
     final AppScope scope = AppScope.of(context);
     final MarkerBrand brand = scope.settings.brand;
     List<MarkerColor> catalog;
@@ -229,7 +320,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     } catch (_) {
       catalog = const <MarkerColor>[];
     }
-    if (!mounted) return;
+    if (!mounted || _saving) return;
     final AppSettings settings = scope.settings.settings;
     List<MarkerColor> markers = ownedColors(
       colors: catalog,
@@ -258,6 +349,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   Future<void> _choosePalette() async {
+    if (_saving) return;
     final AppScope scope = AppScope.of(context);
     final MarkerBrand current = scope.settings.brand;
     // The palettes of the current brand first, then those of every other
@@ -282,7 +374,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _pickPhoto(PhotoSource source) async {
-    if (_picking || _photos.length >= ArtworkEntry.maxPhotos) return;
+    if (_saving || _picking || _photos.length >= ArtworkEntry.maxPhotos) return;
     setState(() {
       _picking = true;
       _error = null;
@@ -314,53 +406,92 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     }
   }
 
-  void _openViewer(int index) => ArtworkPhotoViewer.open(
-    context,
-    photos: <Uint8List>[for (final _DraftPhoto p in _photos) p.bytes],
-    initialIndex: index,
-  );
+  void _openViewer(int index) {
+    if (_saving) return;
+    ArtworkPhotoViewer.open(
+      context,
+      photos: <Uint8List>[for (final _DraftPhoto p in _photos) p.bytes],
+      initialIndex: index,
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // Save and delete
   // ---------------------------------------------------------------------------
 
   bool get _canSave =>
-      _title.text.trim().isNotEmpty && _photosReady && !_saving;
+      _title.text.trim().isNotEmpty &&
+      _photosReady &&
+      !_saving &&
+      !_continuing &&
+      !_picking &&
+      !_sharing;
 
   Future<void> _save() async {
     if (!_canSave) return;
     final AppScope scope = AppScope.of(context);
-    final NavigatorState navigator = Navigator.of(context);
+    final ModalRoute<dynamic> route = ModalRoute.of(context)!;
     setState(() => _saving = true);
-    final List<String> names = <String>[];
-    for (final _DraftPhoto photo in _photos) {
-      names.add(photo.name ?? await scope.artworkDiary.addPhoto(photo.bytes));
-    }
-    final ArtworkEntry? previous = widget.entry;
+    FocusScope.of(context).unfocus();
+    final ArtworkEntry? previous = _entry;
     final DateTime now = DateTime.now();
-    await scope.artworkDiary.save(
-      ArtworkEntry(
-        id: previous?.id ?? now.microsecondsSinceEpoch.toString(),
-        title: _title.text.trim(),
-        date: _date,
-        onWhat: _onWhat.text.trim(),
-        status: _status,
-        markerIds: _markerIds,
-        paletteId: _paletteId,
-        notes: _notes.text.trim(),
-        photos: names,
-        createdAtEpochMs:
-            previous?.createdAtEpochMs ?? now.millisecondsSinceEpoch,
-      ),
-    );
-    navigator.pop(true);
+    final String id = previous?.id ?? now.microsecondsSinceEpoch.toString();
+    final photos = List<_DraftPhoto>.of(_photos);
+    final names = <String>[];
+    final added = <String>[];
+    String? paintedPhoto = previous?.paintedPhoto;
+    PageTryDraft? editablePage;
+    try {
+      for (final _DraftPhoto photo in photos) {
+        final String name =
+            photo.name ?? await scope.artworkDiary.addPhoto(photo.bytes);
+        names.add(name);
+        if (photo.name == null) added.add(name);
+        if (identical(photo, _initialPaintedPhoto)) {
+          paintedPhoto = name;
+          editablePage = widget.initialEditablePage;
+        }
+      }
+      await scope.artworkDiary.save(
+        ArtworkEntry(
+          id: id,
+          title: _title.text.trim(),
+          date: _date,
+          onWhat: _onWhat.text.trim(),
+          status: _status,
+          markerIds: _markerIds,
+          paletteId: _paletteId,
+          notes: _notes.text.trim(),
+          photos: names,
+          paintedPhoto: paintedPhoto,
+          createdAtEpochMs:
+              previous?.createdAtEpochMs ?? now.millisecondsSinceEpoch,
+        ),
+        editablePage: editablePage,
+      );
+    } catch (_) {
+      await ArtworkPhotoReferences.of(scope.artworkDiary.photoStore)
+          .deleteUnused(added);
+      if (mounted) {
+        setState(() => _saving = false);
+        showMessage(context, context.l10n.diarySaveFailed);
+      }
+      return;
+    }
+    try {
+      if (editablePage != null) await widget.onSaved?.call(id, paintedPhoto!);
+    } catch (_) {
+      if (mounted) showMessage(context, context.l10n.pageTryDraftDeleteFailed);
+    }
+    if (!mounted) return;
+    route.navigator?.removeRoute(route, true);
     // Only new work triggers the review policy.
     if (previous == null) unawaited(scope.reviewPrompt?.onSuccess());
   }
 
   Future<void> _delete() async {
     final ArtworkEntry? entry = widget.entry;
-    if (entry == null) return;
+    if (entry == null || _saving) return;
     final AppScope scope = AppScope.of(context);
     final NavigatorState navigator = Navigator.of(context);
     final bool confirmed = await confirmAction(
@@ -369,7 +500,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       body: context.l10n.diaryDeleteBody,
       confirmLabel: context.l10n.diaryDeleteConfirm,
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted || _saving) return;
     await scope.artworkDiary.delete(entry.id);
     navigator.pop(false);
   }
@@ -478,7 +609,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     final bool paletteGone = linked != null && palette == null;
     final bool full = _photos.length >= ArtworkEntry.maxPhotos;
 
-    return Scaffold(
+    final Widget page = Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? l10n.diaryNewTitle : l10n.diaryEditTitle),
         actions: <Widget>[
@@ -501,6 +632,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   label: l10n.diaryDelete,
                   icon: InkIcons.trash2,
                   destructive: true,
+                  enabled: !_saving,
                   onSelected: _delete,
                 ),
             ],
@@ -605,6 +737,20 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                     ),
                   ],
                 ),
+                if (_editablePage != null &&
+                    _photos.any(
+                      (photo) => photo.name == _entry?.paintedPhoto,
+                    )) ...[
+                  const SizedBox(height: InkSpacing.buttonGap),
+                  InkButton.secondary(
+                    key: const ValueKey<String>('diary-continue-painting'),
+                    label: l10n.diaryContinuePainting,
+                    expand: true,
+                    onPressed: _continuing || _saving
+                        ? null
+                        : _continuePainting,
+                  ),
+                ],
                 const SizedBox(height: InkSpacing.section),
                 InkSectionHeading(l10n.diaryMarkersTitle),
                 const SizedBox(height: InkSpacing.group),
@@ -729,12 +875,20 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   key: const ValueKey<String>('diary-save'),
                   label: l10n.diarySave,
                   expand: true,
+                  loading: _saving,
                   onPressed: _canSave ? _save : null,
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+    return PopScope<bool>(
+      canPop: !_saving,
+      child: ExcludeFocus(
+        excluding: _saving,
+        child: AbsorbPointer(absorbing: _saving, child: page),
       ),
     );
   }

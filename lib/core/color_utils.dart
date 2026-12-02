@@ -137,10 +137,14 @@ double _labPivot(double value) => value > 0.008856
 
 LabColor hexToLab(String hex) => rgbToLab(hexToRgb(hex));
 LabColor colorIntToLab(int colorInt) => rgbToLab(colorIntToRgb(colorInt));
-LabColor rgbToLab(RgbColor rgb) {
-  final r = linearizeSrgbChannel(rgb.r / 255);
-  final g = linearizeSrgbChannel(rgb.g / 255);
-  final b = linearizeSrgbChannel(rgb.b / 255);
+LabColor rgbToLab(RgbColor rgb) => linearRgbToLab(
+  linearizeSrgbChannel(rgb.r / 255),
+  linearizeSrgbChannel(rgb.g / 255),
+  linearizeSrgbChannel(rgb.b / 255),
+);
+
+/// CIELAB under D65 from linear sRGB channels.
+LabColor linearRgbToLab(double r, double g, double b) {
   final fx = _labPivot((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047);
   final fy = _labPivot(r * 0.2126 + g * 0.7152 + b * 0.0722);
   final fz = _labPivot((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);

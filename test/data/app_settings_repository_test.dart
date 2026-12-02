@@ -72,6 +72,30 @@ void main() {
     expect(reopened.railExpanded, isTrue);
   });
 
+  test(
+    'closing the Try your markers card persists and is in a backup',
+    () async {
+      final h = await harness();
+      expect(h.appSettings.pageTryEntryHidden, isFalse);
+      await h.appSettings.setPageTryEntryHidden(true);
+      final reopened = StoredAppSettingsRepository(h.store);
+      await reopened.load();
+      expect(reopened.pageTryEntryHidden, isTrue);
+      expect(reopened.state.toJson()['pageTryEntryHidden'], isTrue);
+
+      final restored = await harness();
+      await restored.appSettings.restore(
+        AppSettingsState.fromJson(reopened.state.toJson()),
+      );
+      expect(restored.appSettings.pageTryEntryHidden, isTrue);
+      // A backup of an older version has no flag: the card is shown.
+      await restored.appSettings.restore(
+        AppSettingsState.fromJson(<String, dynamic>{}),
+      );
+      expect(restored.appSettings.pageTryEntryHidden, isFalse);
+    },
+  );
+
   test('the chosen series persist without any set, and in a backup', () async {
     final h = await harness();
     await h.appSettings.setCollection(

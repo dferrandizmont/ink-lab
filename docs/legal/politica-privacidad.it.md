@@ -1,7 +1,7 @@
 # Informativa sulla privacy di Ink Lab
 
 
-Ultimo aggiornamento: 2026-11-20
+Ultimo aggiornamento: 2026-12-01
 
 Traduzione di cortesia. Fa fede la [versione spagnola](https://inklab.mainshai.com/es/privacy/).
 
@@ -29,8 +29,8 @@ Gmail. Ne conserviamo una copia su Proton e rispondiamo tramite Resend senza tra
 Il tuo marchio attivo, i pack e i pennarelli che possiedi, i tuoi preferiti, la tua lista dei desideri, il livello
 d'inchiostro dei tuoi pennarelli (pieno, in esaurimento o secco) e le tue note di ricarica, le foto dei tuoi campioni
 reali, i colori personali che salvi per i tuoi pennarelli, le tue palette salvate, le tue ricette di sfumatura e le loro
-foto, la cronologia delle tue ultime scelte nell'abbinamento dei colori, le voci e le foto del tuo diario, le tue idee
-preferite e viste di recente, le tue impostazioni, il punto del benvenuto in cui ti sei fermato, la data del tuo ultimo
+foto, la cronologia delle tue ultime scelte nell'abbinamento dei colori, le voci e le foto del tuo diario, le pagine che colori in
+«Provare su una pagina», le tue idee preferite e viste di recente, le tue impostazioni, il punto del benvenuto in cui ti sei fermato, la data del tuo ultimo
 file di backup, i contatori della recensione nello store e il registro degli errori (vedi sotto) sono salvati solo nella
 memoria privata dell'app, sul tuo dispositivo. Di ogni colore personale viene salvato solo il codice esadecimale, mai la
 foto da cui l'hai ricavato. I cataloghi delle 15 marche di pennarelli (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin,
@@ -44,13 +44,14 @@ cataloghi e i tuoi dati, senza inviare nulla. Non c'è alcuna sincronizzazione n
 Il backup di sistema di Android è **disattivato** per questa app: esclude tutti i file dell'app dal backup nel cloud e
 dal trasferimento tra dispositivi, quindi né le tue impostazioni, né la tua chiave, né i tuoi dati, né le foto del
 diario, né il registro degli errori lasciano il telefono per questa via. Su iPhone, le preferenze, il diario, le ricette
-di sfumatura, le foto che l'app conserva e il registro degli errori possono rientrare nel backup del dispositivo o di
-iCloud che gestisci con il tuo account Apple:
-è un meccanismo di Apple, sotto il tuo controllo, non un invio da parte dello sviluppatore.
+di sfumatura, le foto che l'app conserva (anche le pagine che salvi nel diario) e il registro degli errori possono
+rientrare nel backup del dispositivo o di iCloud che gestisci con il tuo account Apple:
+è un meccanismo di Apple, sotto il tuo controllo, non un invio da parte dello sviluppatore. La bozza di «Provare su una
+pagina» non ci rientra: l'app la esclude da quel backup.
 
 ### Fotocamera e galleria
-Solo quando usi «Abbina», «Da una foto» (in «Palette») o «Il mio colore» (nel dettaglio di un pennarello), o aggiungi
-una foto a una voce del «Diario» (in «Idee»), al «Campione reale» di un pennarello o a una ricetta di sfumatura, e
+Solo quando usi «Abbina», «Da una foto» (in «Palette»), «Il mio colore» (nel dettaglio di un pennarello) o «Provare su
+una pagina», o aggiungi una foto a una voce del «Diario» (in «Idee»), al «Campione reale» di un pennarello o a una ricetta di sfumatura, e
 scegli di scattare una foto o di sceglierne una dalla galleria, l'app chiede l'autorizzazione o apre il selettore di
 sistema. La foto viene decodificata e analizzata **sul tuo telefono**: non viene caricata da nessuna parte e non viene
 mai inviata a un fornitore di IA; salvo nel diario, nel campione reale e nelle ricette (vedi sotto), non viene nemmeno
@@ -58,7 +59,8 @@ salvata. In «Abbina», della scelta si conservano solo il colore campionato e i
 abbinato, nella tua cronologia locale. In «Da una foto» se ne estraggono i colori principali per proporti
 pennarelli della tua collezione; la foto resta in memoria solo mentre guardi il risultato e, se salvi la palette,
 vengono salvati i codici dei pennarelli, mai la foto. In «Il mio colore» tocchi il campione dipinto nella foto e viene
-salvato solo il suo colore, come codice esadecimale, mai la foto.
+salvato solo il suo colore, come codice esadecimale, mai la foto. Neanche in «Provare su una pagina» la foto viene
+salvata (vedi «Provare su una pagina»).
 
 ### Diario
 Nella scheda «Idee», «Diario» ti permette di annotare le opere che dipingi: titolo, data, su cosa l'hai dipinta, stato,
@@ -70,6 +72,41 @@ a ML Kit), e vengono eliminate quando rimuovi la foto o la voce, e insieme all'a
 questa voce» disegna, solo quando lo tocchi, un'immagine con il titolo, la data, lo stato, la prima foto, i pennarelli
 usati e i colori della palette collegata, e la consegna unicamente all'app che scegli nel menu di condivisione del
 sistema.
+
+### Provare su una pagina
+«Provare su una pagina» (in «Campioni», in «Palette» e in «La mia collezione» → «Strumenti») ti permette di provare i
+tuoi pennarelli su una pagina da colorare stampata. Fai una foto della pagina o ne scegli una dalla galleria. L'app la
+elabora **sul tuo telefono**, senza connessione e senza IA: trova la pagina, la raddrizza e ne ricava le linee e le
+zone che puoi colorare. Se la pagina è già colorata in parte, l'app legge nella foto i colori delle zone colorate e, se
+lo scegli, riempie ognuna con il pennarello più simile della tua collezione. Anche questo avviene sul tuo telefono.
+
+**La foto della pagina non viene mai salvata.** Resta solo nella memoria del telefono mentre regoli il ritaglio e guardi
+l'anteprima. L'app la scarta quando inizi a colorare, quando scarti la pagina o quando esci prima di colorare. L'app elimina anche la copia temporanea che il selettore di foto
+del sistema lascia nella sua cache. La foto nella tua galleria non viene modificata.
+
+Perché tu non perda la pagina se il sistema chiude l'app, Ink Lab conserva **una sola bozza** nella sua memoria
+privata. La bozza contiene un'immagine in scala di grigi delle linee della pagina, le zone, i colori che hai messo, i colori letti nella foto e la
+cronologia per annullare, ma mai la foto. Non fa parte del diario né di alcun backup: su Android, perché il backup di
+sistema è disattivato, e su iPhone, perché l'app la esclude dal backup del dispositivo e di iCloud. Viene eliminata
+quando scarti la pagina, quando ne inizi un'altra o quando la salvi nel diario.
+
+Solo se lo chiedi tu:
+
+- Se salvi la pagina nel diario, l'app crea o aggiorna una voce del diario con un'immagine della pagina colorata e con
+  la pagina modificabile (le linee in scala di grigi, le zone, i colori e la cronologia; mai la foto), così più tardi
+  puoi riprenderla con «Continua a colorare». La voce riporta anche i pennarelli usati; quelli che non hai puoi
+  aggiungerli alla tua lista dei desideri, se vuoi. L'immagine contiene solo le linee e i colori, senza i dati nascosti
+  di una foto (come il luogo dello scatto). Entrambe vengono conservate nella cartella privata dell'app, come le altre
+  foto del diario, e sono incluse nel file di backup (vedi «Copia di backup»). Vengono eliminate quando elimini la voce,
+  e la versione precedente viene eliminata quando salvi di nuovo la pagina. In casi rari (per esempio, se l'app si
+  chiude proprio in quel momento), un file può restare nella cartella privata dell'app finché non ne cancelli i dati o
+  non la disinstalli; non si vede nell'app e non entra nel file di backup. Su iPhone può rientrare nel backup del
+  dispositivo o di iCloud.
+- Se la condividi, l'app consegna un'immagine della pagina colorata all'app che scegli nel menu di condivisione del
+  sistema. Prima ti ricorda di condividere solo disegni che hai il diritto di diffondere. Poi l'app elimina il file
+  temporaneo che prepara per condividerla.
+
+Questa funzione non chiede nuove autorizzazioni: usa la fotocamera e la galleria, come il diario.
 
 ### Campioni reali, livello d'inchiostro e ricette di sfumatura
 Nel dettaglio di un pennarello che possiedi puoi indicare il livello d'inchiostro (pieno, in esaurimento o secco),
@@ -118,7 +155,7 @@ colore», «Nuova palette» o «Cerca campioni»: non contengono tuoi dati.
 «Esporta» (Opzioni → Backup) genera un testo JSON, non un file, con le tue impostazioni, le impostazioni non segrete
 dell'IA, la tua collezione, i preferiti, la lista dei desideri, i pennarelli secchi, i livelli d'inchiostro e le note
 di ricarica, i colori personali, le palette, la cronologia, le idee preferite e viste di recente, le voci del diario e
-le tue ricette di sfumatura (con i nomi interni dei file delle loro foto e delle foto dei tuoi campioni, non le foto), e lo **copia negli appunti** perché tu lo incolli dove vuoi; «Importa» lo riceve quando lo incolli.
+le tue ricette di sfumatura (con i nomi interni dei file delle loro foto e delle foto dei tuoi campioni, non le foto né le pagine modificabili), e lo **copia negli appunti** perché tu lo incolli dove vuoi; «Importa» lo riceve quando lo incolli.
 All'importazione, il backup sostituisce i tuoi dati attuali, diario compreso: le voci che non vi compaiono vengono
 eliminate insieme alle loro foto, e l'app ti avvisa prima. Il backup non è cifrato, non contiene alcun identificativo
 e non include mai la tua chiave API né alcuna foto. Ciò che ne fai dopo (salvarlo nel tuo cloud, inviarlo in un
@@ -126,13 +163,15 @@ messaggio...) è al di fuori dell'app. Tieni presente che, a seconda del sistema
 alla tua tastiera o ad altre app.
 
 «Condividi il file di backup» (Opzioni → I tuoi dati → File di backup) crea un file ZIP con quello stesso backup e, in
-più, le foto del tuo diario, dei tuoi campioni reali e delle tue ricette di sfumatura, lo scrive nella cartella temporanea (cache) dell'app e apre il menu di condivisione del
+più, le foto del tuo diario (anche le pagine colorate), dei tuoi campioni reali e delle tue ricette di sfumatura,
+e le pagine modificabili salvate da «Provare su una pagina». Lo scrive nella cartella temporanea (cache) dell'app e apre il menu di condivisione del
 sistema perché tu lo salvi in File, Drive o nell'app che scegli: va solo dove lo mandi tu, e l'app elimina i file di
 backup precedenti di quella cartella quando crea il successivo. «Ripristina da file» apre il selettore di documenti del
 sistema, che non ha bisogno di alcuna autorizzazione (il selettore lascia una copia del file scelto nella cache
 dell'app, e l'app la elimina quando ha finito); il file viene controllato per intero prima di scrivere qualsiasi cosa
 e l'app ti chiede conferma, perché sostituisce i tuoi dati attuali, foto comprese, ed elimina le foto che non sono nel
-file. Nessun backup, né quello degli appunti né il file, include la tua chiave API.
+file. Nessun backup, né quello degli appunti né il file, include la tua chiave API o la bozza di «Provare su una
+pagina».
 
 L'app ricorda inoltre, solo sul tuo telefono, la data in cui hai salvato l'ultimo file di backup, per mostrartela e
 suggerirti un nuovo backup quando sono passati più di 30 giorni. Questa data non fa parte di nessun backup.
@@ -197,11 +236,12 @@ quando vuoi. Se l'IA non funziona, l'app torna alla teoria del colore.
 
 ### Autorizzazioni
 L'app chiede l'autorizzazione per **fotocamera o foto** solo quando usi «Abbina», «Da una foto» o «Il mio colore», o
-aggiungi una foto al «Diario», a un campione reale o a una ricetta di sfumatura. Su Android dichiara l'accesso a **Internet** e allo **stato della rete** (`INTERNET` e
+aggiungi una foto al «Diario», a un campione reale o a una ricetta di sfumatura, o fai o scegli la foto di una pagina in
+«Provare su una pagina». Su Android dichiara l'accesso a **Internet** e allo **stato della rete** (`INTERNET` e
 `ACCESS_NETWORK_STATE`), che vengono usati solo con l'IA attivata: per l'IA facoltativa con OpenRouter e per i dati
 diagnostici che ML Kit invia a Google quando usi l'IA sul dispositivo. Non chiede posizione, contatti, calendario,
-microfono né notifiche, e non usa l'identificativo pubblicitario. Se condividi una palette, una carta dei campioni o una
-voce del diario come immagine, un file di backup o il registro degli errori, viene consegnato solo all'app che scegli
+microfono né notifiche, e non usa l'identificativo pubblicitario. Se condividi una palette, una carta dei campioni, una
+voce del diario o una pagina colorata come immagine, un file di backup o il registro degli errori, viene consegnato solo all'app che scegli
 nel menu di condivisione del sistema; l'app non ha bisogno di alcuna autorizzazione per farlo, né per scegliere un file
 di backup con il selettore di sistema. La modalità cavalletto, le scorciatoie e la recensione nello store non
 richiedono autorizzazioni. Su iPhone, il manifesto della privacy dell'app dichiara, come richiede Apple, che una
@@ -282,8 +322,8 @@ correggere l'errore.
 
 | Trattamento | Finalità | Base giuridica (RGPD) |
 |---|---|---|
-| Collezioni, livello d'inchiostro e note, lista dei desideri, colori personali, preferiti, palette, ricette di sfumatura, diario e impostazioni sul tuo telefono | Consentirti di usare l'app e conservare il tuo lavoro | Non li riceviamo: restano sul tuo dispositivo, sotto il tuo controllo |
-| Foto di «Abbina», di «Da una foto», di «Il mio colore», del «Diario», di un campione reale o di una ricetta di sfumatura | Trovare i pennarelli più simili, leggere il colore del tuo campione o conservare la foto di un'opera, di un campione o di una ricetta | Viene elaborata (e, nel diario, nel campione reale e nelle ricette, salvata) solo sul tuo telefono, su tua richiesta; non la riceviamo |
+| Collezioni, livello d'inchiostro e note, lista dei desideri, colori personali, preferiti, palette, ricette di sfumatura, diario, pagine di «Provare su una pagina» e impostazioni sul tuo telefono | Consentirti di usare l'app e conservare il tuo lavoro | Non li riceviamo: restano sul tuo dispositivo, sotto il tuo controllo |
+| Foto di «Abbina», di «Da una foto», di «Il mio colore», di «Provare su una pagina», del «Diario», di un campione reale o di una ricetta di sfumatura | Trovare i pennarelli più simili, leggere il colore del tuo campione, ricavare le linee, le zone e i colori di una pagina da colorare o conservare la foto di un'opera, di un campione o di una ricetta | Viene elaborata (e, nel diario, nel campione reale e nelle ricette, salvata) solo sul tuo telefono, su tua richiesta; la foto di «Provare su una pagina» non viene salvata; non la riceviamo |
 | Registro degli errori sul tuo telefono | Individuare e correggere gli errori dell'app | Viene salvato solo sul tuo telefono e non lo riceviamo. Se decidi di mandarcelo: la tua richiesta e il nostro legittimo interesse a correggere l'errore (art. 6, paragrafo 1, lettera f)) |
 | Dati diagnostici di ML Kit (solo con l'IA sul dispositivo, su Android) | Diagnostica e analisi dell'utilizzo dell'SDK, secondo Google | Vengono inviati solo se decidi di attivare l'IA facoltativa; li tratta Google in qualità di fornitore di ML Kit, secondo i propri termini e la propria informativa sulla privacy; non li riceviamo |
 | IA con OpenRouter (facoltativa) | Generare suggerimenti di palette | Il tuo consenso quando la attivi e usi la tua chiave; il trattamento è effettuato da OpenRouter secondo i suoi termini |
@@ -340,8 +380,12 @@ rispettivi termini.
 
 
 - **Dati sul tuo telefono:** finché non disinstalli l'app o non ne cancelli i dati dalle impostazioni di sistema (e, se
-  del caso, dai testi o file di backup che hai salvato). Le foto del diario, dei campioni e delle ricette vengono
-  inoltre eliminate non appena rimuovi la foto, la voce o la ricetta.
+  del caso, dai testi o file di backup che hai salvato). Le foto del diario (anche le pagine colorate e
+  modificabili di «Provare su una pagina»), dei campioni e delle ricette vengono inoltre eliminate quando rimuovi la
+  foto, la voce o la ricetta (per le pagine salvate, con la precisazione spiegata in «Provare su una pagina»).
+- **Bozza di «Provare su una pagina»:** sul tuo telefono, finché non scarti la pagina, non ne inizi un'altra o non la
+  salvi nel diario, o finché non cancelli i dati dell'app o non la disinstalli. La foto della pagina non viene mai
+  conservata.
 - **Registro degli errori:** sul tuo telefono, finché non lo cancelli con «Cancella il registro degli errori», non
   cancelli i dati dell'app o non la disinstalli. Poiché non supera mai circa 200 KB più un file precedente, le
   annotazioni più vecchie vengono scartate man mano.

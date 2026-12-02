@@ -8067,6 +8067,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get diarySave => 'Salva voce';
 
   @override
+  String get diarySaveFailed => 'Impossibile salvare la voce del diario.';
+
+  @override
+  String get diaryContinuePainting => 'Continua a colorare';
+
+  @override
+  String get pageTrySavedInDiary => 'Salvato nel diario.';
+
+  @override
+  String get diaryPaintingSaved => 'La pagina del diario è stata aggiornata.';
+
+  @override
   String get diaryDelete => 'Elimina voce';
 
   @override
@@ -8595,4 +8607,443 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get paletteImportTooFew =>
       'Aggiungi almeno due codici di pennarelli diversi e riconosciuti per importare una palette.';
+
+  @override
+  String get pageTryTitle => 'Provare su una pagina';
+
+  @override
+  String get pageTrySave => 'Salva nel diario';
+
+  @override
+  String get pageTryShare => 'Condividi';
+
+  @override
+  String get pageTryShareNotice =>
+      'Condividi solo disegni che hai il diritto di diffondere.';
+
+  @override
+  String get pageTryExportFailed =>
+      'Impossibile preparare la pagina per il diario.';
+
+  @override
+  String get pageTryDraftTitle => 'Hai una pagina incompleta';
+
+  @override
+  String get pageTryResumeDraft => 'Continua la pagina';
+
+  @override
+  String get pageTryDiscardDraft => 'Scarta';
+
+  @override
+  String get pageTryDiaryPageUnavailable =>
+      'Impossibile aprire la pagina modificabile del diario.';
+
+  @override
+  String get pageTryDraftDeleteFailed => 'Impossibile eliminare la bozza.';
+
+  @override
+  String get pageTryWishlistTitle => 'Pennarelli che non hai';
+
+  @override
+  String get pageTryWishlistFailed =>
+      'Impossibile aggiungere i pennarelli scelti alla lista dei desideri.';
+
+  @override
+  String get pageTryToolsRowHint =>
+      'Fotografa una pagina da colorare e prova i tuoi pennarelli.';
+
+  @override
+  String get pageTryCaptureTitle => 'Inizia con una foto della pagina';
+
+  @override
+  String get pageTryCaptureMessage =>
+      'Fotografa una pagina da colorare ancora bianca, ritagliala e tocca ogni zona per provare un pennarello.';
+
+  @override
+  String get pageTryTipsTitle => 'Consigli per foto difficili';
+
+  @override
+  String get pageTryTipShadow =>
+      'Ombra netta o riflesso: rifai la foto con luce laterale e morbida.';
+
+  @override
+  String get pageTryTipCurve =>
+      'Dorso curvo o dito nella foto: ritaglia e scatta più frontalmente.';
+
+  @override
+  String get pageTryTipThin =>
+      'Carta sottile con il disegno sul retro visibile: metti un cartoncino nero dietro.';
+
+  @override
+  String get pageTryTipMandala =>
+      'Mandala o foto mossa: imposta «Chiudi gli spazi» su 0 e rifai la foto.';
+
+  @override
+  String get pageTryTipGaps =>
+      'Tratti non del tutto chiusi: aumenta «Chiudi gli spazi» prima di colorare.';
+
+  @override
+  String get pageTryBrightness =>
+      'Gli schermi alterano i colori. Imposta la luminosità al massimo e disattiva True Tone, Night Shift o la modalità lettura.';
+
+  @override
+  String get pageTryCropTitle => 'Ruota e ritaglia';
+
+  @override
+  String get pageTryCropSemantics =>
+      'Foto da ritagliare. Trascina gli angoli per scegliere la pagina.';
+
+  @override
+  String get pageTryRotateLeft => 'Ruota a sinistra';
+
+  @override
+  String get pageTryRotateRight => 'Ruota a destra';
+
+  @override
+  String get pageTryCropHint =>
+      'Trascina gli angoli fino ai bordi del disegno.';
+
+  @override
+  String get pageTryCropHintFound =>
+      'Controlla gli angoli e spostali sul bordo della pagina, se serve.';
+
+  @override
+  String get pageTryCropReset => 'Ripristina';
+
+  @override
+  String get pageTryCropCornerTopLeft => 'Angolo in alto a sinistra';
+
+  @override
+  String get pageTryCropCornerTopRight => 'Angolo in alto a destra';
+
+  @override
+  String get pageTryCropCornerBottomRight => 'Angolo in basso a destra';
+
+  @override
+  String get pageTryCropCornerBottomLeft => 'Angolo in basso a sinistra';
+
+  @override
+  String get pageTryCropMoveLeft => 'Sposta a sinistra';
+
+  @override
+  String get pageTryCropMoveRight => 'Sposta a destra';
+
+  @override
+  String get pageTryCropMoveUp => 'Sposta in alto';
+
+  @override
+  String get pageTryCropMoveDown => 'Sposta in basso';
+
+  @override
+  String get pageTryStraighten => 'Raddrizza';
+
+  @override
+  String get pageTryContinue => 'Continua';
+
+  @override
+  String get pageTryOtherPhoto => 'Altra foto';
+
+  @override
+  String get pageTryPreviewTitle => 'Controlla le zone';
+
+  @override
+  String get pageTryPreviewSemantics =>
+      'Anteprima delle zone; ogni zona ha una tonalità diversa.';
+
+  @override
+  String get pageTryZonesInfo => 'Sulle zone';
+
+  @override
+  String get pageTryZonesChip => 'Anteprima delle zone';
+
+  @override
+  String pageTryZonesIntro(String closing) {
+    return 'Ogni colore è una zona che riempi con un solo tocco. Se due parti hanno lo stesso colore, aumenta «$closing».';
+  }
+
+  @override
+  String pageTryZonesInfoColours(String start) {
+    return 'I colori mostrano solo dove finisce una zona e dove comincia la successiva. È un’anteprima, non il tuo disegno colorato: «$start» parte con una pagina bianca.';
+  }
+
+  @override
+  String get pageTryZonesInfoIntensity =>
+      'Più alta se mancano linee o sono troppo tenui. Più bassa se minuscole macchioline diventano zone.';
+
+  @override
+  String get pageTryZonesInfoClosing =>
+      'Più alto se due zone si fondono in un solo colore perché una linea non si chiude del tutto. Più basso per i disegni molto fini, per conservare i piccoli dettagli.';
+
+  @override
+  String pageTryZones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zone',
+      one: '1 zona',
+      zero: 'Nessuna zona',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryIntensity => 'Intensità';
+
+  @override
+  String get pageTryIntensityHint =>
+      'Un valore più alto rileva linee più tenui.';
+
+  @override
+  String get pageTryClosing => 'Chiudi gli spazi';
+
+  @override
+  String get pageTryClosingHint =>
+      'Un valore più alto unisce i tratti che non si toccano.';
+
+  @override
+  String get pageTryNoZones =>
+      'Nessuna zona trovata. Aumenta l’intensità o rifai la foto con più luce.';
+
+  @override
+  String get pageTryClosingFixed =>
+      'La chiusura degli spazi resta fissa quando inizi a colorare.';
+
+  @override
+  String get pageTryBackToCrop => 'Torna al ritaglio';
+
+  @override
+  String get pageTryStartPainting => 'Inizia a colorare';
+
+  @override
+  String get pageTryPreviewFailed =>
+      'Impossibile elaborare la pagina. Prova un’altra foto.';
+
+  @override
+  String get pageTryPaintFailed =>
+      'Qualcosa è andato storto mentre coloravi. Riprova.';
+
+  @override
+  String get pageTryPhotoDiscarded =>
+      'La foto è stata scartata uscendo dalla pagina.';
+
+  @override
+  String get pageTryHint =>
+      'Tocca per colorare o cancellare. Tieni premuto per esaminare il pennarello di una zona.';
+
+  @override
+  String get pageTryHelp => 'Aiuto';
+
+  @override
+  String get pageTryHelpGestures =>
+      'Tocca una zona per colorare o cancellare. Tieni premuto per esaminare il pennarello: scorri prima per puntare con la lente. Pizzica per ingrandire e trascina per spostare la pagina.';
+
+  @override
+  String pageTryCanvasSemantics(int zones) {
+    String _temp0 = intl.Intl.pluralLogic(
+      zones,
+      locale: localeName,
+      other: '$zones zone',
+      one: '1 zona',
+    );
+    return 'Pagina da colorare: $_temp0';
+  }
+
+  @override
+  String get pageTryToolsLabel => 'Cosa fa un tocco';
+
+  @override
+  String get pageTryToolPaint => 'Colora';
+
+  @override
+  String get pageTryToolErase => 'Cancella';
+
+  @override
+  String get pageTryUndo => 'Annulla';
+
+  @override
+  String get pageTryRedo => 'Ripristina';
+
+  @override
+  String get pageTryFit => 'Adatta allo schermo';
+
+  @override
+  String get pageTryNewTitle => 'Iniziare un’altra pagina?';
+
+  @override
+  String get pageTryNewBody =>
+      'Quello che hai colorato su questa pagina andrà perso.';
+
+  @override
+  String get pageTryNewConfirm => 'Inizia un’altra';
+
+  @override
+  String get pageTryViewTitle => 'Come appare';
+
+  @override
+  String get pageTryViewValues => 'Vedi in scala di grigi';
+
+  @override
+  String get pageTryViewVision => 'Simula il daltonismo';
+
+  @override
+  String get pageTryViewNote =>
+      'Queste viste cambiano l’aspetto della pagina, non i colori usati. Si disattivano quando esci.';
+
+  @override
+  String get pageTryBadgeValues => 'Scala di grigi';
+
+  @override
+  String pageTryBadgeVision(String type) {
+    return 'Vista: $type';
+  }
+
+  @override
+  String get pageTryColours => 'Colori';
+
+  @override
+  String get pageTryNoColor => 'Scegli un colore per iniziare';
+
+  @override
+  String get pageTryPrefillTitle => 'Questa pagina ha già dei colori';
+
+  @override
+  String pageTryPrefillBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zone hanno già un colore.',
+      one: '1 zona ha già un colore.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryPrefillKeep => 'Mantieni i miei colori e colora il resto';
+
+  @override
+  String get pageTryPrefillKeepNote =>
+      'Ogni zona colorata viene riempita con il tuo pennarello più simile. Puoi annullare.';
+
+  @override
+  String get pageTryPrefillBlank => 'Ricomincia da zero';
+
+  @override
+  String get pageTryPrefillBlankNote => 'Solo le linee, su una pagina bianca.';
+
+  @override
+  String get pageTryPrefillUnavailable =>
+      'La pagina è stata interrotta. Riprova quando è pronta.';
+
+  @override
+  String get pageTryPrefillFailed => 'Impossibile mantenere i colori. Riprova.';
+
+  @override
+  String get pageTryReplacementUnavailable =>
+      'La pagina è in pausa. Riapri la zona per cambiare il pennarello.';
+
+  @override
+  String get pageTryReplacementStale =>
+      'La pagina è cambiata. Riapri la zona per cambiare il pennarello.';
+
+  @override
+  String get pageTryPrefillNoMatch =>
+      'Non ci sono ancora pennarelli da abbinare. Riprova o ricomincia da zero.';
+
+  @override
+  String get pageTryZoneMarkerTitle => 'Pennarello di questa zona';
+
+  @override
+  String get pageTryZoneMarkerAuto => 'Abbinato automaticamente';
+
+  @override
+  String get pageTryZoneMarkerAutoNote =>
+      'Questa zona era già colorata ed è stata riempita con il tuo pennarello dal colore più simile.';
+
+  @override
+  String get pageTryZoneMarkerUnknown =>
+      'Questo pennarello non è più nel catalogo.';
+
+  @override
+  String get pageTryChangeMarker => 'Cambia pennarello';
+
+  @override
+  String pageTryCurrentColor(String code, String name) {
+    return 'Colori con $code, $name';
+  }
+
+  @override
+  String pageTryRecentSlot(String code, String name) {
+    return '$code, $name';
+  }
+
+  @override
+  String get pageTrySourceMine => 'I miei pennarelli';
+
+  @override
+  String get pageTrySourceRange => 'Tutta la gamma';
+
+  @override
+  String get pageTrySourcePalette => 'Palette';
+
+  @override
+  String get pageTrySearch => 'Codice o nome';
+
+  @override
+  String get pageTryBrandField => 'Marca';
+
+  @override
+  String get pageTrySetField => 'Set';
+
+  @override
+  String get pageTryLineField => 'Serie';
+
+  @override
+  String get pageTryAllMyBrands => 'Tutte le mie marche';
+
+  @override
+  String get pageTryAllSets => 'Tutti i set';
+
+  @override
+  String get pageTryAllRanges => 'Tutte le serie';
+
+  @override
+  String get pageTryRangeNote =>
+      'Include pennarelli che non hai, da provare prima di acquistarli.';
+
+  @override
+  String get pageTryPaletteNone => 'Nessuna palette. Scegline una salvata.';
+
+  @override
+  String get pageTryPalettePick => 'Scegli una palette';
+
+  @override
+  String get pageTryMixedBrands => 'Marche miste';
+
+  @override
+  String get pageTryNoMatches => 'Nessun pennarello corrispondente.';
+
+  @override
+  String get pageTryNoMarkersOwned =>
+      'Non hai ancora pennarelli. Cerca in tutta la gamma.';
+
+  @override
+  String get pageTryFromPalette => 'Dalla scheda Palette';
+
+  @override
+  String get pageTryEntryTitle => 'Prova i tuoi pennarelli';
+
+  @override
+  String get pageTryEntryHint =>
+      'Fotografa una pagina da colorare e prova i tuoi pennarelli.';
+
+  @override
+  String get pageTryEntryButton => 'Prova';
+
+  @override
+  String get pageTryEntryClose => 'Nascondi questa scheda';
+
+  @override
+  String pageTryEntryHiddenNotice(String path) {
+    return 'Trovi la funzione in $path';
+  }
 }

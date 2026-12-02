@@ -8015,6 +8015,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diarySave => 'Save entry';
 
   @override
+  String get diarySaveFailed => 'Could not save the Diary entry.';
+
+  @override
+  String get diaryContinuePainting => 'Continue painting';
+
+  @override
+  String get pageTrySavedInDiary => 'Saved in the Diary.';
+
+  @override
+  String get diaryPaintingSaved => 'Painting updated in the Diary.';
+
+  @override
   String get diaryDelete => 'Delete entry';
 
   @override
@@ -8522,4 +8534,440 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get paletteImportTooFew =>
       'Add at least two different recognised marker codes to import a palette.';
+
+  @override
+  String get pageTryTitle => 'Try on a page';
+
+  @override
+  String get pageTrySave => 'Save in Diary';
+
+  @override
+  String get pageTryShare => 'Share';
+
+  @override
+  String get pageTryShareNotice =>
+      'Only share drawings you have the right to distribute.';
+
+  @override
+  String get pageTryExportFailed => 'Could not prepare the page for the Diary.';
+
+  @override
+  String get pageTryDraftTitle => 'You have an unfinished page';
+
+  @override
+  String get pageTryResumeDraft => 'Continue with the page';
+
+  @override
+  String get pageTryDiscardDraft => 'Discard';
+
+  @override
+  String get pageTryDiaryPageUnavailable =>
+      'The editable Diary page could not be opened.';
+
+  @override
+  String get pageTryDraftDeleteFailed => 'Could not delete the draft.';
+
+  @override
+  String get pageTryWishlistTitle => 'Markers you don’t own';
+
+  @override
+  String get pageTryWishlistFailed =>
+      'Could not add the selected markers to the wishlist.';
+
+  @override
+  String get pageTryToolsRowHint =>
+      'Photograph a blank coloring page and test your markers on it.';
+
+  @override
+  String get pageTryCaptureTitle => 'Start from a photo of the page';
+
+  @override
+  String get pageTryCaptureMessage =>
+      'Photograph a coloring page that is still blank, cut it to size and tap each zone to try a marker on it.';
+
+  @override
+  String get pageTryTipsTitle => 'Tips for difficult photos';
+
+  @override
+  String get pageTryTipShadow =>
+      'Sharp shadow or glare: shoot again with soft light from the side.';
+
+  @override
+  String get pageTryTipCurve =>
+      'Curved spine or a finger in the shot: crop it out and shoot more from the front.';
+
+  @override
+  String get pageTryTipThin =>
+      'Thin paper with the other side showing through: put a sheet of black card behind it.';
+
+  @override
+  String get pageTryTipMandala =>
+      'Mandalas or a blurry photo: set “Close gaps” to 0 and shoot again.';
+
+  @override
+  String get pageTryTipGaps =>
+      'Strokes that do not quite close: raise “Close gaps” before you start painting.';
+
+  @override
+  String get pageTryBrightness =>
+      'Screens change colours. To see them as they are, set the brightness to the maximum and turn off True Tone, Night Shift or reading mode.';
+
+  @override
+  String get pageTryCropTitle => 'Turn and crop';
+
+  @override
+  String get pageTryCropSemantics =>
+      'Photo to crop. Drag the corners to choose the page.';
+
+  @override
+  String get pageTryRotateLeft => 'Turn left';
+
+  @override
+  String get pageTryRotateRight => 'Turn right';
+
+  @override
+  String get pageTryCropHint => 'Drag the corners to the edges of the drawing.';
+
+  @override
+  String get pageTryCropHintFound =>
+      'Check the corners and move them to the edge of the page if needed.';
+
+  @override
+  String get pageTryCropReset => 'Reset';
+
+  @override
+  String get pageTryCropCornerTopLeft => 'Top-left corner';
+
+  @override
+  String get pageTryCropCornerTopRight => 'Top-right corner';
+
+  @override
+  String get pageTryCropCornerBottomRight => 'Bottom-right corner';
+
+  @override
+  String get pageTryCropCornerBottomLeft => 'Bottom-left corner';
+
+  @override
+  String get pageTryCropMoveLeft => 'Move left';
+
+  @override
+  String get pageTryCropMoveRight => 'Move right';
+
+  @override
+  String get pageTryCropMoveUp => 'Move up';
+
+  @override
+  String get pageTryCropMoveDown => 'Move down';
+
+  @override
+  String get pageTryStraighten => 'Straighten';
+
+  @override
+  String get pageTryContinue => 'Continue';
+
+  @override
+  String get pageTryOtherPhoto => 'Another photo';
+
+  @override
+  String get pageTryPreviewTitle => 'Check the zones';
+
+  @override
+  String get pageTryPreviewSemantics =>
+      'Preview of the zones; each zone has its own tone.';
+
+  @override
+  String get pageTryZonesInfo => 'About zones';
+
+  @override
+  String get pageTryZonesChip => 'Preview of the zones';
+
+  @override
+  String pageTryZonesIntro(String closing) {
+    return 'Each colour is one area you can fill with a single tap. If two parts share a colour, raise “$closing”.';
+  }
+
+  @override
+  String pageTryZonesInfoColours(String start) {
+    return 'The colours only show where one area ends and the next begins. This is a preview, not your painting: “$start” begins with a blank page.';
+  }
+
+  @override
+  String get pageTryZonesInfoIntensity =>
+      'Higher if lines are missing or too faint. Lower if tiny specks of noise turn into zones.';
+
+  @override
+  String get pageTryZonesInfoClosing =>
+      'Higher if two areas merge into one colour because a line does not quite close. Lower for very fine drawings, so small details are kept.';
+
+  @override
+  String pageTryZones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zones',
+      one: '1 zone',
+      zero: 'No zones',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryIntensity => 'Intensity';
+
+  @override
+  String get pageTryIntensityHint => 'Higher picks up fainter lines.';
+
+  @override
+  String get pageTryClosing => 'Close gaps';
+
+  @override
+  String get pageTryClosingHint =>
+      'Higher joins strokes that do not quite meet.';
+
+  @override
+  String get pageTryNoZones =>
+      'No zones found. Raise the intensity or shoot again with more light.';
+
+  @override
+  String get pageTryClosingFixed =>
+      'Gap closing is fixed once you start painting.';
+
+  @override
+  String get pageTryBackToCrop => 'Back to crop';
+
+  @override
+  String get pageTryStartPainting => 'Start painting';
+
+  @override
+  String get pageTryPreviewFailed =>
+      'The page could not be processed. Try another photo.';
+
+  @override
+  String get pageTryPaintFailed =>
+      'Something went wrong while painting. Try again.';
+
+  @override
+  String get pageTryPhotoDiscarded =>
+      'The photo was discarded when you left the page.';
+
+  @override
+  String get pageTryHint =>
+      'Tap to paint or erase. Press and hold to inspect the marker of a zone.';
+
+  @override
+  String get pageTryHelp => 'Help';
+
+  @override
+  String get pageTryHelpGestures =>
+      'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.';
+
+  @override
+  String pageTryCanvasSemantics(int zones) {
+    String _temp0 = intl.Intl.pluralLogic(
+      zones,
+      locale: localeName,
+      other: '$zones zones',
+      one: '1 zone',
+    );
+    return 'Page to paint: $_temp0';
+  }
+
+  @override
+  String get pageTryToolsLabel => 'What a tap does';
+
+  @override
+  String get pageTryToolPaint => 'Paint';
+
+  @override
+  String get pageTryToolErase => 'Erase';
+
+  @override
+  String get pageTryUndo => 'Undo';
+
+  @override
+  String get pageTryRedo => 'Redo';
+
+  @override
+  String get pageTryFit => 'Fit to screen';
+
+  @override
+  String get pageTryNewTitle => 'Start another page?';
+
+  @override
+  String get pageTryNewBody => 'What you painted on this page will be lost.';
+
+  @override
+  String get pageTryNewConfirm => 'Start another';
+
+  @override
+  String get pageTryViewTitle => 'How it looks';
+
+  @override
+  String get pageTryViewValues => 'View in greys';
+
+  @override
+  String get pageTryViewVision => 'Simulate colour blindness';
+
+  @override
+  String get pageTryViewNote =>
+      'These views change how the page looks, not the colours you paint with. They switch off when you leave.';
+
+  @override
+  String get pageTryBadgeValues => 'Greys view';
+
+  @override
+  String pageTryBadgeVision(String type) {
+    return 'View: $type';
+  }
+
+  @override
+  String get pageTryColours => 'Colours';
+
+  @override
+  String get pageTryNoColor => 'Pick a colour to start';
+
+  @override
+  String get pageTryPrefillTitle => 'This page already has colours';
+
+  @override
+  String pageTryPrefillBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zones already have colour.',
+      one: '1 zone already has colour.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryPrefillKeep => 'Keep my colours and paint what is missing';
+
+  @override
+  String get pageTryPrefillKeepNote =>
+      'Each coloured zone gets your most similar marker. You can undo it.';
+
+  @override
+  String get pageTryPrefillBlank => 'Start from scratch';
+
+  @override
+  String get pageTryPrefillBlankNote => 'Only the lines, on a blank page.';
+
+  @override
+  String get pageTryPrefillUnavailable =>
+      'The page was interrupted. Try again when it is ready.';
+
+  @override
+  String get pageTryPrefillFailed =>
+      'The colours could not be kept. Try again.';
+
+  @override
+  String get pageTryReplacementUnavailable =>
+      'The page was paused. Open the zone again to change its marker.';
+
+  @override
+  String get pageTryReplacementStale =>
+      'The page changed. Open the zone again to change its marker.';
+
+  @override
+  String get pageTryPrefillNoMatch =>
+      'No markers to match with yet. Try again or start from scratch.';
+
+  @override
+  String get pageTryZoneMarkerTitle => 'Marker of this zone';
+
+  @override
+  String get pageTryZoneMarkerAuto => 'Matched automatically';
+
+  @override
+  String get pageTryZoneMarkerAutoNote =>
+      'The page had colour here, so it was filled with your most similar marker.';
+
+  @override
+  String get pageTryZoneMarkerUnknown =>
+      'This marker is no longer in the catalogue.';
+
+  @override
+  String get pageTryChangeMarker => 'Change marker';
+
+  @override
+  String pageTryCurrentColor(String code, String name) {
+    return 'Painting with $code, $name';
+  }
+
+  @override
+  String pageTryRecentSlot(String code, String name) {
+    return '$code, $name';
+  }
+
+  @override
+  String get pageTrySourceMine => 'My markers';
+
+  @override
+  String get pageTrySourceRange => 'Whole brand';
+
+  @override
+  String get pageTrySourcePalette => 'Palette';
+
+  @override
+  String get pageTrySearch => 'Code or name';
+
+  @override
+  String get pageTryBrandField => 'Brand';
+
+  @override
+  String get pageTrySetField => 'Set';
+
+  @override
+  String get pageTryLineField => 'Range';
+
+  @override
+  String get pageTryAllMyBrands => 'All my brands';
+
+  @override
+  String get pageTryAllSets => 'All sets';
+
+  @override
+  String get pageTryAllRanges => 'All ranges';
+
+  @override
+  String get pageTryRangeNote =>
+      'Includes markers you do not own, to try them before you buy.';
+
+  @override
+  String get pageTryPaletteNone => 'No palette yet. Choose a saved one.';
+
+  @override
+  String get pageTryPalettePick => 'Choose a palette';
+
+  @override
+  String get pageTryMixedBrands => 'Mixed brands';
+
+  @override
+  String get pageTryNoMatches => 'No marker matches.';
+
+  @override
+  String get pageTryNoMarkersOwned =>
+      'You do not have any marker yet. Try the whole brand.';
+
+  @override
+  String get pageTryFromPalette => 'From the Palette tab';
+
+  @override
+  String get pageTryEntryTitle => 'Try your markers';
+
+  @override
+  String get pageTryEntryHint =>
+      'Photograph a coloring page and paint it with them.';
+
+  @override
+  String get pageTryEntryButton => 'Try it';
+
+  @override
+  String get pageTryEntryClose => 'Hide this card';
+
+  @override
+  String pageTryEntryHiddenNotice(String path) {
+    return 'You can find it in $path';
+  }
 }

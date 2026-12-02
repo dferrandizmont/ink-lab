@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.6.0+36
+version: 1.7.0+37
 
 environment:
   sdk: ^3.13.5
@@ -46,6 +46,8 @@ dependencies:
   # Camera and gallery photos for the colour match page. Photos are decoded on
   # the device with dart:ui and never uploaded.
   image_picker: ^1.2.0
+  # Paint-only JPEG export with 4:4:4 chroma sampling (MIT).
+  image: ^4.12.0
 
   # The app's private documents directory, where the artwork diary keeps the
   # photos the user adds (copied there, never uploaded).

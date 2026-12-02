@@ -140,6 +140,7 @@ class InkListRow extends StatelessWidget {
     this.subtitle,
     this.value,
     this.valueIsData = false,
+    this.leading,
     this.trailing,
     this.onTap,
     this.chevron = false,
@@ -152,6 +153,10 @@ class InkListRow extends StatelessWidget {
 
   /// Renders [value] in `data` (mono) instead of `secondary`.
   final bool valueIsData;
+
+  /// A glyph before the text, for a row that opens a feature with its own
+  /// icon.
+  final InkIcons? leading;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool chevron;
@@ -175,6 +180,17 @@ class InkListRow extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
+              if (leading != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: InkSpacing.s12,
+                  ),
+                  child: InkIcon(
+                    leading!,
+                    size: InkGeometry.mediumIcon,
+                    color: ink.fg2,
+                  ),
+                ),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

@@ -77,6 +77,7 @@ final class AppSettingsState with JsonValue {
     this.matchSuggestUnowned = true,
     this.useOwnColors = true,
     this.railExpanded = false,
+    this.pageTryEntryHidden = false,
     this.lastBackupAtEpochMs,
   }) : settings = settings ?? AppSettings(),
        favorites = Set.unmodifiable(favorites);
@@ -108,6 +109,10 @@ final class AppSettingsState with JsonValue {
   /// beside the icons instead of under them (default: folded).
   final bool railExpanded;
 
+  /// The user closed the "Try your markers" card of the Swatches tab
+  /// (default: shown). The feature stays in Settings.
+  final bool pageTryEntryHidden;
+
   /// When a backup file was last saved or shared on this device, in
   /// milliseconds since the epoch; `null` if never. It is a fact about this
   /// device, so it is not part of a backup: [toJson] leaves it out and a
@@ -126,6 +131,7 @@ final class AppSettingsState with JsonValue {
     bool? matchSuggestUnowned,
     bool? useOwnColors,
     bool? railExpanded,
+    bool? pageTryEntryHidden,
     int? lastBackupAtEpochMs,
   }) => AppSettingsState(
     brand: brand ?? this.brand,
@@ -139,6 +145,7 @@ final class AppSettingsState with JsonValue {
     matchSuggestUnowned: matchSuggestUnowned ?? this.matchSuggestUnowned,
     useOwnColors: useOwnColors ?? this.useOwnColors,
     railExpanded: railExpanded ?? this.railExpanded,
+    pageTryEntryHidden: pageTryEntryHidden ?? this.pageTryEntryHidden,
     lastBackupAtEpochMs: lastBackupAtEpochMs ?? this.lastBackupAtEpochMs,
   );
 
@@ -178,6 +185,7 @@ final class AppSettingsState with JsonValue {
         matchSuggestUnowned: json['matchSuggestUnowned'] != false,
         useOwnColors: json['useOwnColors'] != false,
         railExpanded: json['railExpanded'] == true,
+        pageTryEntryHidden: json['pageTryEntryHidden'] == true,
       );
 
   @override
@@ -195,6 +203,7 @@ final class AppSettingsState with JsonValue {
     'matchSuggestUnowned': matchSuggestUnowned,
     'useOwnColors': useOwnColors,
     'railExpanded': railExpanded,
+    'pageTryEntryHidden': pageTryEntryHidden,
   };
 }
 

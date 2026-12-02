@@ -219,6 +219,7 @@ final class MarkerRepository {
       // The cache holds the future, so removing it hands back the failed
       // future; nobody waits on it because the caller already got the error.
       unawaited(_cache.remove(brand));
+      _effectiveFutures.remove(brand);
       rethrow;
     }
   }

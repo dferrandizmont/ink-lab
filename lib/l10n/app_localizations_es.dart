@@ -8055,6 +8055,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get diarySave => 'Guardar entrada';
 
   @override
+  String get diarySaveFailed => 'No se pudo guardar la entrada del Diario.';
+
+  @override
+  String get diaryContinuePainting => 'Seguir pintando';
+
+  @override
+  String get pageTrySavedInDiary => 'Guardado en el Diario.';
+
+  @override
+  String get diaryPaintingSaved => 'Se ha actualizado la página en el Diario.';
+
+  @override
   String get diaryDelete => 'Borrar entrada';
 
   @override
@@ -8581,4 +8593,443 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get paletteImportTooFew =>
       'Añade al menos dos códigos de rotuladores distintos y reconocidos para importar una paleta.';
+
+  @override
+  String get pageTryTitle => 'Probar en una página';
+
+  @override
+  String get pageTrySave => 'Guardar en el Diario';
+
+  @override
+  String get pageTryShare => 'Compartir';
+
+  @override
+  String get pageTryShareNotice =>
+      'Comparte solo dibujos que tengas derecho a difundir';
+
+  @override
+  String get pageTryExportFailed =>
+      'No se pudo preparar la página para el Diario.';
+
+  @override
+  String get pageTryDraftTitle => 'Tienes una página sin terminar';
+
+  @override
+  String get pageTryResumeDraft => 'Seguir con la página';
+
+  @override
+  String get pageTryDiscardDraft => 'Descartar';
+
+  @override
+  String get pageTryDiaryPageUnavailable =>
+      'No se ha podido abrir la página editable del Diario.';
+
+  @override
+  String get pageTryDraftDeleteFailed => 'No se pudo borrar el borrador.';
+
+  @override
+  String get pageTryWishlistTitle => 'Rotuladores que no tienes';
+
+  @override
+  String get pageTryWishlistFailed =>
+      'No se pudieron añadir los rotuladores elegidos a la lista de deseos.';
+
+  @override
+  String get pageTryToolsRowHint =>
+      'Fotografía una página para colorear y prueba tus rotuladores en ella.';
+
+  @override
+  String get pageTryCaptureTitle => 'Empieza con una foto de la página';
+
+  @override
+  String get pageTryCaptureMessage =>
+      'Fotografía una página para colorear sin pintar, recórtala y toca cada zona para probar un rotulador.';
+
+  @override
+  String get pageTryTipsTitle => 'Consejos para fotos difíciles';
+
+  @override
+  String get pageTryTipShadow =>
+      'Sombra nítida o reflejo: repite la foto con una luz lateral y suave.';
+
+  @override
+  String get pageTryTipCurve =>
+      'Lomo curvo o un dedo en la foto: recórtalo y hazla más de frente.';
+
+  @override
+  String get pageTryTipThin =>
+      'Papel fino con el dibujo del dorso transparentado: pon una cartulina negra detrás.';
+
+  @override
+  String get pageTryTipMandala =>
+      'Mandalas o foto movida: pon «Cerrar huecos» a 0 y repite la foto.';
+
+  @override
+  String get pageTryTipGaps =>
+      'Trazos que no llegan a cerrar: sube «Cerrar huecos» antes de empezar a pintar.';
+
+  @override
+  String get pageTryBrightness =>
+      'Las pantallas cambian los colores. Para verlos como son, pon el brillo al máximo y apaga True Tone, Night Shift o el modo lectura.';
+
+  @override
+  String get pageTryCropTitle => 'Gira y recorta';
+
+  @override
+  String get pageTryCropSemantics =>
+      'Foto para recortar. Arrastra las esquinas para elegir la página.';
+
+  @override
+  String get pageTryRotateLeft => 'Girar a la izquierda';
+
+  @override
+  String get pageTryRotateRight => 'Girar a la derecha';
+
+  @override
+  String get pageTryCropHint =>
+      'Arrastra las esquinas hasta los bordes del dibujo.';
+
+  @override
+  String get pageTryCropHintFound =>
+      'Revisa las esquinas y llévalas al borde de la página si hace falta.';
+
+  @override
+  String get pageTryCropReset => 'Restablecer';
+
+  @override
+  String get pageTryCropCornerTopLeft => 'Esquina superior izquierda';
+
+  @override
+  String get pageTryCropCornerTopRight => 'Esquina superior derecha';
+
+  @override
+  String get pageTryCropCornerBottomRight => 'Esquina inferior derecha';
+
+  @override
+  String get pageTryCropCornerBottomLeft => 'Esquina inferior izquierda';
+
+  @override
+  String get pageTryCropMoveLeft => 'Mover a la izquierda';
+
+  @override
+  String get pageTryCropMoveRight => 'Mover a la derecha';
+
+  @override
+  String get pageTryCropMoveUp => 'Mover hacia arriba';
+
+  @override
+  String get pageTryCropMoveDown => 'Mover hacia abajo';
+
+  @override
+  String get pageTryStraighten => 'Enderezar';
+
+  @override
+  String get pageTryContinue => 'Continuar';
+
+  @override
+  String get pageTryOtherPhoto => 'Otra foto';
+
+  @override
+  String get pageTryPreviewTitle => 'Revisa las zonas';
+
+  @override
+  String get pageTryPreviewSemantics =>
+      'Vista previa de las zonas; cada zona tiene su propio tono.';
+
+  @override
+  String get pageTryZonesInfo => 'Sobre las zonas';
+
+  @override
+  String get pageTryZonesChip => 'Vista previa de las zonas';
+
+  @override
+  String pageTryZonesIntro(String closing) {
+    return 'Cada color es una zona que se pinta de un toque. Si dos partes comparten color, sube «$closing».';
+  }
+
+  @override
+  String pageTryZonesInfoColours(String start) {
+    return 'Los colores solo muestran dónde acaba una zona y empieza la siguiente. Es una vista previa, no tu pintura: «$start» empieza con la página en blanco.';
+  }
+
+  @override
+  String get pageTryZonesInfoIntensity =>
+      'Más alta si faltan líneas o salen muy tenues. Más baja si motas diminutas se convierten en zonas.';
+
+  @override
+  String get pageTryZonesInfoClosing =>
+      'Más alto si dos zonas se funden en un solo color porque una línea no llega a cerrar. Más bajo en dibujos muy finos, para conservar los detalles pequeños.';
+
+  @override
+  String pageTryZones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zonas',
+      one: '1 zona',
+      zero: 'Sin zonas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryIntensity => 'Intensidad';
+
+  @override
+  String get pageTryIntensityHint => 'Más alto recoge líneas más tenues.';
+
+  @override
+  String get pageTryClosing => 'Cerrar huecos';
+
+  @override
+  String get pageTryClosingHint =>
+      'Más alto une trazos que no llegan a tocarse.';
+
+  @override
+  String get pageTryNoZones =>
+      'No se ha encontrado ninguna zona. Sube la intensidad o repite la foto con más luz.';
+
+  @override
+  String get pageTryClosingFixed =>
+      'El cierre de huecos queda fijo al empezar a pintar.';
+
+  @override
+  String get pageTryBackToCrop => 'Volver al recorte';
+
+  @override
+  String get pageTryStartPainting => 'Empezar a pintar';
+
+  @override
+  String get pageTryPreviewFailed =>
+      'No se ha podido procesar la página. Prueba con otra foto.';
+
+  @override
+  String get pageTryPaintFailed =>
+      'Algo ha fallado al pintar. Inténtalo de nuevo.';
+
+  @override
+  String get pageTryPhotoDiscarded =>
+      'La foto se descartó al salir de la página.';
+
+  @override
+  String get pageTryHint =>
+      'Toca para pintar o borrar. Mantén pulsado para inspeccionar el rotulador de una zona.';
+
+  @override
+  String get pageTryHelp => 'Ayuda';
+
+  @override
+  String get pageTryHelpGestures =>
+      'Toca una zona para pintarla o borrarla. Mantén pulsado para inspeccionar su rotulador: si antes deslizas, la lupa te ayuda a apuntar. Pellizca para acercar y arrastra para mover la página.';
+
+  @override
+  String pageTryCanvasSemantics(int zones) {
+    String _temp0 = intl.Intl.pluralLogic(
+      zones,
+      locale: localeName,
+      other: '$zones zonas',
+      one: '1 zona',
+    );
+    return 'Página para pintar: $_temp0';
+  }
+
+  @override
+  String get pageTryToolsLabel => 'Qué hace un toque';
+
+  @override
+  String get pageTryToolPaint => 'Pintar';
+
+  @override
+  String get pageTryToolErase => 'Borrar';
+
+  @override
+  String get pageTryUndo => 'Deshacer';
+
+  @override
+  String get pageTryRedo => 'Rehacer';
+
+  @override
+  String get pageTryFit => 'Ajustar a la pantalla';
+
+  @override
+  String get pageTryNewTitle => '¿Empezar otra página?';
+
+  @override
+  String get pageTryNewBody => 'Se perderá lo que has pintado en esta página.';
+
+  @override
+  String get pageTryNewConfirm => 'Empezar otra';
+
+  @override
+  String get pageTryViewTitle => 'Cómo se ve';
+
+  @override
+  String get pageTryViewValues => 'Ver en grises';
+
+  @override
+  String get pageTryViewVision => 'Simular daltonismo';
+
+  @override
+  String get pageTryViewNote =>
+      'Estas vistas cambian cómo se ve la página, no los colores con que pintas. Se apagan al salir.';
+
+  @override
+  String get pageTryBadgeValues => 'Vista en grises';
+
+  @override
+  String pageTryBadgeVision(String type) {
+    return 'Vista: $type';
+  }
+
+  @override
+  String get pageTryColours => 'Colores';
+
+  @override
+  String get pageTryNoColor => 'Elige un color para empezar';
+
+  @override
+  String get pageTryPrefillTitle => 'Esta página ya tiene colores';
+
+  @override
+  String pageTryPrefillBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zonas ya tienen color.',
+      one: '1 zona ya tiene color.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryPrefillKeep => 'Mantener mis colores y pintar lo que falta';
+
+  @override
+  String get pageTryPrefillKeepNote =>
+      'Cada zona con color se rellena con tu rotulador más parecido. Se puede deshacer.';
+
+  @override
+  String get pageTryPrefillBlank => 'Empezar de cero';
+
+  @override
+  String get pageTryPrefillBlankNote =>
+      'Solo las líneas, con la página en blanco.';
+
+  @override
+  String get pageTryPrefillUnavailable =>
+      'La página se ha interrumpido. Vuelve a intentarlo cuando esté lista.';
+
+  @override
+  String get pageTryPrefillFailed =>
+      'No se han podido conservar los colores. Vuelve a intentarlo.';
+
+  @override
+  String get pageTryReplacementUnavailable =>
+      'La página se ha pausado. Vuelve a abrir la zona para cambiar su rotulador.';
+
+  @override
+  String get pageTryReplacementStale =>
+      'La página ha cambiado. Vuelve a abrir la zona para cambiar su rotulador.';
+
+  @override
+  String get pageTryPrefillNoMatch =>
+      'Aún no hay rotuladores para emparejar. Prueba de nuevo o empieza de cero.';
+
+  @override
+  String get pageTryZoneMarkerTitle => 'Rotulador de esta zona';
+
+  @override
+  String get pageTryZoneMarkerAuto => 'Emparejado automáticamente';
+
+  @override
+  String get pageTryZoneMarkerAutoNote =>
+      'La página tenía color aquí y se rellenó con tu rotulador más parecido.';
+
+  @override
+  String get pageTryZoneMarkerUnknown =>
+      'Este rotulador ya no está en el catálogo.';
+
+  @override
+  String get pageTryChangeMarker => 'Cambiar rotulador';
+
+  @override
+  String pageTryCurrentColor(String code, String name) {
+    return 'Pintando con $code, $name';
+  }
+
+  @override
+  String pageTryRecentSlot(String code, String name) {
+    return '$code, $name';
+  }
+
+  @override
+  String get pageTrySourceMine => 'Mis rotuladores';
+
+  @override
+  String get pageTrySourceRange => 'Toda la marca';
+
+  @override
+  String get pageTrySourcePalette => 'Paleta';
+
+  @override
+  String get pageTrySearch => 'Código o nombre';
+
+  @override
+  String get pageTryBrandField => 'Marca';
+
+  @override
+  String get pageTrySetField => 'Set';
+
+  @override
+  String get pageTryLineField => 'Gama';
+
+  @override
+  String get pageTryAllMyBrands => 'Todas mis marcas';
+
+  @override
+  String get pageTryAllSets => 'Todos los sets';
+
+  @override
+  String get pageTryAllRanges => 'Todas las gamas';
+
+  @override
+  String get pageTryRangeNote =>
+      'Incluye rotuladores que no tienes, para probarlos antes de comprar.';
+
+  @override
+  String get pageTryPaletteNone => 'Aún no hay paleta. Elige una guardada.';
+
+  @override
+  String get pageTryPalettePick => 'Elige una paleta';
+
+  @override
+  String get pageTryMixedBrands => 'Marcas mezcladas';
+
+  @override
+  String get pageTryNoMatches => 'Ningún rotulador coincide.';
+
+  @override
+  String get pageTryNoMarkersOwned =>
+      'Aún no tienes ningún rotulador. Prueba con toda la marca.';
+
+  @override
+  String get pageTryFromPalette => 'De la pestaña Paleta';
+
+  @override
+  String get pageTryEntryTitle => 'Prueba tus rotuladores';
+
+  @override
+  String get pageTryEntryHint =>
+      'Fotografía una página para colorear y píntala con ellos.';
+
+  @override
+  String get pageTryEntryButton => 'Probar';
+
+  @override
+  String get pageTryEntryClose => 'Ocultar esta tarjeta';
+
+  @override
+  String pageTryEntryHiddenNotice(String path) {
+    return 'Puedes encontrarlo en $path';
+  }
 }

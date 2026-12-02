@@ -12943,6 +12943,30 @@ abstract class AppLocalizations {
   /// **'Save entry'**
   String get diarySave;
 
+  /// No description provided for @diarySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the Diary entry.'**
+  String get diarySaveFailed;
+
+  /// No description provided for @diaryContinuePainting.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue painting'**
+  String get diaryContinuePainting;
+
+  /// No description provided for @pageTrySavedInDiary.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in the Diary.'**
+  String get pageTrySavedInDiary;
+
+  /// No description provided for @diaryPaintingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Painting updated in the Diary.'**
+  String get diaryPaintingSaved;
+
   /// No description provided for @diaryDelete.
   ///
   /// In en, this message translates to:
@@ -13716,6 +13740,732 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add at least two different recognised marker codes to import a palette.'**
   String get paletteImportTooFew;
+
+  /// No description provided for @pageTryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try on a page'**
+  String get pageTryTitle;
+
+  /// No description provided for @pageTrySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save in Diary'**
+  String get pageTrySave;
+
+  /// No description provided for @pageTryShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get pageTryShare;
+
+  /// No description provided for @pageTryShareNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Only share drawings you have the right to distribute.'**
+  String get pageTryShareNotice;
+
+  /// No description provided for @pageTryExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the page for the Diary.'**
+  String get pageTryExportFailed;
+
+  /// No description provided for @pageTryDraftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an unfinished page'**
+  String get pageTryDraftTitle;
+
+  /// No description provided for @pageTryResumeDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with the page'**
+  String get pageTryResumeDraft;
+
+  /// No description provided for @pageTryDiscardDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get pageTryDiscardDraft;
+
+  /// No description provided for @pageTryDiaryPageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The editable Diary page could not be opened.'**
+  String get pageTryDiaryPageUnavailable;
+
+  /// No description provided for @pageTryDraftDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the draft.'**
+  String get pageTryDraftDeleteFailed;
+
+  /// No description provided for @pageTryWishlistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers you don’t own'**
+  String get pageTryWishlistTitle;
+
+  /// No description provided for @pageTryWishlistFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the selected markers to the wishlist.'**
+  String get pageTryWishlistFailed;
+
+  /// No description provided for @pageTryToolsRowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photograph a blank coloring page and test your markers on it.'**
+  String get pageTryToolsRowHint;
+
+  /// No description provided for @pageTryCaptureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a photo of the page'**
+  String get pageTryCaptureTitle;
+
+  /// No description provided for @pageTryCaptureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Photograph a coloring page that is still blank, cut it to size and tap each zone to try a marker on it.'**
+  String get pageTryCaptureMessage;
+
+  /// No description provided for @pageTryTipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tips for difficult photos'**
+  String get pageTryTipsTitle;
+
+  /// No description provided for @pageTryTipShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharp shadow or glare: shoot again with soft light from the side.'**
+  String get pageTryTipShadow;
+
+  /// No description provided for @pageTryTipCurve.
+  ///
+  /// In en, this message translates to:
+  /// **'Curved spine or a finger in the shot: crop it out and shoot more from the front.'**
+  String get pageTryTipCurve;
+
+  /// No description provided for @pageTryTipThin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin paper with the other side showing through: put a sheet of black card behind it.'**
+  String get pageTryTipThin;
+
+  /// No description provided for @pageTryTipMandala.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandalas or a blurry photo: set “Close gaps” to 0 and shoot again.'**
+  String get pageTryTipMandala;
+
+  /// No description provided for @pageTryTipGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Strokes that do not quite close: raise “Close gaps” before you start painting.'**
+  String get pageTryTipGaps;
+
+  /// No description provided for @pageTryBrightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Screens change colours. To see them as they are, set the brightness to the maximum and turn off True Tone, Night Shift or reading mode.'**
+  String get pageTryBrightness;
+
+  /// No description provided for @pageTryCropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn and crop'**
+  String get pageTryCropTitle;
+
+  /// No description provided for @pageTryCropSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo to crop. Drag the corners to choose the page.'**
+  String get pageTryCropSemantics;
+
+  /// No description provided for @pageTryRotateLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn left'**
+  String get pageTryRotateLeft;
+
+  /// No description provided for @pageTryRotateRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn right'**
+  String get pageTryRotateRight;
+
+  /// No description provided for @pageTryCropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the corners to the edges of the drawing.'**
+  String get pageTryCropHint;
+
+  /// No description provided for @pageTryCropHintFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the corners and move them to the edge of the page if needed.'**
+  String get pageTryCropHintFound;
+
+  /// No description provided for @pageTryCropReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get pageTryCropReset;
+
+  /// No description provided for @pageTryCropCornerTopLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-left corner'**
+  String get pageTryCropCornerTopLeft;
+
+  /// No description provided for @pageTryCropCornerTopRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-right corner'**
+  String get pageTryCropCornerTopRight;
+
+  /// No description provided for @pageTryCropCornerBottomRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom-right corner'**
+  String get pageTryCropCornerBottomRight;
+
+  /// No description provided for @pageTryCropCornerBottomLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom-left corner'**
+  String get pageTryCropCornerBottomLeft;
+
+  /// No description provided for @pageTryCropMoveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move left'**
+  String get pageTryCropMoveLeft;
+
+  /// No description provided for @pageTryCropMoveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move right'**
+  String get pageTryCropMoveRight;
+
+  /// No description provided for @pageTryCropMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get pageTryCropMoveUp;
+
+  /// No description provided for @pageTryCropMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get pageTryCropMoveDown;
+
+  /// No description provided for @pageTryStraighten.
+  ///
+  /// In en, this message translates to:
+  /// **'Straighten'**
+  String get pageTryStraighten;
+
+  /// No description provided for @pageTryContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get pageTryContinue;
+
+  /// No description provided for @pageTryOtherPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Another photo'**
+  String get pageTryOtherPhoto;
+
+  /// No description provided for @pageTryPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the zones'**
+  String get pageTryPreviewTitle;
+
+  /// No description provided for @pageTryPreviewSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of the zones; each zone has its own tone.'**
+  String get pageTryPreviewSemantics;
+
+  /// No description provided for @pageTryZonesInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'About zones'**
+  String get pageTryZonesInfo;
+
+  /// No description provided for @pageTryZonesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of the zones'**
+  String get pageTryZonesChip;
+
+  /// No description provided for @pageTryZonesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Each colour is one area you can fill with a single tap. If two parts share a colour, raise “{closing}”.'**
+  String pageTryZonesIntro(String closing);
+
+  /// No description provided for @pageTryZonesInfoColours.
+  ///
+  /// In en, this message translates to:
+  /// **'The colours only show where one area ends and the next begins. This is a preview, not your painting: “{start}” begins with a blank page.'**
+  String pageTryZonesInfoColours(String start);
+
+  /// No description provided for @pageTryZonesInfoIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher if lines are missing or too faint. Lower if tiny specks of noise turn into zones.'**
+  String get pageTryZonesInfoIntensity;
+
+  /// No description provided for @pageTryZonesInfoClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher if two areas merge into one colour because a line does not quite close. Lower for very fine drawings, so small details are kept.'**
+  String get pageTryZonesInfoClosing;
+
+  /// No description provided for @pageTryZones.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No zones} =1{1 zone} other{{count} zones}}'**
+  String pageTryZones(int count);
+
+  /// No description provided for @pageTryIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Intensity'**
+  String get pageTryIntensity;
+
+  /// No description provided for @pageTryIntensityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher picks up fainter lines.'**
+  String get pageTryIntensityHint;
+
+  /// No description provided for @pageTryClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Close gaps'**
+  String get pageTryClosing;
+
+  /// No description provided for @pageTryClosingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher joins strokes that do not quite meet.'**
+  String get pageTryClosingHint;
+
+  /// No description provided for @pageTryNoZones.
+  ///
+  /// In en, this message translates to:
+  /// **'No zones found. Raise the intensity or shoot again with more light.'**
+  String get pageTryNoZones;
+
+  /// No description provided for @pageTryClosingFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap closing is fixed once you start painting.'**
+  String get pageTryClosingFixed;
+
+  /// No description provided for @pageTryBackToCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to crop'**
+  String get pageTryBackToCrop;
+
+  /// No description provided for @pageTryStartPainting.
+  ///
+  /// In en, this message translates to:
+  /// **'Start painting'**
+  String get pageTryStartPainting;
+
+  /// No description provided for @pageTryPreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The page could not be processed. Try another photo.'**
+  String get pageTryPreviewFailed;
+
+  /// No description provided for @pageTryPaintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while painting. Try again.'**
+  String get pageTryPaintFailed;
+
+  /// No description provided for @pageTryPhotoDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo was discarded when you left the page.'**
+  String get pageTryPhotoDiscarded;
+
+  /// No description provided for @pageTryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to paint or erase. Press and hold to inspect the marker of a zone.'**
+  String get pageTryHint;
+
+  /// No description provided for @pageTryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get pageTryHelp;
+
+  /// No description provided for @pageTryHelpGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.'**
+  String get pageTryHelpGestures;
+
+  /// No description provided for @pageTryCanvasSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Page to paint: {zones, plural, =1{1 zone} other{{zones} zones}}'**
+  String pageTryCanvasSemantics(int zones);
+
+  /// No description provided for @pageTryToolsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What a tap does'**
+  String get pageTryToolsLabel;
+
+  /// No description provided for @pageTryToolPaint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint'**
+  String get pageTryToolPaint;
+
+  /// No description provided for @pageTryToolErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase'**
+  String get pageTryToolErase;
+
+  /// No description provided for @pageTryUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get pageTryUndo;
+
+  /// No description provided for @pageTryRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get pageTryRedo;
+
+  /// No description provided for @pageTryFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to screen'**
+  String get pageTryFit;
+
+  /// No description provided for @pageTryNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start another page?'**
+  String get pageTryNewTitle;
+
+  /// No description provided for @pageTryNewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you painted on this page will be lost.'**
+  String get pageTryNewBody;
+
+  /// No description provided for @pageTryNewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start another'**
+  String get pageTryNewConfirm;
+
+  /// No description provided for @pageTryViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it looks'**
+  String get pageTryViewTitle;
+
+  /// No description provided for @pageTryViewValues.
+  ///
+  /// In en, this message translates to:
+  /// **'View in greys'**
+  String get pageTryViewValues;
+
+  /// No description provided for @pageTryViewVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate colour blindness'**
+  String get pageTryViewVision;
+
+  /// No description provided for @pageTryViewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These views change how the page looks, not the colours you paint with. They switch off when you leave.'**
+  String get pageTryViewNote;
+
+  /// No description provided for @pageTryBadgeValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Greys view'**
+  String get pageTryBadgeValues;
+
+  /// No description provided for @pageTryBadgeVision.
+  ///
+  /// In en, this message translates to:
+  /// **'View: {type}'**
+  String pageTryBadgeVision(String type);
+
+  /// No description provided for @pageTryColours.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours'**
+  String get pageTryColours;
+
+  /// No description provided for @pageTryNoColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a colour to start'**
+  String get pageTryNoColor;
+
+  /// No description provided for @pageTryPrefillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This page already has colours'**
+  String get pageTryPrefillTitle;
+
+  /// No description provided for @pageTryPrefillBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 zone already has colour.} other{{count} zones already have colour.}}'**
+  String pageTryPrefillBody(int count);
+
+  /// No description provided for @pageTryPrefillKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my colours and paint what is missing'**
+  String get pageTryPrefillKeep;
+
+  /// No description provided for @pageTryPrefillKeepNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Each coloured zone gets your most similar marker. You can undo it.'**
+  String get pageTryPrefillKeepNote;
+
+  /// No description provided for @pageTryPrefillBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from scratch'**
+  String get pageTryPrefillBlank;
+
+  /// No description provided for @pageTryPrefillBlankNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the lines, on a blank page.'**
+  String get pageTryPrefillBlankNote;
+
+  /// No description provided for @pageTryPrefillUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The page was interrupted. Try again when it is ready.'**
+  String get pageTryPrefillUnavailable;
+
+  /// No description provided for @pageTryPrefillFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The colours could not be kept. Try again.'**
+  String get pageTryPrefillFailed;
+
+  /// No description provided for @pageTryReplacementUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The page was paused. Open the zone again to change its marker.'**
+  String get pageTryReplacementUnavailable;
+
+  /// No description provided for @pageTryReplacementStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The page changed. Open the zone again to change its marker.'**
+  String get pageTryReplacementStale;
+
+  /// No description provided for @pageTryPrefillNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No markers to match with yet. Try again or start from scratch.'**
+  String get pageTryPrefillNoMatch;
+
+  /// No description provided for @pageTryZoneMarkerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Marker of this zone'**
+  String get pageTryZoneMarkerTitle;
+
+  /// No description provided for @pageTryZoneMarkerAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched automatically'**
+  String get pageTryZoneMarkerAuto;
+
+  /// No description provided for @pageTryZoneMarkerAutoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The page had colour here, so it was filled with your most similar marker.'**
+  String get pageTryZoneMarkerAutoNote;
+
+  /// No description provided for @pageTryZoneMarkerUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This marker is no longer in the catalogue.'**
+  String get pageTryZoneMarkerUnknown;
+
+  /// No description provided for @pageTryChangeMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Change marker'**
+  String get pageTryChangeMarker;
+
+  /// No description provided for @pageTryCurrentColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Painting with {code}, {name}'**
+  String pageTryCurrentColor(String code, String name);
+
+  /// No description provided for @pageTryRecentSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'{code}, {name}'**
+  String pageTryRecentSlot(String code, String name);
+
+  /// No description provided for @pageTrySourceMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My markers'**
+  String get pageTrySourceMine;
+
+  /// No description provided for @pageTrySourceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole brand'**
+  String get pageTrySourceRange;
+
+  /// No description provided for @pageTrySourcePalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette'**
+  String get pageTrySourcePalette;
+
+  /// No description provided for @pageTrySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Code or name'**
+  String get pageTrySearch;
+
+  /// No description provided for @pageTryBrandField.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand'**
+  String get pageTryBrandField;
+
+  /// No description provided for @pageTrySetField.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get pageTrySetField;
+
+  /// No description provided for @pageTryLineField.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get pageTryLineField;
+
+  /// No description provided for @pageTryAllMyBrands.
+  ///
+  /// In en, this message translates to:
+  /// **'All my brands'**
+  String get pageTryAllMyBrands;
+
+  /// No description provided for @pageTryAllSets.
+  ///
+  /// In en, this message translates to:
+  /// **'All sets'**
+  String get pageTryAllSets;
+
+  /// No description provided for @pageTryAllRanges.
+  ///
+  /// In en, this message translates to:
+  /// **'All ranges'**
+  String get pageTryAllRanges;
+
+  /// No description provided for @pageTryRangeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes markers you do not own, to try them before you buy.'**
+  String get pageTryRangeNote;
+
+  /// No description provided for @pageTryPaletteNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No palette yet. Choose a saved one.'**
+  String get pageTryPaletteNone;
+
+  /// No description provided for @pageTryPalettePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a palette'**
+  String get pageTryPalettePick;
+
+  /// No description provided for @pageTryMixedBrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed brands'**
+  String get pageTryMixedBrands;
+
+  /// No description provided for @pageTryNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No marker matches.'**
+  String get pageTryNoMatches;
+
+  /// No description provided for @pageTryNoMarkersOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have any marker yet. Try the whole brand.'**
+  String get pageTryNoMarkersOwned;
+
+  /// No description provided for @pageTryFromPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'From the Palette tab'**
+  String get pageTryFromPalette;
+
+  /// No description provided for @pageTryEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try your markers'**
+  String get pageTryEntryTitle;
+
+  /// No description provided for @pageTryEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photograph a coloring page and paint it with them.'**
+  String get pageTryEntryHint;
+
+  /// No description provided for @pageTryEntryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it'**
+  String get pageTryEntryButton;
+
+  /// No description provided for @pageTryEntryClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this card'**
+  String get pageTryEntryClose;
+
+  /// No description provided for @pageTryEntryHiddenNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You can find it in {path}'**
+  String pageTryEntryHiddenNotice(String path);
 }
 
 class _AppLocalizationsDelegate

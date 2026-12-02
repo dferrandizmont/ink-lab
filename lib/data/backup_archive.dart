@@ -8,11 +8,12 @@ import '../core/models.dart';
 import 'artwork_photo_store.dart';
 import 'backup_service.dart';
 import 'data_exceptions.dart';
+import 'page_try_draft.dart';
 
 /// Export and import of the user data as a ZIP file that carries the artwork
-/// diary photos with it.
+/// diary photos and editable pages with it.
 ///
-/// The archive holds three kinds of entry:
+/// The archive holds these kinds of entry:
 ///
 /// - `manifest.json`: the format id, the format version, the app version and
 ///   the number of photos;
@@ -20,13 +21,14 @@ import 'data_exceptions.dart';
 ///   the same one the clipboard backup carries;
 /// - `photos/<name>`: the photos the diary entries refer to, under the names
 ///   they have on the device.
+/// - `pages/<name>`: editable pages keyed by their painted photo name.
 ///
 /// An archive that comes from outside is hostile until it is checked: every
 /// entry name, every size and every byte is checked before anything is
 /// written, so an archive that is refused leaves the data the user has
 /// exactly as it was, photos included. The photos are written before the
-/// document, and undone when one of them fails, so an import is never half
-/// done.
+/// document, and undone if staging fails. If a document section fails after
+/// others were published, their newly referenced photos are kept.
 final class BackupArchiveService {
   BackupArchiveService({
     required this.backup,
@@ -88,7 +90,7 @@ final class BackupArchiveService {
   static const String formatId = 'ink-lab-backup';
 
   /// The version of the archive format this build reads and writes.
-  static const int formatVersion = 1;
+  static const int formatVersion = 2;
 
   /// The name of the manifest entry.
   static const String manifestEntryName = 'manifest.json';
@@ -98,6 +100,7 @@ final class BackupArchiveService {
 
   /// The folder the photo entries live in.
   static const String photosFolder = 'photos';
+  static const String pagesFolder = 'pages';
 
   /// The archive with the backup document, the diary photos and a manifest.
   ///
@@ -109,7 +112,8 @@ final class BackupArchiveService {
   /// an archive may carry: an archive this build cannot read back is not
   /// worth writing.
   Future<Uint8List> exportArchive() async {
-    final Map<String, Uint8List> diaryPhotos = await _readDiaryPhotos();
+    final List<ArtworkEntry> entries = backup.artworkDiary.entries;
+    final Set<String> photoNames = _photoNames(entries);
     final String document = backup.exportJson();
     if (document.length > BackupService.maxDocumentLength) {
       throw BackupArchiveException(
@@ -118,41 +122,59 @@ final class BackupArchiveService {
         reason: BackupArchiveReason.tooLarge,
       );
     }
-    final int total = diaryPhotos.values.fold<int>(
-      document.length,
-      (int sum, Uint8List bytes) => sum + bytes.length,
-    );
-    for (final MapEntry<String, Uint8List> photo in diaryPhotos.entries) {
-      if (photo.value.length > maxEntryBytes) {
+    final archive = Archive();
+    int total = 0;
+    void add(String path, Uint8List bytes) {
+      if (bytes.length > maxEntryBytes) {
         throw BackupArchiveException(
-          'the photo "${photo.key}" is ${photo.value.length} bytes, more than '
-          'the $maxEntryBytes an archive carries',
+          '"$path" exceeds the $maxEntryBytes bytes an archive entry carries',
           reason: BackupArchiveReason.entryTooLarge,
-          field: photo.key,
+          field: path,
         );
       }
-    }
-    if (total > maxTotalBytes) {
-      throw BackupArchiveException(
-        'the diary holds $total bytes of photos, more than the '
-        '$maxTotalBytes an archive carries',
-        reason: BackupArchiveReason.tooLarge,
-      );
+      total += bytes.length;
+      if (total > maxTotalBytes) {
+        throw BackupArchiveException(
+          'the backup data exceeds the $maxTotalBytes bytes an archive carries',
+          reason: BackupArchiveReason.tooLarge,
+        );
+      }
+      if (archive.length >= maxEntries) {
+        throw BackupArchiveException(
+          'the backup exceeds the $maxEntries entries an archive carries',
+          reason: BackupArchiveReason.tooManyEntries,
+        );
+      }
+      archive.addFile(ArchiveFile.bytes(path, bytes));
     }
 
-    final Archive archive = Archive()
-      ..addFile(
-        ArchiveFile.string(
-          manifestEntryName,
-          _manifestJson(diaryPhotos.length),
-        ),
-      )
-      ..addFile(ArchiveFile.string(backupEntryName, document));
-    for (final MapEntry<String, Uint8List> photo in diaryPhotos.entries) {
-      archive.addFile(
-        ArchiveFile.bytes('$photosFolder/${photo.key}', photo.value),
-      );
+    add(backupEntryName, utf8.encode(document));
+    final foundPhotos = <String>{};
+    for (final String name in photoNames.where(isSafePhotoName)) {
+      final Uint8List? bytes = await photos.read(name);
+      if (bytes == null) continue;
+      add('$photosFolder/$name', bytes);
+      foundPhotos.add(name);
     }
+    final pageNames = <String>{
+      for (final entry in entries) ?entry.paintedPhoto,
+    };
+    int pageCount = 0;
+    for (final String name in pageNames.intersection(foundPhotos)) {
+      final Uint8List? bytes = await backup.artworkDiary.editablePageStore.read(
+        name,
+      );
+      if (bytes == null) continue;
+      if (bytes.length <= maxEntryBytes && !await _isEditablePage(bytes)) {
+        continue;
+      }
+      add('$pagesFolder/$name', bytes);
+      pageCount++;
+    }
+    add(
+      manifestEntryName,
+      utf8.encode(_manifestJson(foundPhotos.length, pageCount)),
+    );
     final Uint8List encoded = ZipEncoder().encodeBytes(archive);
     if (encoded.length > maxArchiveBytes) {
       throw BackupArchiveException(
@@ -173,60 +195,89 @@ final class BackupArchiveService {
   ///
   /// The photos of the entries that the import replaces are deleted, the same
   /// way the clipboard import deletes them. When the document cannot be
-  /// imported after the photos were written, the photos are put back as they
-  /// were and the error is thrown again.
+  /// imported after the photos were written, previous files are restored and
+  /// newly staged files are kept only if a published section needs them.
   ///
   /// Throws a [BackupArchiveException] for anything that is not a readable
   /// archive of this format.
   Future<void> importArchive(Uint8List bytes) async {
     final _ArchiveContents contents = _readArchive(bytes);
-    final Set<String>? wanted = _readDocument(contents.backupJson);
-    final _WrittenPhotos written = await _writePhotos(
-      _photosToWrite(contents.photos, wanted),
-    );
-    try {
-      await backup.importJson(contents.backupJson);
-    } catch (_) {
-      // The document is not atomic and may have failed half way, but the
-      // photos this import wrote must not be left behind.
-      await _undoPhotos(written);
-      rethrow;
+    final wanted = _readDocument(contents.backupJson);
+    final files = <_BackupFile>[];
+    final acceptedPages = <String>{};
+    for (final photo in contents.photos.entries) {
+      if (wanted.photos?.contains(photo.key) ?? false) {
+        files.add((store: photos, name: photo.key, bytes: photo.value));
+      }
     }
+    for (final page in contents.pages.entries) {
+      if (await PageTryDraft.isLegacyIpd2Page(page.value)) continue;
+      if (!await _isEditablePage(page.value)) {
+        throw BackupArchiveException(
+          'the editable page "${page.key}" is unreadable',
+          reason: BackupArchiveReason.unsupportedFormat,
+          field: '$pagesFolder/${page.key}',
+        );
+      }
+      if (wanted.pages.contains(page.key) &&
+          contents.photos.containsKey(page.key)) {
+        acceptedPages.add(page.key);
+        files.add((
+          store: backup.artworkDiary.editablePageStore,
+          name: page.key,
+          bytes: page.value,
+        ));
+      }
+    }
+    final references = ArtworkPhotoReferences.of(
+      backup.artworkDiary.photoStore,
+    );
+    await references.runImport(() async {
+      final written = await _writeFiles(files);
+      try {
+        await backup.importJson(
+          contents.backupJson,
+          acceptedPages: acceptedPages,
+        );
+      } catch (_) {
+        await _undoFiles(written);
+        rethrow;
+      }
+    });
   }
 
   /// The photos of the diary entries, of the blending recipes and of the
   /// markers that are still on the device, by name.
   ///
   /// A photo that is missing, or whose name is not safe, is left out.
-  Future<Map<String, Uint8List>> _readDiaryPhotos() async {
-    final Map<String, Uint8List> found = <String, Uint8List>{};
-    final List<String> names = <String>[
-      for (final ArtworkEntry entry in backup.artworkDiary.entries)
-        ...entry.photos,
-      // The blending recipes keep their photo in the same folder.
-      for (final BlendRecipe recipe
-          in backup.recipes?.recipes ?? const <BlendRecipe>[])
-        ?recipe.photo,
-      // The swatch photos of the markers travel in the same folder.
-      ...?backup.markerExtras?.photoNames.values,
-    ];
-    for (final String name in names) {
-      if (!isSafePhotoName(name) || found.containsKey(name)) continue;
-      final Uint8List? bytes = await photos.read(name);
-      if (bytes == null) continue;
-      found[name] = bytes;
+  Set<String> _photoNames(List<ArtworkEntry> entries) => <String>{
+    for (final ArtworkEntry entry in entries) ...entry.photos,
+    // The blending recipes keep their photo in the same folder.
+    for (final BlendRecipe recipe
+        in backup.recipes?.recipes ?? const <BlendRecipe>[])
+      ?recipe.photo,
+    // The swatch photos of the markers travel in the same folder.
+    ...?backup.markerExtras?.photoNames.values,
+  };
+
+  Future<bool> _isEditablePage(Uint8List bytes) async {
+    try {
+      return (await PageTryDraft.decode(bytes)).entryId == null;
+    } catch (_) {
+      return false;
     }
-    return found;
   }
 
   /// The manifest of the archive: a small JSON object with the format id, the
   /// format version, the app version and the number of photos.
-  String _manifestJson(int photoCount) => jsonEncode(<String, Object>{
-    'format': formatId,
-    'version': formatVersion,
-    'appVersion': appVersion,
-    'photos': photoCount,
-  });
+  String _manifestJson(int photoCount, int pageCount) =>
+      jsonEncode(<String, Object>{
+        'format': formatId,
+        'version': pageCount == 0 ? 1 : formatVersion,
+        'appVersion': appVersion,
+        'photos': photoCount,
+        if (pageCount != 0) 'pages': pageCount,
+      });
 
   /// Reads the archive and checks it whole.
   ///
@@ -334,11 +385,21 @@ final class BackupArchiveService {
         field: manifestEntryName,
       );
     }
-    _readManifest(manifestBytes);
+    final int version = _readManifest(manifestBytes);
+    final pages = _filesIn(contents, pagesFolder);
+    if (version == 1 &&
+        headers.any((header) => header.filename.startsWith('$pagesFolder/'))) {
+      throw const BackupArchiveException(
+        'version 1 does not carry editable pages',
+        reason: BackupArchiveReason.unsupportedFormat,
+        field: manifestEntryName,
+      );
+    }
     _checkPhotos(contents);
     return _ArchiveContents(
       backupJson: _readBackupDocument(contents),
-      photos: _photosIn(contents),
+      photos: _filesIn(contents, photosFolder),
+      pages: pages,
     );
   }
 
@@ -402,6 +463,13 @@ final class BackupArchiveService {
           reason: BackupArchiveReason.tooLarge,
         );
       }
+      if (name.startsWith('$pagesFolder/') && getCrc32(data) != header.crc32) {
+        throw BackupArchiveException(
+          'the entry "$name" failed its ZIP checksum',
+          reason: BackupArchiveReason.notAnArchive,
+          field: name,
+        );
+      }
       contents[name] = data;
     }
     return contents;
@@ -424,12 +492,15 @@ final class BackupArchiveService {
   /// Whether [name] is one of the entries this build reads.
   bool _isAllowedName(String name) {
     if (name == manifestEntryName || name == backupEntryName) return true;
-    if (!name.startsWith('$photosFolder/')) return false;
-    return isSafePhotoName(name.substring(photosFolder.length + 1));
+    return <String>[photosFolder, pagesFolder].any(
+      (folder) =>
+          name.startsWith('$folder/') &&
+          isSafePhotoName(name.substring(folder.length + 1)),
+    );
   }
 
   /// The manifest of the archive, checked.
-  void _readManifest(Uint8List bytes) {
+  int _readManifest(Uint8List bytes) {
     final Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(bytes));
@@ -457,14 +528,15 @@ final class BackupArchiveService {
       );
     }
     final Object? version = manifest['version'];
-    if (version is! int || version != formatVersion) {
+    if (version is! int || (version != 1 && version != formatVersion)) {
       throw BackupArchiveException(
         'the archive format version $version is not one this build reads '
-        '(it reads $formatVersion)',
+        '(it reads versions 1 to $formatVersion)',
         reason: BackupArchiveReason.unsupportedFormat,
         field: manifestEntryName,
       );
     }
+    return version;
   }
 
   /// The backup document of the archive, as text.
@@ -493,9 +565,9 @@ final class BackupArchiveService {
   ///
   /// The whole document is read and checked, exactly as the clipboard import
   /// checks it, so a document that is refused is refused here too.
-  Set<String>? _readDocument(String json) {
+  ({Set<String>? photos, Set<String> pages}) _readDocument(String json) {
     try {
-      return backup.readPhotoNames(json);
+      return backup.readArchiveFileNames(json);
     } on BackupFormatException catch (error) {
       throw BackupArchiveException(
         'the backup document is not one this build reads: ${error.message}',
@@ -506,14 +578,14 @@ final class BackupArchiveService {
   }
 
   /// The photos of the archive, by name.
-  Map<String, Uint8List> _photosIn(Map<String, Uint8List> contents) {
-    final Map<String, Uint8List> found = <String, Uint8List>{};
-    for (final MapEntry<String, Uint8List> entry in contents.entries) {
-      if (!entry.key.startsWith('$photosFolder/')) continue;
-      found[entry.key.substring(photosFolder.length + 1)] = entry.value;
-    }
-    return found;
-  }
+  Map<String, Uint8List> _filesIn(
+    Map<String, Uint8List> contents,
+    String folder,
+  ) => <String, Uint8List>{
+    for (final entry in contents.entries)
+      if (entry.key.startsWith('$folder/'))
+        entry.key.substring(folder.length + 1): entry.value,
+  };
 
   /// Every photo of the archive has to look like an image.
   void _checkPhotos(Map<String, Uint8List> contents) {
@@ -529,58 +601,38 @@ final class BackupArchiveService {
     }
   }
 
-  /// The photos of the archive that the imported diary refers to.
-  ///
-  /// A photo no entry uses is left out: it would be an orphan on the device.
-  Map<String, Uint8List> _photosToWrite(
-    Map<String, Uint8List> archivePhotos,
-    Set<String>? wanted,
-  ) {
-    if (wanted == null) return <String, Uint8List>{};
-    final Map<String, Uint8List> toWrite = <String, Uint8List>{};
-    for (final MapEntry<String, Uint8List> photo in archivePhotos.entries) {
-      if (!wanted.contains(photo.key)) continue;
-      toWrite[photo.key] = photo.value;
-    }
-    return toWrite;
-  }
-
-  /// Writes the photos of the archive, undoing them when one of them fails.
-  ///
-  /// A photo that cannot be written leaves the device as it was: the ones
-  /// already written are put back as they were, and the ones that were new
-  /// are removed again. What is returned is what it takes to undo the lot
-  /// later.
-  Future<_WrittenPhotos> _writePhotos(Map<String, Uint8List> toWrite) async {
-    final _WrittenPhotos written = _WrittenPhotos();
+  /// Stages the files, keeping enough information to undo them on failure.
+  Future<List<_PreviousFile>> _writeFiles(List<_BackupFile> files) async {
+    final written = <_PreviousFile>[];
     try {
-      for (final MapEntry<String, Uint8List> photo in toWrite.entries) {
-        written.before[photo.key] = await photos.read(photo.key);
-        await photos.restore(photo.key, photo.value);
-        written.names.add(photo.key);
+      for (final (:store, :name, :bytes) in files) {
+        written.add((store: store, name: name, bytes: await store.read(name)));
+        await store.restore(name, bytes);
       }
     } catch (error) {
-      await _undoPhotos(written);
+      await _undoFiles(written);
       throw BackupArchiveException(
-        'the photos could not be written: $error',
+        'the backup files could not be written: $error',
         reason: BackupArchiveReason.writeFailed,
       );
     }
     return written;
   }
 
-  /// Puts the photos in [written] back as they were: the ones that replaced
-  /// a photo get it back, and the new ones are removed.
-  ///
-  /// Every photo is tried, even when one of them cannot be put back.
-  Future<void> _undoPhotos(_WrittenPhotos written) async {
-    for (final String name in written.names.reversed) {
+  Future<void> _undoFiles(List<_PreviousFile> written) async {
+    final references = ArtworkPhotoReferences.of(
+      backup.artworkDiary.photoStore,
+    );
+    for (final (:store, :name, :bytes) in written.reversed) {
       try {
-        final Uint8List? previous = written.before[name];
-        if (previous == null) {
-          await photos.delete(name);
+        if (bytes == null) {
+          if (identical(store, photos)) {
+            await references.deleteUnused([name], from: store);
+          } else {
+            await references.deleteUnusedPages([name], store);
+          }
         } else {
-          await photos.restore(name, previous);
+          await store.restore(name, bytes);
         }
       } catch (_) {
         // Nothing more can be done for this one; the others still can.
@@ -589,21 +641,24 @@ final class BackupArchiveService {
   }
 }
 
-/// The photos an import has written, and what they replaced.
-final class _WrittenPhotos {
-  /// The names written, in the order they were written.
-  final List<String> names = <String>[];
-
-  /// What each name held before: `null` when there was no photo.
-  final Map<String, Uint8List?> before = <String, Uint8List?>{};
-}
+typedef _BackupFile = ({ArtworkPhotoStore store, String name, Uint8List bytes});
+typedef _PreviousFile = ({
+  ArtworkPhotoStore store,
+  String name,
+  Uint8List? bytes,
+});
 
 /// What an archive holds, once it has been read and checked.
 final class _ArchiveContents {
-  const _ArchiveContents({required this.backupJson, required this.photos});
+  const _ArchiveContents({
+    required this.backupJson,
+    required this.photos,
+    required this.pages,
+  });
 
   final String backupJson;
   final Map<String, Uint8List> photos;
+  final Map<String, Uint8List> pages;
 }
 
 /// The creator system a Unix ZIP writer puts in the upper byte of the

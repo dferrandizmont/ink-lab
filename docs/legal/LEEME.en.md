@@ -9,6 +9,7 @@ Spanish version (authoritative): [LEEME.md](LEEME.md).
 | `politica-privacidad.md` | Privacy policy to publish (GDPR and Spanish LOPDGDD), informal register. Mirrors [`docs/privacy.md`](../privacy.md), the technical source of truth. | No placeholders: holder, email and date are filled in. The drafting notes are at the end of this file; the policy carries no comments or internal notes. |
 | `politica-privacidad.en.md` | Courtesy English translation. The Spanish one applies. | Keep in step with the Spanish one. |
 | `politica-privacidad.de.md`, `.fr.md`, `.pt.md`, `.it.md` | Courtesy German, French, Portuguese and Italian translations (de, fr and pt in formal address; it informal). The Spanish one applies. Each quotes the UI labels in its own language (`lib/l10n/app_<language>.arb`). | Keep in step with the Spanish one; same "Last updated" date in all six. |
+| `tiendas-pagina.md` | What "Try on a page" changes in Play's Data safety and the App Store's App Privacy, with the reasons (Spanish only). | 2026-12-01: nothing changes. |
 | `../privacy.md` and `../privacy.en.md` | Technical inventory of data, permissions, backups, AI and exports, checked against the code. | Review whenever the data flow changes. |
 | `../../PRIVACY.md` | Short pointer to the documents above. | — |
 | `../../SECURITY.md` and `SECURITY.es.md` | How to report a vulnerability without sending real data. | — |
@@ -19,12 +20,12 @@ and the policy also in `*.de.md`, `*.fr.md`, `*.pt.md` and `*.it.md`.
 
 | Policy | Language | Address | Last updated |
 |---|---|---|---|
-| `politica-privacidad.md` | Spanish (original) | Informal | 2026-11-20 |
-| `politica-privacidad.en.md` | English | — | 2026-11-20 |
-| `politica-privacidad.de.md` | German | Formal (Sie) | 2026-11-20 |
-| `politica-privacidad.fr.md` | French | Formal (vous) | 2026-11-20 |
-| `politica-privacidad.pt.md` | Portuguese | Formal (você) | 2026-11-20 |
-| `politica-privacidad.it.md` | Italian | Informal | 2026-11-20 |
+| `politica-privacidad.md` | Spanish (original) | Informal | 2026-12-01 |
+| `politica-privacidad.en.md` | English | — | 2026-12-01 |
+| `politica-privacidad.de.md` | German | Formal (Sie) | 2026-12-01 |
+| `politica-privacidad.fr.md` | French | Formal (vous) | 2026-12-01 |
+| `politica-privacidad.pt.md` | Portuguese | Formal (você) | 2026-12-01 |
+| `politica-privacidad.it.md` | Italian | Informal | 2026-12-01 |
 
 ## How they are kept in sync with the website
 The policy is published on the app's website, **generated from this markdown**, never hand-edited HTML:
@@ -145,3 +146,31 @@ through `smtp.resend.com` with no tracking.
   https://www.dataprivacyframework.gov/list ("Active - Re-certification under Review" on 20 Nov 2026); that https://resend.com/security/gdpr.md still says 30 days and seven-day
   backups (if anything changes, review the policy); and the Brevo item still pending, checking meanwhile that nothing new
   goes out from inklab@mainshai.com through Brevo.
+
+### "Try on a page" (2026-12-01)
+Drafted by Opus against the code of the feature branch (`lib/ui/pages/page_try/`, `lib/core/line_art/`,
+`lib/data/page_try_draft.dart`, `lib/data/artwork_diary_repository.dart`, `lib/data/artwork_photo_store.dart`,
+`lib/data/backup_archive.dart`) and the owner's decisions in `docs/ideas/colorear-foto.md`. Pending Fable's review, like
+every legal text.
+
+**What changed in the policy (six languages):** a new "Try on a page" section (the photo is processed on the phone,
+without network or AI, and never stored; the picker's temporary copy is deleted; reading the colours of a partly
+coloured page happens on the phone; a single draft without the photo, outside the diary and the backups, excluded from
+iCloud; "Save in Diary" with a painted image without EXIF and an editable page; "Share" with the rights notice and the
+temporary file deleted; no new permissions); the feature in "Data that stays on your phone", in the iPhone backup, in
+"Camera and gallery", in "Backup" (the ZIP carries the pages; the text does not; no backup carries the draft), in
+"Permissions", in the table of section 3 and in section 6 (how long the draft is kept). Date: 2026-12-01, same as
+`privacy_date` in `web/content/*.json`. Stores: `tiendas-pagina.md` (nothing changes).
+
+**Names in de, fr, it and pt (fixed on 1 Dec 2026):** "Seite ausprobieren", "Essayer sur une page",
+"Provare su una pagina" and "Testar numa página". The `pageTry*` strings of those ARB files are still in English
+and will be translated with those names and with the buttons the policy cites. In those four
+languages the policy does not quote "Save in Diary", "Keep my colours…" or the rights notice: it describes them. When
+translating the ARB files, check the description still fits.
+
+**Deferred deletion (Fable round 1, FIX):** after saving to the Diary and clearing the draft, the delete queue is
+retried at once (code change by Codex), so what saving again replaces is deleted then. Four rare cases remain: a stale
+`.bak` copy, a failed delete, the draft still naming the file, or the app closing right in the middle. The policy says
+so with a short caveat in the "Save in Diary" bullet (a file may stay in the private folder; it is not visible and not
+in the backup file; on iPhone it may enter the device or iCloud backup) and section 6 points to it; `docs/privacy.en.md`
+details the normal path and the four cases.

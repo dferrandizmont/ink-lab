@@ -8056,6 +8056,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get diarySave => 'Eintrag speichern';
 
   @override
+  String get diarySaveFailed =>
+      'Der Tagebucheintrag konnte nicht gespeichert werden.';
+
+  @override
+  String get diaryContinuePainting => 'Weitermalen';
+
+  @override
+  String get pageTrySavedInDiary => 'Im Tagebuch gespeichert.';
+
+  @override
+  String get diaryPaintingSaved => 'Die Seite im Tagebuch wurde aktualisiert.';
+
+  @override
   String get diaryDelete => 'Eintrag löschen';
 
   @override
@@ -8576,4 +8589,444 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get paletteImportTooFew =>
       'Füge mindestens zwei unterschiedliche, bekannte Markercodes hinzu, um eine Palette zu importieren.';
+
+  @override
+  String get pageTryTitle => 'Seite ausprobieren';
+
+  @override
+  String get pageTrySave => 'Im Tagebuch speichern';
+
+  @override
+  String get pageTryShare => 'Teilen';
+
+  @override
+  String get pageTryShareNotice =>
+      'Teile nur Zeichnungen, die du verbreiten darfst.';
+
+  @override
+  String get pageTryExportFailed =>
+      'Die Seite konnte nicht für das Tagebuch vorbereitet werden.';
+
+  @override
+  String get pageTryDraftTitle => 'Du hast eine unfertige Seite';
+
+  @override
+  String get pageTryResumeDraft => 'Seite fortsetzen';
+
+  @override
+  String get pageTryDiscardDraft => 'Verwerfen';
+
+  @override
+  String get pageTryDiaryPageUnavailable =>
+      'Die bearbeitbare Tagebuchseite konnte nicht geöffnet werden.';
+
+  @override
+  String get pageTryDraftDeleteFailed =>
+      'Der Entwurf konnte nicht gelöscht werden.';
+
+  @override
+  String get pageTryWishlistTitle => 'Marker, die du nicht hast';
+
+  @override
+  String get pageTryWishlistFailed =>
+      'Die gewählten Marker konnten nicht zur Wunschliste hinzugefügt werden.';
+
+  @override
+  String get pageTryToolsRowHint =>
+      'Fotografiere eine Ausmalseite und probiere deine Marker darauf aus.';
+
+  @override
+  String get pageTryCaptureTitle => 'Beginne mit einem Foto der Seite';
+
+  @override
+  String get pageTryCaptureMessage =>
+      'Fotografiere eine unausgemalte Seite, schneide sie zu und tippe auf einen Bereich, um einen Marker zu testen.';
+
+  @override
+  String get pageTryTipsTitle => 'Tipps für schwierige Fotos';
+
+  @override
+  String get pageTryTipShadow =>
+      'Scharfer Schatten oder Reflexion: Fotografiere erneut mit weichem Licht von der Seite.';
+
+  @override
+  String get pageTryTipCurve =>
+      'Buchrücken oder Finger im Bild? Schneide das Foto zu und nimm die Seite möglichst gerade von vorn auf.';
+
+  @override
+  String get pageTryTipThin =>
+      'Dünnes Papier, bei dem die Rückseite durchscheint: Lege schwarzen Karton dahinter.';
+
+  @override
+  String get pageTryTipMandala =>
+      'Mandalas oder verwackeltes Foto: Setze „Lücken schließen“ auf 0 und fotografiere erneut.';
+
+  @override
+  String get pageTryTipGaps =>
+      'Nicht ganz geschlossene Linien: Erhöhe „Lücken schließen“, bevor du malst.';
+
+  @override
+  String get pageTryBrightness =>
+      'Bildschirme verändern Farben. Stelle die Helligkeit auf Maximum und schalte True Tone, Night Shift oder den Lesemodus aus.';
+
+  @override
+  String get pageTryCropTitle => 'Drehen und zuschneiden';
+
+  @override
+  String get pageTryCropSemantics =>
+      'Foto zum Zuschneiden. Ziehe die Ecken, um die Seite auszuwählen.';
+
+  @override
+  String get pageTryRotateLeft => 'Nach links drehen';
+
+  @override
+  String get pageTryRotateRight => 'Nach rechts drehen';
+
+  @override
+  String get pageTryCropHint => 'Ziehe die Ecken an die Ränder der Zeichnung.';
+
+  @override
+  String get pageTryCropHintFound =>
+      'Prüfe die Ecken und verschiebe sie bei Bedarf an den Seitenrand.';
+
+  @override
+  String get pageTryCropReset => 'Zurücksetzen';
+
+  @override
+  String get pageTryCropCornerTopLeft => 'Ecke oben links';
+
+  @override
+  String get pageTryCropCornerTopRight => 'Ecke oben rechts';
+
+  @override
+  String get pageTryCropCornerBottomRight => 'Ecke unten rechts';
+
+  @override
+  String get pageTryCropCornerBottomLeft => 'Ecke unten links';
+
+  @override
+  String get pageTryCropMoveLeft => 'Nach links bewegen';
+
+  @override
+  String get pageTryCropMoveRight => 'Nach rechts bewegen';
+
+  @override
+  String get pageTryCropMoveUp => 'Nach oben bewegen';
+
+  @override
+  String get pageTryCropMoveDown => 'Nach unten bewegen';
+
+  @override
+  String get pageTryStraighten => 'Ausrichten';
+
+  @override
+  String get pageTryContinue => 'Weiter';
+
+  @override
+  String get pageTryOtherPhoto => 'Anderes Foto';
+
+  @override
+  String get pageTryPreviewTitle => 'Prüfe die Bereiche';
+
+  @override
+  String get pageTryPreviewSemantics =>
+      'Vorschau der Bereiche; jeder Bereich hat einen eigenen Farbton.';
+
+  @override
+  String get pageTryZonesInfo => 'Zu den Bereichen';
+
+  @override
+  String get pageTryZonesChip => 'Vorschau der Bereiche';
+
+  @override
+  String pageTryZonesIntro(String closing) {
+    return 'Jede Farbe ist ein Bereich, den du mit einem Tipp ausmalen kannst. Haben zwei Teile dieselbe Farbe, erhöhe „$closing“.';
+  }
+
+  @override
+  String pageTryZonesInfoColours(String start) {
+    return 'Die Farben zeigen nur, wo ein Bereich endet und der nächste beginnt. Das ist eine Vorschau, nicht dein Bild: „$start“ beginnt mit einer leeren Seite.';
+  }
+
+  @override
+  String get pageTryZonesInfoIntensity =>
+      'Höher, wenn Linien fehlen oder zu blass sind. Niedriger, wenn winzige Flecken zu Bereichen werden.';
+
+  @override
+  String get pageTryZonesInfoClosing =>
+      'Höher, wenn zwei Bereiche zu einer Farbe verschmelzen, weil eine Linie nicht ganz schließt. Niedriger bei sehr feinen Zeichnungen, damit kleine Details erhalten bleiben.';
+
+  @override
+  String pageTryZones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bereiche',
+      one: '1 Bereich',
+      zero: 'Keine Bereiche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryIntensity => 'Intensität';
+
+  @override
+  String get pageTryIntensityHint =>
+      'Ein höherer Wert erfasst blassere Linien.';
+
+  @override
+  String get pageTryClosing => 'Lücken schließen';
+
+  @override
+  String get pageTryClosingHint =>
+      'Ein höherer Wert verbindet Linien, die sich nicht ganz berühren.';
+
+  @override
+  String get pageTryNoZones =>
+      'Keine Bereiche gefunden. Erhöhe die Intensität oder fotografiere mit mehr Licht erneut.';
+
+  @override
+  String get pageTryClosingFixed =>
+      'Das Schließen von Lücken bleibt beim Malen unverändert.';
+
+  @override
+  String get pageTryBackToCrop => 'Zurück zum Zuschneiden';
+
+  @override
+  String get pageTryStartPainting => 'Ausmalen beginnen';
+
+  @override
+  String get pageTryPreviewFailed =>
+      'Die Seite konnte nicht verarbeitet werden. Versuche ein anderes Foto.';
+
+  @override
+  String get pageTryPaintFailed =>
+      'Beim Malen ist etwas schiefgelaufen. Versuche es erneut.';
+
+  @override
+  String get pageTryPhotoDiscarded =>
+      'Das Foto wurde beim Verlassen der Seite verworfen.';
+
+  @override
+  String get pageTryHint =>
+      'Tippe zum Malen oder Radieren. Halte gedrückt, um den Marker eines Bereichs anzusehen.';
+
+  @override
+  String get pageTryHelp => 'Hilfe';
+
+  @override
+  String get pageTryHelpGestures =>
+      'Tippe auf einen Bereich, um zu malen oder zu radieren. Halte gedrückt, um seinen Marker anzusehen: Gleite vorher, um mit der Lupe zu zielen. Ziehe zum Verschieben und zoome mit zwei Fingern.';
+
+  @override
+  String pageTryCanvasSemantics(int zones) {
+    String _temp0 = intl.Intl.pluralLogic(
+      zones,
+      locale: localeName,
+      other: '$zones Bereiche',
+      one: '1 Bereich',
+    );
+    return 'Seite zum Ausmalen: $_temp0';
+  }
+
+  @override
+  String get pageTryToolsLabel => 'Was ein Tipp bewirkt';
+
+  @override
+  String get pageTryToolPaint => 'Malen';
+
+  @override
+  String get pageTryToolErase => 'Radieren';
+
+  @override
+  String get pageTryUndo => 'Rückgängig';
+
+  @override
+  String get pageTryRedo => 'Wiederholen';
+
+  @override
+  String get pageTryFit => 'An Bildschirm anpassen';
+
+  @override
+  String get pageTryNewTitle => 'Eine andere Seite beginnen?';
+
+  @override
+  String get pageTryNewBody => 'Deine Malerei auf dieser Seite geht verloren.';
+
+  @override
+  String get pageTryNewConfirm => 'Andere beginnen';
+
+  @override
+  String get pageTryViewTitle => 'Ansicht';
+
+  @override
+  String get pageTryViewValues => 'In Graustufen ansehen';
+
+  @override
+  String get pageTryViewVision => 'Farbenblindheit simulieren';
+
+  @override
+  String get pageTryViewNote =>
+      'Diese Ansichten ändern die Darstellung, nicht deine Malfarben. Beim Verlassen werden sie ausgeschaltet.';
+
+  @override
+  String get pageTryBadgeValues => 'Graustufen';
+
+  @override
+  String pageTryBadgeVision(String type) {
+    return 'Ansicht: $type';
+  }
+
+  @override
+  String get pageTryColours => 'Farben';
+
+  @override
+  String get pageTryNoColor => 'Wähle eine Farbe zum Starten';
+
+  @override
+  String get pageTryPrefillTitle => 'Diese Seite hat bereits Farben';
+
+  @override
+  String pageTryPrefillBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bereiche haben bereits Farbe.',
+      one: '1 Bereich hat bereits Farbe.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryPrefillKeep => 'Meine Farben behalten und den Rest malen';
+
+  @override
+  String get pageTryPrefillKeepNote =>
+      'Jeder farbige Bereich wird mit deinem ähnlichsten Marker gefüllt. Das lässt sich rückgängig machen.';
+
+  @override
+  String get pageTryPrefillBlank => 'Von vorn beginnen';
+
+  @override
+  String get pageTryPrefillBlankNote =>
+      'Nur die Linien auf einer leeren Seite.';
+
+  @override
+  String get pageTryPrefillUnavailable =>
+      'Die Seite wurde unterbrochen. Versuche es erneut, sobald sie bereit ist.';
+
+  @override
+  String get pageTryPrefillFailed =>
+      'Die Farben konnten nicht beibehalten werden. Versuche es erneut.';
+
+  @override
+  String get pageTryReplacementUnavailable =>
+      'Die Seite wurde pausiert. Öffne den Bereich erneut, um seinen Marker zu ändern.';
+
+  @override
+  String get pageTryReplacementStale =>
+      'Die Seite hat sich geändert. Öffne den Bereich erneut, um seinen Marker zu ändern.';
+
+  @override
+  String get pageTryPrefillNoMatch =>
+      'Noch keine Marker zum Abgleichen vorhanden. Versuche es erneut oder beginne von vorn.';
+
+  @override
+  String get pageTryZoneMarkerTitle => 'Marker dieses Bereichs';
+
+  @override
+  String get pageTryZoneMarkerAuto => 'Automatisch zugeordnet';
+
+  @override
+  String get pageTryZoneMarkerAutoNote =>
+      'Dieser Bereich war schon farbig. Zum Ausfüllen wurde dein Marker mit dem ähnlichsten Farbton gewählt.';
+
+  @override
+  String get pageTryZoneMarkerUnknown =>
+      'Dieser Marker ist nicht mehr im Katalog.';
+
+  @override
+  String get pageTryChangeMarker => 'Marker ändern';
+
+  @override
+  String pageTryCurrentColor(String code, String name) {
+    return 'Malen mit $code, $name';
+  }
+
+  @override
+  String pageTryRecentSlot(String code, String name) {
+    return '$code, $name';
+  }
+
+  @override
+  String get pageTrySourceMine => 'Meine Marker';
+
+  @override
+  String get pageTrySourceRange => 'Ganzes Sortiment';
+
+  @override
+  String get pageTrySourcePalette => 'Palette';
+
+  @override
+  String get pageTrySearch => 'Code oder Name';
+
+  @override
+  String get pageTryBrandField => 'Marke';
+
+  @override
+  String get pageTrySetField => 'Set';
+
+  @override
+  String get pageTryLineField => 'Serie';
+
+  @override
+  String get pageTryAllMyBrands => 'Alle meine Marken';
+
+  @override
+  String get pageTryAllSets => 'Alle Sets';
+
+  @override
+  String get pageTryAllRanges => 'Alle Serien';
+
+  @override
+  String get pageTryRangeNote =>
+      'Enthält auch Marker, die du nicht hast, zum Ausprobieren vor dem Kauf.';
+
+  @override
+  String get pageTryPaletteNone =>
+      'Noch keine Palette. Wähle eine gespeicherte.';
+
+  @override
+  String get pageTryPalettePick => 'Wähle eine Palette';
+
+  @override
+  String get pageTryMixedBrands => 'Gemischte Marken';
+
+  @override
+  String get pageTryNoMatches => 'Kein passender Marker.';
+
+  @override
+  String get pageTryNoMarkersOwned =>
+      'Du hast noch keine Marker. Suche im ganzen Sortiment.';
+
+  @override
+  String get pageTryFromPalette => 'Aus dem Tab Palette';
+
+  @override
+  String get pageTryEntryTitle => 'Probiere deine Marker aus';
+
+  @override
+  String get pageTryEntryHint => 'Fotografiere eine Seite und male sie aus.';
+
+  @override
+  String get pageTryEntryButton => 'Ausprobieren';
+
+  @override
+  String get pageTryEntryClose => 'Diese Karte ausblenden';
+
+  @override
+  String pageTryEntryHiddenNotice(String path) {
+    return 'Du findest die Funktion unter $path';
+  }
 }
