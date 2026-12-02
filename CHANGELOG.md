@@ -8,6 +8,10 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
+## 1.7.1 · 2026-12-02
+
+- Try on a page: pages photographed under a lamp, with the book's spine in shadow or at an angle keep the line of the drawing's frame, so tapping the background inside the drawing no longer also paints the margin of the page.
+
 ## 1.7.0 · 2026-12-01
 
 - Try on a page: photograph a printed colouring page, or pick one from your gallery, and try your markers on it before you touch the paper. Adjust the four corners and rotate the photo if you need to; the app straightens it and draws the lines with a short animation, always in black.
