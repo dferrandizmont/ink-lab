@@ -8813,6 +8813,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'La fermeture des espaces reste fixe dès que tu commences à colorier.';
 
   @override
+  String get pageTryCutOff =>
+      'Une partie du dessin est coupée au bord de la photo. Si tu touches une zone près de ce bord, tu risques de colorier aussi la marge. Reprends la photo en incluant tout le cadre.';
+
+  @override
   String get pageTryBackToCrop => 'Retour au recadrage';
 
   @override

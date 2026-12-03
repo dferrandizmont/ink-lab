@@ -36,7 +36,7 @@ abstract class ArtworkDiaryRepository {
   /// Replaces the painted photo in place and keeps the entry's other fields.
   Future<String> repaint(
     String id,
-    Uint8List jpeg,
+    Uint8List photo,
     PageTryDraft page,
     Iterable<String> markerIds, {
     String? expectedPaintedPhoto,
@@ -229,7 +229,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   @override
   Future<String> repaint(
     String id,
-    Uint8List jpeg,
+    Uint8List photo,
     PageTryDraft page,
     Iterable<String> markerIds, {
     String? expectedPaintedPhoto,
@@ -242,7 +242,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     if (expectedPaintedPhoto != null && oldPhoto != expectedPaintedPhoto) {
       throw StateError('The Diary revision changed before saving');
     }
-    final String name = await _photos.save(jpeg);
+    final String name = await _photos.save(photo);
     try {
       await _save(
         entry.withPhotosAndMarkers(

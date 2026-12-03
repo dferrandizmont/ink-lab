@@ -8794,6 +8794,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'El cierre de huecos queda fijo al empezar a pintar.';
 
   @override
+  String get pageTryCutOff =>
+      'Parte del dibujo queda cortada en el borde de la foto, así que un toque cerca de ese borde puede pintar también el margen. Para un mejor resultado, repite la foto con todo el marco dentro.';
+
+  @override
   String get pageTryBackToCrop => 'Volver al recorte';
 
   @override

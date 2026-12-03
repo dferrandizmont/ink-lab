@@ -46,11 +46,11 @@ Spanish version (authoritative): [`privacy.md`](privacy.md).
   applies to every photo picker in the app. A failed delete is not retried, and the copy stays in the cache, which the
   system may clear.
 - **The painted page leaves the screen only if the user asks** (`lib/ui/pages/page_try/page_try_export.dart`): the
-  image is built from the pixels of the painted page (lines and colours) and encoded as a 4:4:4 JPEG of at most 2 MB,
+  image is built from the pixels of the painted page (lines and colours) and encoded as a lossless PNG of at most 2 MB,
   with no EXIF and no colour profile (`package:image`, MIT, no network). "Save in Diary" creates or updates an entry
   (see "What is stored on the phone"). "Share" is only enabled with at least one painted zone, first shows the notice
   "Only share drawings you have the right to distribute." and hands the image to the system share sheet (`share_plus`):
-  the JPEG is written as `ink-lab-page-<timestamp>-<random suffix>.jpg` in `getTemporaryDirectory()` and deleted when
+  the PNG is written as `ink-lab-page-<timestamp>-<random suffix>.png` in `getTemporaryDirectory()` and deleted when
   the sheet closes; on Android, the copy `share_plus` makes in `cache/share_plus/` is deleted 5 minutes later (or at
   once if the sheet is closed without choosing), and any left because the app ended with the sheet open are deleted the
   next time the page opens.
@@ -175,7 +175,7 @@ the ZIP.
   `Application Support/page_try` folder with `isExcludedFromBackup` (`ios/Runner/AppDelegate.swift`), so it enters
   neither the iPhone backup nor iCloud.
 - **The page saved in the Diary, only if the user taps "Save in Diary"** (`lib/data/artwork_diary_repository.dart`):
-  the painted image (the JPEG described in "Data flow") is one more photo of the entry in `artworks/`, named in the
+  the painted image (the PNG described in "Data flow") is one more photo of the entry in `artworks/`, named in the
   entry's `paintedPhoto` field, and the editable page (IPD3 format: the same as the draft without the entry id) goes in
   `artworks/.pages/<painted image name>` (`lib/data/artwork_photo_store.dart`, `editablePages()`). With it, "Continue
   painting" reopens the page; saving again replaces that entry's image and page. The entry is created with the markers

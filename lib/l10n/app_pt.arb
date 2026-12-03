@@ -2385,6 +2385,7 @@
   "pageTryClosingHint": "Aumenta o valor para unir traços que quase se tocam.",
   "pageTryNoZones": "Não foram encontradas zonas. Aumenta a intensidade ou repete a foto com mais luz.",
   "pageTryClosingFixed": "O fecho de espaços fica fixo quando começas a pintar.",
+  "pageTryCutOff": "Parte do desenho está cortada no limite da foto, por isso um toque perto desse limite pode pintar também a margem. Para um melhor resultado, repete a foto com a moldura toda.",
   "pageTryBackToCrop": "Voltar ao recorte",
   "pageTryStartPainting": "Começar a pintar",
   "pageTryPreviewFailed": "Não foi possível processar a página. Experimenta outra foto.",

@@ -170,12 +170,17 @@ class InkIconButton extends StatelessWidget {
     this.filledWhenSelected = true,
     this.iconSize,
     this.color,
+    this.scale = 1,
   });
 
   final InkIcons icon;
   final VoidCallback? onPressed;
   final String tooltip;
   final bool outlined;
+
+  /// Grows the button and its glyph (1 is the usual 44 dp), for a screen that
+  /// follows the text size so a small icon does not stand beside huge words.
+  final double scale;
 
   /// Toggle state (e.g. favourite); fills the glyph when
   /// [filledWhenSelected].
@@ -194,7 +199,7 @@ class InkIconButton extends StatelessWidget {
       isSelected: selected,
       style: IconButton.styleFrom(
         foregroundColor: fg,
-        fixedSize: const Size.square(InkGeometry.target),
+        fixedSize: Size.square(InkGeometry.target * scale),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(
           borderRadius: InkRadii.controlRadius,
@@ -203,7 +208,7 @@ class InkIconButton extends StatelessWidget {
       ),
       icon: InkIcon(
         icon,
-        size: iconSize ?? (outlined ? 18 : InkGeometry.mediumIcon),
+        size: (iconSize ?? (outlined ? 18 : InkGeometry.mediumIcon)) * scale,
         color: fg,
         filled: selected && filledWhenSelected,
       ),

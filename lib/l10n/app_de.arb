@@ -2385,6 +2385,7 @@
   "pageTryClosingHint": "Ein höherer Wert verbindet Linien, die sich nicht ganz berühren.",
   "pageTryNoZones": "Keine Bereiche gefunden. Erhöhe die Intensität oder fotografiere mit mehr Licht erneut.",
   "pageTryClosingFixed": "Das Schließen von Lücken bleibt beim Malen unverändert.",
+  "pageTryCutOff": "Ein Teil der Zeichnung ist am Bildrand abgeschnitten. Wenn du dort tippst, färbst du möglicherweise auch den Seitenrand ein. Fotografiere die Seite noch einmal so, dass der ganze Rahmen zu sehen ist.",
   "pageTryBackToCrop": "Zurück zum Zuschneiden",
   "pageTryStartPainting": "Ausmalen beginnen",
   "pageTryPreviewFailed": "Die Seite konnte nicht verarbeitet werden. Versuche ein anderes Foto.",

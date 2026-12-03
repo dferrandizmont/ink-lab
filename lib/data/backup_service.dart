@@ -159,7 +159,7 @@ final class BackupService {
   /// Throws a [BackupFormatException] for anything that is not a readable
   /// backup document.
   /// For a ZIP import, [acceptedPages] lists the editable pages staged with
-  /// their JPEGs. A missing page clears just the editable association.
+  /// their photos. A missing page clears just the editable association.
   Future<void> importJson(String source, {Set<String>? acceptedPages}) async {
     final _BackupDocument document = _readDocument(source);
     await _writeDocument(document, acceptedPages);
@@ -426,7 +426,7 @@ final class BackupService {
     final List<String>? recent = document.recentIdeas;
     if (recent != null) await ideaFavorites.restoreRecent(recent);
 
-    // Publish the Diary last and clean up JPEGs with the final owners in view.
+    // Publish the Diary last and clean up photos with the final owners in view.
     final List<ArtworkEntry>? diary = document.artworkDiary;
     if (diary != null ||
         (recipeRepository != null && blends != null) ||

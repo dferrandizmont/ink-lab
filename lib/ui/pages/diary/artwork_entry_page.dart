@@ -253,9 +253,16 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       return;
     }
     final diary = AppScope.of(context).artworkDiary;
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
     setState(() => _continuing = true);
     try {
       await PageTryPage.openDiary(context, previous.id);
+      // "Painting saved" was said on the page that is gone; here it would
+      // float over the Save button of the form and take its tap. Only that
+      // one: an error said while opening the page stays.
+      dismissPageTryPaintingSaved(messenger);
       if (!mounted) return;
       final ArtworkEntry? latest = diary.byId(previous.id);
       if (latest == null || latest.paintedPhoto == previous.paintedPhoto) {

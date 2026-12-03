@@ -8,6 +8,18 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
+## 1.7.2 · 2026-12-03
+
+- Settings: the Try on a page row no longer has an icon, like the rest of the group.
+- Try on a page: the zone preview uses softer colours.
+- Try on a page: with very large text (accessibility sizes) the crop, zone and paint steps no longer cut words or labels; on iPad the side column grows with the text and buttons stack when they do not fit.
+- Try on a page: the saved and shared image is a lossless PNG, so marker colours match the screen exactly.
+- Try on a page: a black-and-white page with a phone shadow no longer says it already has colours.
+- Try on a page: Reset in the crop also undoes the rotation; «Start another page?» only asks when you painted something; the «Painting saved» notice no longer covers the Diary form's Save button.
+- Try on a page: the suggested corners follow the edge of the paper, and «Page found» only shows when all four sides of the page are clear; otherwise the crop keeps the whole drawing.
+- Try on a page: if the photo cuts off part of the drawing, a notice suggests taking it again with the whole frame in the shot.
+- Try on a page: the Colours sheet stays readable with very large text.
+
 ## 1.7.1 · 2026-12-02
 
 - Try on a page: pages photographed under a lamp, with the book's spine in shadow or at an angle keep the line of the drawing's frame, so tapping the background inside the drawing no longer also paints the margin of the page.

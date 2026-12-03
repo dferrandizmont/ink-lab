@@ -2385,6 +2385,7 @@
   "pageTryClosingHint": "Augmente la valeur pour relier les traits presque joints.",
   "pageTryNoZones": "Aucune zone trouvée. Augmente l’intensité ou reprends la photo avec plus de lumière.",
   "pageTryClosingFixed": "La fermeture des espaces reste fixe dès que tu commences à colorier.",
+  "pageTryCutOff": "Une partie du dessin est coupée au bord de la photo. Si tu touches une zone près de ce bord, tu risques de colorier aussi la marge. Reprends la photo en incluant tout le cadre.",
   "pageTryBackToCrop": "Retour au recadrage",
   "pageTryStartPainting": "Commencer à colorier",
   "pageTryPreviewFailed": "Impossible de traiter la page. Essaie une autre photo.",

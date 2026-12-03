@@ -8792,6 +8792,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O fecho de espaços fica fixo quando começas a pintar.';
 
   @override
+  String get pageTryCutOff =>
+      'Parte do desenho está cortada no limite da foto, por isso um toque perto desse limite pode pintar também a margem. Para um melhor resultado, repete a foto com a moldura toda.';
+
+  @override
   String get pageTryBackToCrop => 'Voltar ao recorte';
 
   @override

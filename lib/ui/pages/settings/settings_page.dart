@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/models.dart';
 import '../../../data/data.dart';
-import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/ink_adaptive.dart';
@@ -140,7 +139,6 @@ class _SettingsPageState extends State<SettingsPage> {
                             // of the Swatches tab can be closed.
                             InkListRow(
                               key: SettingsPage.tryPageRowKey,
-                              leading: InkIcons.image,
                               label: context.l10n.pageTryTitle,
                               subtitle: context.l10n.pageTryToolsRowHint,
                               chevron: true,

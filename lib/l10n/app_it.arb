@@ -2385,6 +2385,7 @@
   "pageTryClosingHint": "Un valore più alto unisce i tratti che non si toccano.",
   "pageTryNoZones": "Nessuna zona trovata. Aumenta l’intensità o rifai la foto con più luce.",
   "pageTryClosingFixed": "La chiusura degli spazi resta fissa quando inizi a colorare.",
+  "pageTryCutOff": "Una parte del disegno è tagliata sul bordo della foto: un tocco vicino a quel bordo può colorare anche il margine. Per un risultato migliore, rifai la foto con tutta la cornice inquadrata.",
   "pageTryBackToCrop": "Torna al ritaglio",
   "pageTryStartPainting": "Inizia a colorare",
   "pageTryPreviewFailed": "Impossibile elaborare la pagina. Prova un’altra foto.",

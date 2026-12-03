@@ -14071,6 +14071,12 @@ abstract class AppLocalizations {
   /// **'Gap closing is fixed once you start painting.'**
   String get pageTryClosingFixed;
 
+  /// Notice on the zone preview of Try on a page: the photo cuts off part of the drawing at its edge, so the margin may be painted too. Informs only; the user can still start painting.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the drawing is cut off at the edge of the photo, so a tap near that edge may also paint the margin. For best results, shoot again with the whole frame in the shot.'**
+  String get pageTryCutOff;
+
   /// No description provided for @pageTryBackToCrop.
   ///
   /// In en, this message translates to:

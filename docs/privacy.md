@@ -47,11 +47,11 @@ English version: [`privacy.en.md`](privacy.en.md).
   interrumpida. Vale para todos los selectores de fotos de la app. Si un borrado falla no se reintenta, y la copia
   queda en la caché, que el sistema puede vaciar.
 - **La página pintada sale de la pantalla solo si el usuario lo pide** (`lib/ui/pages/page_try/page_try_export.dart`):
-  la imagen se compone con los píxeles de la página pintada (líneas y colores) y se codifica como JPEG 4:4:4 de como
+  la imagen se compone con los píxeles de la página pintada (líneas y colores) y se codifica como PNG sin pérdida, de como
   máximo 2 MB, sin EXIF ni perfil de color (`package:image`, MIT, sin red). «Guardar en el Diario» crea o actualiza una
   entrada (ver «Qué se guarda en el móvil»). «Compartir» solo se activa con alguna zona pintada, muestra antes el aviso
   «Comparte solo dibujos que tengas derecho a difundir» y entrega la imagen al menú de compartir del sistema
-  (`share_plus`): el JPEG se escribe como `ink-lab-page-<marca de tiempo>-<sufijo aleatorio>.jpg` en
+  (`share_plus`): el PNG se escribe como `ink-lab-page-<marca de tiempo>-<sufijo aleatorio>.png` en
   `getTemporaryDirectory()` y se borra al cerrarse el menú; en Android, la copia que hace `share_plus` en
   `cache/share_plus/` se borra 5 minutos después (o enseguida si se cierra el menú sin elegir), y las que quedaran
   porque la app se cerró con el menú abierto se borran la próxima vez que se abre la página.
@@ -181,7 +181,7 @@ calidad 85) con las mismas reglas: nunca se envía, se borra al quitarla o al bo
   `Application Support/page_try` con `isExcludedFromBackup` (`ios/Runner/AppDelegate.swift`), así que no entra en la
   copia del iPhone ni en la de iCloud.
 - **La página guardada en el Diario, solo si el usuario toca «Guardar en el Diario»**
-  (`lib/data/artwork_diary_repository.dart`): la imagen pintada (el JPEG descrito en «Flujo de datos») es una foto más
+  (`lib/data/artwork_diary_repository.dart`): la imagen pintada (el PNG descrito en «Flujo de datos») es una foto más
   de la entrada en `artworks/`, con su nombre en el campo `paintedPhoto` de la entrada, y la página editable (formato
   IPD3: lo mismo que el borrador sin el id de la entrada) va en `artworks/.pages/<nombre de la imagen pintada>`
   (`lib/data/artwork_photo_store.dart`, `editablePages()`). Con ella, «Seguir pintando» reabre la página; al guardar

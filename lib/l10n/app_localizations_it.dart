@@ -8809,6 +8809,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'La chiusura degli spazi resta fissa quando inizi a colorare.';
 
   @override
+  String get pageTryCutOff =>
+      'Una parte del disegno è tagliata sul bordo della foto: un tocco vicino a quel bordo può colorare anche il margine. Per un risultato migliore, rifai la foto con tutta la cornice inquadrata.';
+
+  @override
   String get pageTryBackToCrop => 'Torna al ritaglio';
 
   @override

@@ -8791,6 +8791,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Schließen von Lücken bleibt beim Malen unverändert.';
 
   @override
+  String get pageTryCutOff =>
+      'Ein Teil der Zeichnung ist am Bildrand abgeschnitten. Wenn du dort tippst, färbst du möglicherweise auch den Seitenrand ein. Fotografiere die Seite noch einmal so, dass der ganze Rahmen zu sehen ist.';
+
+  @override
   String get pageTryBackToCrop => 'Zurück zum Zuschneiden';
 
   @override

@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_typography.dart';
+import '../theme/text_size.dart';
 import '../theme/tokens.dart';
 
 /// One option of an [InkSegmented] control.
@@ -31,6 +34,8 @@ class InkSegmented<T> extends StatelessWidget {
     required this.onChanged,
     this.numeric = false,
     this.expand = false,
+    this.stackIfCramped = false,
+    this.stackAlsoFor = const <List<String>>[],
     this.semanticLabel,
     this.selectedKey,
   });
@@ -45,6 +50,17 @@ class InkSegmented<T> extends StatelessWidget {
 
   /// Gives every segment an equal share of the available width.
   final bool expand;
+
+  /// With [expand]: when the share of a segment is narrower than its longest
+  /// word (a large text size, a long translation), the segments go one above
+  /// the other, full width, instead of breaking the word in the middle. Only
+  /// at large text sizes: at the usual one the segments stay in a row.
+  final bool stackIfCramped;
+
+  /// With [stackIfCramped]: the labels of the same segments in other
+  /// languages. The control stacks if it would for any of them, so changing
+  /// the language never changes how it is laid out.
+  final List<List<String>> stackAlsoFor;
   final String? semanticLabel;
 
   /// Put on the selected segment, so a scrolling parent can bring it into
@@ -77,7 +93,28 @@ class InkSegmented<T> extends StatelessWidget {
       return width;
     }
 
-    Widget segment(InkSegment<T> s) {
+    double widthOf(String text) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: text, style: base),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    double longestWord(String label) {
+      var longest = 0.0;
+      for (final String word in label.split(RegExp(r'\s+'))) {
+        if (word.isEmpty) continue;
+        longest = math.max(longest, widthOf(word));
+      }
+      return longest;
+    }
+
+    Widget segment(InkSegment<T> s, {bool stacked = false}) {
       final bool on = selected != null && s.value == selected;
       final Widget child = Semantics(
         inMutuallyExclusiveGroup: true,
@@ -122,10 +159,53 @@ class InkSegmented<T> extends StatelessWidget {
           ),
         ),
       );
-      return expand
+      return expand && !stacked
           ? Expanded(flex: (natural(s) + 20).round(), child: child)
           : child;
     }
+
+    // Whether some segment gets a share that cannot hold its longest word,
+    // with the 10 dp of padding on each side, in these labels.
+    bool crampedFor(List<String> labels, double width) {
+      // [width] is inside the padding and the border already.
+      final double room = width - 2 * (labels.length - 1);
+      final double total = labels.fold<double>(
+        0,
+        (double sum, String l) => sum + widthOf(l) + 20,
+      );
+      return labels.any(
+        (String l) => room * (widthOf(l) + 20) / total < longestWord(l) + 20,
+      );
+    }
+
+    bool cramped(double width) {
+      if (!expand ||
+          !stackIfCramped ||
+          segments.length < 2 ||
+          !inkLargeText(scaler)) {
+        return false;
+      }
+      return crampedFor(<String>[
+            for (final InkSegment<T> s in segments) s.label,
+          ], width) ||
+          stackAlsoFor.any(
+            (List<String> labels) =>
+                labels.length == segments.length && crampedFor(labels, width),
+          );
+    }
+
+    Widget row() => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        children: <Widget>[
+          for (int i = 0; i < segments.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 2),
+            segment(segments[i]),
+          ],
+        ],
+      ),
+    );
 
     return Semantics(
       container: true,
@@ -142,18 +222,24 @@ class InkSegmented<T> extends StatelessWidget {
             side: BorderSide(color: ink.strong),
           ),
         ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            children: <Widget>[
-              for (int i = 0; i < segments.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: 2),
-                segment(segments[i]),
-              ],
-            ],
-          ),
-        ),
+        child: expand && stackIfCramped && inkLargeText(scaler)
+            // Only this one measures its room: a LayoutBuilder cannot sit in
+            // an intrinsic-size parent, which the others may.
+            ? LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) =>
+                    cramped(constraints.maxWidth)
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (int i = 0; i < segments.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(height: 2),
+                            segment(segments[i], stacked: true),
+                          ],
+                        ],
+                      )
+                    : row(),
+              )
+            : row(),
       ),
     );
   }

@@ -8733,6 +8733,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Gap closing is fixed once you start painting.';
 
   @override
+  String get pageTryCutOff =>
+      'Part of the drawing is cut off at the edge of the photo, so a tap near that edge may also paint the margin. For best results, shoot again with the whole frame in the shot.';
+
+  @override
   String get pageTryBackToCrop => 'Back to crop';
 
   @override

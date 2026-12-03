@@ -3780,6 +3780,10 @@
   "pageTryClosingHint": "Higher joins strokes that do not quite meet.",
   "pageTryNoZones": "No zones found. Raise the intensity or shoot again with more light.",
   "pageTryClosingFixed": "Gap closing is fixed once you start painting.",
+  "pageTryCutOff": "Part of the drawing is cut off at the edge of the photo, so a tap near that edge may also paint the margin. For best results, shoot again with the whole frame in the shot.",
+  "@pageTryCutOff": {
+    "description": "Notice on the zone preview of Try on a page: the photo cuts off part of the drawing at its edge, so the margin may be painted too. Informs only; the user can still start painting."
+  },
   "pageTryBackToCrop": "Back to crop",
   "pageTryStartPainting": "Start painting",
   "pageTryPreviewFailed": "The page could not be processed. Try another photo.",
