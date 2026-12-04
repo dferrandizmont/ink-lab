@@ -8,6 +8,20 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
+## Unreleased
+
+## 1.7.3 · 2026-12-04
+
+- Try on a page: the «Saved in the Diary» and «Painting saved» notices float above the tools and the colour dock instead of covering the marker row and the Colours button.
+- Try on a page: coming back to a page you left asks the same question every time («You have an unfinished page»: continue or discard), not only after the app was closed.
+- Try on a page: at very large text the Colours sheet search field keeps its «Code or name» hint, and the «Start another page?» question scrolls so its last line can be read.
+- Swatches: with larger text the Filters chip keeps its word and wraps under the other chips instead of shrinking to an icon.
+- Ideas: the category chips never show a chip cut in half at the edge of the row; a chip is whole or fades out.
+- Diary: the Title label is no longer cut at the top at very large text.
+- Very large text: confirmation dialogs (Settings AI notice, removing the key, clearing Match, deleting a saved palette) scroll instead of cutting their text.
+- iPad: the Try on a page start screen keeps its notice, tips and brightness note in the width of the button column.
+- Privacy policy (4 December 2026): support replies are now sent through Cloudflare Email Sending, with no tracking pixel and no rewritten links; Resend and Brevo are no longer used and leave the policy (no reply to anyone went through either, and the Brevo account is closed with its data deleted).
+
 ## 1.7.2 · 2026-12-03
 
 - Settings: the Try on a page row no longer has an icon, like the rest of the group.

@@ -322,6 +322,34 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Centres [chip] in its sideways row, clear of the faded ends (a chip under
+/// a fade takes no tap), without moving the page.
+Future<void> _centreChip(WidgetTester tester, Finder chip) async {
+  final ScrollableState row = tester.state<ScrollableState>(
+    find
+        .ancestor(of: chip.first, matching: find.byType(Scrollable))
+        .evaluate()
+        .map((Element e) => find.byElementPredicate((Element x) => x == e))
+        .firstWhere(
+          (Finder f) =>
+              tester.state<ScrollableState>(f).axisDirection ==
+              AxisDirection.right,
+        ),
+  );
+  await row.position.ensureVisible(
+    tester.renderObject(chip.first),
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Taps a category chip of the Ideas row, centred first.
+Future<void> _tapChip(WidgetTester tester, Finder chip) async {
+  await _centreChip(tester, chip);
+  await tester.tap(chip.first);
+  await tester.pumpAndSettle();
+}
+
 /// Scrolls the page to its end.
 ///
 /// A drag over the photo samples a colour instead of scrolling, so the page
@@ -356,7 +384,7 @@ Future<void> _openIdeaRow(WidgetTester tester, String id) async {
   final Finder row = find.byKey(ValueKey<String>('ideas-preset-$id'));
   // Choosing the chip also brings the list back to its top.
   final IdeaCategory category = IdeasEngine.byId(id)!.category;
-  await _tap(
+  await _tapChip(
     tester,
     find.byKey(ValueKey<String>('ideas-category-${category.name}')),
   );
@@ -1778,7 +1806,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           await _close(tester);
         }
         for (final IdeaCategory category in IdeaCategory.values) {
-          await _tap(
+          await _tapChip(
             tester,
             find.byKey(ValueKey<String>('ideas-category-${category.name}')),
           );
@@ -1800,7 +1828,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           IdeasPage(today: today),
         );
         // The Favourites chip with nothing in it: the empty state.
-        await _tap(
+        await _tapChip(
           tester,
           find.byKey(const ValueKey<String>('ideas-category-favorites')),
         );
@@ -1823,7 +1851,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           'ideas favourites',
           within: _verticalList().first,
         );
-        await _tap(
+        await _tapChip(
           tester,
           find.byKey(const ValueKey<String>('ideas-category-all')),
         );

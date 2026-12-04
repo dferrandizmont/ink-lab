@@ -1,7 +1,7 @@
 # Política de privacidade do Ink Lab
 
 
-Última atualização: 2026-12-01
+Última atualização: 2026-12-04
 
 Tradução de cortesia. Prevalece a [versão espanhola](https://inklab.mainshai.com/es/privacy/).
 
@@ -14,8 +14,8 @@ gratuita e de código aberto, e não inclui análise de utilização própria, a
 aplicação não utiliza a rede.** Se a ativar, no Android a IA no dispositivo utiliza o ML Kit da Google, que envia à
 Google dados de diagnóstico e de utilização (nunca os seus pedidos, as suas cores nem as suas fotografias); e, se
 escolher o OpenRouter com a sua própria chave, é enviado exatamente o que se explica mais abaixo. Se nos escrever, a
-Cloudflare reencaminha a sua mensagem para o Gmail. Guardamos uma cópia na Proton e respondemos através da Resend sem
-rastrear aberturas nem cliques.
+Cloudflare reencaminha a sua mensagem para o Gmail. Guardamos uma cópia na Proton e respondemos através da Cloudflare,
+sem rastrear aberturas nem cliques.
 
 ## 1. Responsável pelo tratamento
 
@@ -275,41 +275,34 @@ declarar, exercer ou defender um direito num processo judicial (artigo 6.º, n.�
 necessário para esse fim. Não nos envie a sua chave de API nem cópias
 de segurança com dados que não queira partilhar: para um erro bastam-nos dados de teste.
 
-Pelo caminho intervêm estes fornecedores (a Cloudflare, a Google e a Proton também nas mensagens
-enviadas para dev@mainshai.com, o endereço que as versões até à 0.6.2 utilizavam):
+Pelo caminho intervêm estes fornecedores, também nas mensagens enviadas para dev@mainshai.com, o endereço que as versões
+até à 0.6.2 utilizavam:
 
-- **Cloudflare** (Cloudflare, Inc., Estados Unidos) recebe a mensagem no nosso domínio e reencaminha-a de imediato. Não
-  guarda a mensagem, mas guarda um registo técnico do reencaminhamento (remetente, destinatário, assunto, data e
-  resultado). Conserva-o durante o prazo que o seu serviço fixa, que não conseguimos confirmar, tal como as opções para
-  o apagar; se nos pedir a eliminação, transmitiremos também o pedido à Cloudflare e informá-lo-emos do resultado. A
-  Cloudflare trata também o correio nos Estados Unidos.
-- **Google** (Gmail; Google Ireland Limited) é a caixa de correio onde lemos a sua mensagem, lhe respondemos e guardamos
-  a conversa. A Google também pode tratar estes dados nos Estados Unidos.
+- **Cloudflare** (Cloudflare, Inc., Estados Unidos) recebe a sua mensagem no nosso domínio, reencaminha-a de imediato
+  para a nossa caixa de correio e envia também as nossas respostas. Não guarda as mensagens depois de entregues, mas
+  guarda um registo técnico de cada reencaminhamento e de cada resposta (remetente, destinatário, assunto, data,
+  verificações de autenticação e resultado da entrega). Nós podemos consultar esse registo durante 30 dias; a Cloudflare
+  não publica durante quanto tempo o conserva nem se pode ser apagado antes. Se nos pedir a eliminação, transmitiremos
+  também o pedido à Cloudflare e comunicar-lhe-emos o resultado. A Cloudflare trata também o correio nos Estados Unidos.
+- **Google** (Gmail; Google Ireland Limited) é a caixa de correio onde lemos a sua mensagem, guardamos as nossas
+  respostas e conservamos a conversa. A Google também pode tratar estes dados nos Estados Unidos.
 - **Proton** (Proton AG, Suíça) guarda uma cópia das mensagens que recebemos, como salvaguarda. Não respondemos a partir
   daí.
-- **Resend** (Plus Five Five, Inc., Estados Unidos) envia as nossas respostas, que saem de inklab@mainshai.com, pelo que
-  trata o seu conteúdo. Envia-as a partir dos seus servidores na Irlanda, mas guarda os dados nos Estados Unidos: uma
-  cópia de cada resposta (que pode incluir a sua mensagem, se estiver citada por baixo) e o respetivo registo de envio
-  (destinatário, assunto, data e se foi entregue). Segundo a Resend, conserva cada resposta e o respetivo registo de
-  envio durante 30 dias a contar do envio, e as suas cópias de segurança são conservadas durante sete dias. Desativámos
-  o rastreio de aberturas e de cliques: as nossas respostas não incluem nenhuma imagem de rastreio e as suas ligações
-  não são alteradas. A Resend recorre aos seus próprios subcontratantes ulteriores (por exemplo, a Amazon Web Services
-  para o envio), nos Estados Unidos; a lista está em https://resend.com/legal/subprocessors.
 
-**Brevo, até 20 de novembro de 2026.** Até essa data, esta política dizia que as respostas eram enviadas através da
-Brevo (Sendinblue SAS, que opera como Brevo, França), que acrescenta às mensagens uma imagem invisível (um píxel) que
-regista se são abertas e substitui as ligações por outras suas, que registam se são clicadas. Antes da mudança para a
-Resend, a partir de inklab@mainshai.com só foram enviados através da Brevo testes do titular, nenhuma resposta a quem
-nos tivesse escrito. A Brevo conserva o registo desses testes e apaga-o automaticamente doze meses após cada envio (a
-eliminação pode demorar até mais um dia). Vamos pedir à Brevo que apague esse histórico mais cedo e encerrar a conta.
+Não acrescentamos às nossas respostas imagens invisíveis nem ligações que registem se as abre ou se clica nelas e,
+segundo a sua documentação, a Cloudflare também não.
 
-**Durante quanto tempo os guardamos.** Guardamos a conversa no Gmail e a cópia na Proton, no máximo, durante um ano a
-contar da última mensagem da conversa, salvo se precisarmos de as conservar durante mais tempo para tratar uma
-reclamação. Fazemos uma limpeza de três em três meses e, em cada uma, apagamos o que completaria o ano antes da
-seguinte. Segundo a Resend, conserva cada resposta e o respetivo registo de envio durante 30 dias a contar do envio, e
-as suas cópias de segurança são conservadas durante sete dias. Quando se aplica o direito ao apagamento, apagamos as
-mensagens do Gmail e da Proton e pedimos à Resend que apague as respostas e os registos de envio que ainda conserve (só
-é possível pedindo-o ao seu serviço de apoio). Se tivermos de conservar alguns dados, explicamos-lhe quais e porquê.
+**Durante quanto tempo os guardamos.** Guardamos a conversa no Gmail (e no programa de correio do nosso computador, que
+se sincroniza com o Gmail) e a cópia na Proton, no máximo, durante um ano a contar da última mensagem da conversa, salvo
+se precisarmos de as conservar durante mais tempo para tratar uma reclamação. Fazemos uma limpeza de três em três meses
+e, em cada uma, apagamos o que completaria o ano antes da seguinte. Se deixarmos de utilizar algum desses serviços,
+apagamos o que lá estiver. Se nos pedir que apaguemos as suas mensagens mais cedo e se aplicar o direito ao apagamento,
+apagamo-las de todos eles. Se tivermos de conservar alguns dados, explicamos-lhe quais e porquê.
+
+Até 20 de novembro de 2026, esta política dizia que enviávamos as respostas através da Brevo (Sendinblue SAS, França) e,
+de 20 de novembro a 4 de dezembro de 2026, através da Resend (Plus Five Five, Inc., Estados Unidos). Através de nenhuma
+delas foi enviada qualquer resposta a quem nos tivesse escrito, apenas testes do titular. Já não utilizamos nenhuma
+delas para o correio de suporte, apagámos o que a Brevo guardava e encerrámos a respetiva conta.
 
 Se reportar uma sugestão da IA («Reportar esta sugestão», em «Paleta»), a aplicação abre a sua aplicação de correio
 eletrónico com uma mensagem já escrita para inklab@mainshai.com: o motivo que escolher, a versão da aplicação, o
@@ -351,14 +344,9 @@ escrever», cada um no passo que a tabela indica:
 
 | Fornecedor | Para quê | Onde |
 |---|---|---|
-| Cloudflare, Inc. | Receber e reencaminhar o correio de suporte; registo técnico do reencaminhamento | EUA |
+| Cloudflare, Inc. | Receber e reencaminhar o correio de suporte, enviar as respostas; registo técnico dos reencaminhamentos e envios | EUA |
 | Google Ireland Limited (Gmail) | Caixa de correio do correio de suporte | Irlanda; a Google LLC pode tratar dados nos EUA |
 | Proton AG | Cópia de salvaguarda do correio recebido | Suíça |
-| Plus Five Five, Inc. (Resend) | Enviar as respostas; cópia de cada resposta e o respetivo registo de envio durante 30 dias a contar do envio (as suas cópias de segurança são conservadas sete dias); sem rastreio de aberturas nem de cliques | EUA (as mensagens saem da Irlanda) |
-| Sendinblue SAS (Brevo), RCS Paris 498 019 298 | Até 20 de novembro de 2026, serviço de envio previsto; só enviou testes do titular, cujo registo apaga automaticamente doze meses após cada envio, embora a eliminação possa demorar até mais um dia | UE (França) |
-
-A Resend trata as respostas na qualidade de subcontratante, ao abrigo do acordo de tratamento de dados (artigo 28.º do
-RGPD) que se aplica a todas as suas contas (https://resend.com/legal/dpa).
 
 Se partilhar o registo de erros com outra pessoa ou serviço, só esse destinatário o recebe. Se avaliar a aplicação na
 loja, quem recebe diretamente a sua classificação e a sua crítica é a **Google** ou a **Apple**, com a sua conta da
@@ -370,11 +358,7 @@ versões do sistema e da aplicação) e pode responder-lhe aí.
 Para o correio de suporte, a Cloudflare e a Google podem tratar dados nos Estados Unidos. A Cloudflare, Inc. e a Google
 LLC aderiram ao Quadro de Privacidade de Dados UE-EUA, o Data Privacy Framework (decisão de adequação da Comissão
 Europeia de 10 de julho de 2023); o acordo de tratamento de dados da Cloudflare inclui ainda cláusulas contratuais-tipo.
-A Proton está na Suíça, país com decisão de adequação da Comissão Europeia. A Resend (Plus Five Five, Inc.) guarda as
-respostas e o respetivo registo nos Estados Unidos, embora o envio saia da Irlanda; essa transferência assenta na adesão
-da Resend ao Quadro de Privacidade de Dados UE-EUA e nas cláusulas contratuais-tipo da Comissão Europeia (módulo 2)
-incluídas no seu acordo de tratamento de dados (https://resend.com/legal/dpa); também nos pode pedir informações no
-endereço de contacto. A Brevo, o serviço de envio previsto até 20 de novembro de 2026, é uma empresa francesa e, segundo a sua documentação, aloja os dados na União Europeia. Fora do correio de suporte, o programador não realiza transferências
+A Proton está na Suíça, país com decisão de adequação da Comissão Europeia. Fora do correio de suporte, o programador não realiza transferências
 de dados. Se utilizar a IA com o OpenRouter, o pedido vai para o fornecedor que escolher, que pode tratá-lo noutras
 regiões e segundo as suas próprias condições. A Google pode tratar os diagnósticos do ML Kit noutros países, segundo as
 suas próprias condições. A loja em que avaliar a aplicação (Google Play ou a App Store) pode tratar a sua classificação
@@ -396,11 +380,11 @@ condições.
   desinstalá-la. Como nunca ultrapassa cerca de 200 KB mais um ficheiro anterior, as entradas mais antigas vão sendo
   descartadas.
 - **Mensagens de suporte, comentários e registos de erros que nos enviar:** tal como se explica em «Se nos escrever»: no
-  máximo, um ano a contar da última mensagem da conversa no Gmail e na cópia da Proton, com uma limpeza de três em três
-  meses, salvo se precisarmos de os conservar durante mais tempo para tratar uma reclamação. Segundo a Resend, conserva cada resposta e
-  o respetivo registo de envio durante 30 dias a contar do envio, e as suas cópias de segurança são conservadas durante
-  sete dias. Não conseguimos confirmar o prazo do registo técnico da Cloudflare; sobre esse registo e sobre o que resta
-  na Brevo, ver «Se nos escrever».
+  máximo, um ano a contar da última mensagem da conversa no Gmail (e no programa de correio do nosso computador, que se
+  sincroniza com o Gmail) e na cópia da Proton, com uma limpeza de três em três meses, salvo se precisarmos de os
+  conservar durante mais tempo para tratar uma reclamação. A Cloudflare não guarda as mensagens depois de entregues;
+  podemos consultar o seu registo técnico dos reencaminhamentos e das respostas durante 30 dias, e a Cloudflare não
+  publica durante quanto tempo o conserva.
 
 ## 7. Os seus direitos
 

@@ -880,6 +880,55 @@ void main() {
     expect(find.text(l10n.settingsAiApiKeyUnreadable), findsOneWidget);
   });
 
+  testWidgets('the disclosure scrolls to its last line at a large text size', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpSection(tester, provider: AiProvider.openRouter);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text(l10n.settingsAiEnabled));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsAiEnabled));
+    await tester.pumpAndSettle();
+    final Finder body = find.byKey(const ValueKey<String>('ai-disclosure'));
+    expect(
+      find.ancestor(
+        of: body,
+        matching: find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(SingleChildScrollView),
+        ),
+      ),
+      findsWidgets,
+      reason: 'the words scroll when they do not fit',
+    );
+    // Scrolled to the end, the last line is above the buttons.
+    final Finder scroll = find
+        .descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    for (int i = 0; i < 12; i++) {
+      await tester.drag(scroll, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+    }
+    expect(
+      tester.getRect(body).bottom,
+      lessThanOrEqualTo(
+        tester
+                .getRect(
+                  find.byKey(const ValueKey<String>('ai-disclosure-confirm')),
+                )
+                .top +
+            0.5,
+      ),
+    );
+  });
+
   testWidgets('the disclosure is shown before the AI is enabled', (
     WidgetTester tester,
   ) async {

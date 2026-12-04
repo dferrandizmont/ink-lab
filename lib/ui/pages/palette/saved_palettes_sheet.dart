@@ -257,6 +257,8 @@ class SavedPalettesSheet extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
+        // Scrolls when the words are larger than the room (a large text size).
+        scrollable: true,
         title: Text(t.paletteDeleteDialogTitle),
         content: Text(t.paletteDeleteDialogBody),
         actions: <Widget>[

@@ -134,6 +134,8 @@ class _AiSettingsSectionState extends State<AiSettingsSection>
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
+        // Scrolls when the words are larger than the room (a large text size).
+        scrollable: true,
         title: Text(context.l10n.settingsAiDisclosureTitle),
         content: Text(disclosure, key: const ValueKey<String>('ai-disclosure')),
         actions: <Widget>[
@@ -162,6 +164,8 @@ class _AiSettingsSectionState extends State<AiSettingsSection>
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
+        // Scrolls when the words are larger than the room (a large text size).
+        scrollable: true,
         title: Text(context.l10n.settingsAiRemoveKeyTitle),
         content: Text(context.l10n.settingsAiRemoveKeyBody),
         actions: <Widget>[

@@ -15,6 +15,9 @@ Future<bool> confirmAction(
   final bool? confirmed = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
+      // Title and body scroll together when the text is larger than the
+      // room: a last line cut with no way to reach it is worse than a scroll.
+      scrollable: true,
       title: Text(title),
       content: Text(body),
       actions: <Widget>[

@@ -20,12 +20,12 @@ política además en `*.de.md`, `*.fr.md`, `*.pt.md` y `*.it.md`.
 
 | Política | Idioma | Trato | Última actualización |
 |---|---|---|---|
-| `politica-privacidad.md` | Español (original) | Tuteo | 2026-12-01 |
-| `politica-privacidad.en.md` | Inglés | — | 2026-12-01 |
-| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2026-12-01 |
-| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2026-12-01 |
-| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2026-12-01 |
-| `politica-privacidad.it.md` | Italiano | Tuteo | 2026-12-01 |
+| `politica-privacidad.md` | Español (original) | Tuteo | 2026-12-04 |
+| `politica-privacidad.en.md` | Inglés | — | 2026-12-04 |
+| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2026-12-04 |
+| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2026-12-04 |
+| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2026-12-04 |
+| `politica-privacidad.it.md` | Italiano | Tuteo | 2026-12-04 |
 
 ## Cómo se mantienen en sincronía con la web
 La política se publica en la web de la app, **generada desde este markdown** y nunca editada a mano en HTML:
@@ -57,14 +57,48 @@ del lanzamiento en las tiendas. Estas notas vivían dentro de la política y sal
 generador convierte el Markdown tal cual.
 
 Decisiones ya tomadas en el texto, por si quieres cambiarlas: titular Daniel Mont Ferrandiz y correo
-`inklab@mainshai.com`; conservación de correos en Gmail y Proton «como máximo un año desde el último mensaje de la conversación», con limpieza cada tres meses; desde el 20-11-2026 las respuestas salen por Resend, sin seguimiento de aperturas ni de clics, que, según su documentación, conserva cada respuesta y su registro de envío 30 días y sus copias de seguridad, siete días (por Brevo, el servicio previsto antes, solo salieron pruebas del titular); la fecha de última actualización
+`inklab@mainshai.com`; conservación de correos en Gmail y Proton «como máximo un año desde el último mensaje de la conversación», con limpieza cada tres meses; desde el 1-12-2026 las respuestas salen por Cloudflare Email Sending, sin seguimiento de aperturas ni de clics (antes la política nombraba a Resend y, hasta el 20-11-2026, a Brevo; por ninguno de los dos se respondió a nadie); la fecha de última actualización
 (en formato `AAAA-MM-DD`, la que lee la web) es la de la redacción; la IA en el móvil se describe como Gemini Nano en
 Android mediante ML Kit, con sus diagnósticos a Google (iOS aún no la tiene, véase `docs/privacy.md`). La URL publicada
 va en las fichas de las tiendas; comprueba que coincide con «Seguridad de los datos» (Play) y «Privacidad de la app»
 (Apple). Las versiones inglesa, alemana, francesa, portuguesa e italiana son traducciones de cortesía; manda la
 española.
 
+### Respuestas por Cloudflare Email Sending (2026-12-04)
+**Por qué:** Gmail retira en enero de 2027 «Enviar como» con servidores SMTP externos, que era como se respondía por
+Resend. Desde el 1-12-2026 el titular responde desde Thunderbird (sincronizado con Gmail, donde quedan las respuestas
+enviadas) con el SMTP de **Cloudflare Email Sending**: sin píxel de aperturas ni enlaces reescritos. La entrada no
+cambia: Cloudflare Email Routing reenvía a Gmail y Gmail deja una copia en Proton.
+
+**Texto que manda:** `Projects/web/revision-webs-2026-11-16/clausula-correo-2026-12.md` (revisado por Fable el
+1-12-2026), con el segundo texto de transición de Brevo (cuenta cerrada) adaptado como en Turnly: un párrafo que dice
+que hasta el 20-11 la política nombraba a Brevo y del 20-11 al 4-12 a Resend (el envío cambió a Cloudflare el 1-12; el texto, el 4-12), que por ninguno se envió una respuesta a
+quien escribiera (solo pruebas del titular), que ya no se usa ninguno y que lo de Brevo está borrado y su cuenta
+cerrada. Sin la frase de la imagen invisible y los enlaces de respuestas anteriores, porque no las hubo.
+
+**Hechos (encargo del 3-12-2026):** ya no se responde por Resend ni por Brevo; el titular borró los registros y copias
+de Brevo y cerró la cuenta; «Email preview» de Cloudflare está desactivada en los tres dominios desde el 1-12-2026,
+antes del primer envío. **Confirmado por el titular (3-12-2026):** por Resend no se respondió a nadie desde
+inklab@mainshai.com ni desde dev@mainshai.com. En el buzón de Gmail no hay ningún envío desde esas direcciones entre el
+20-11 y el 3-12-2026 (comprobado el 3-12-2026).
+
+**Qué cambió en la política (seis idiomas; fecha 2026-12-04, igual que `privacy_date`; la web se despliega el 4-12):** Resumen («respondemos a
+través de Cloudflare»); viñeta de Cloudflare con el envío de las respuestas y el registro técnico de reenvíos y envíos
+(consultable 30 días; Cloudflare no publica su plazo); Gmail «guardamos nuestras respuestas»; frase de que ni nosotros
+ni Cloudflare añadimos imágenes invisibles ni enlaces de seguimiento; «Cuánto lo guardamos» con Gmail, el programa de
+correo del ordenador y Proton, y de vuelta «si dejamos de usar alguno de esos servicios, borramos lo que haya en él»;
+fila de Cloudflare ampliada al envío; fuera la viñeta, la fila, la frase del DPA y la de transferencias de Resend, y la
+fila, el párrafo y la frase de transferencias de Brevo; apartado 6 con el registro de Cloudflare. Tiendas sin cambios:
+«Seguridad de los datos» (Play) y «Privacidad de la app» (Apple) no cubren el correo de soporte.
+
+**Antes de publicar la web:** comprobar que «Email preview» sigue desactivada en los dominios de Email Sending y que
+eso no afecta a Email Routing (si se reactiva, la viñeta de Cloudflare debe decir que guarda una copia de cada respuesta
+unos 7 días), y en https://www.dataprivacyframework.gov/list que Cloudflare, Inc. y Google LLC siguen activas.
+
 ### Respuestas por Resend (2026-11-20)
+*Histórico: sustituido por «Respuestas por Cloudflare Email Sending» (2026-12-04). Lo que sigue sobre Resend y el
+pendiente de Brevo ya no aplica.*
+
 **Decisión de Daniel (20-11-2026):** fuera el seguimiento de las respuestas de soporte en todas sus apps. Brevo, en el
 plan gratuito, ponía un píxel y reescribía los enlaces, lo que pide un consentimiento previo que no se pedía (ePrivacy,
 art. 5.3; LSSI, art. 22.2). Se elige **Resend** (gratis, seguimiento apagado, SMTP).
@@ -101,7 +135,7 @@ no sería cierto hasta que Brevo borre; en el apartado 4, fila de Resend, fila d
 Resend; en el 5, DPF + SCC módulo 2 para Resend; en el 6, Resend y los registros antiguos de Brevo. Fecha: 2026-11-20
 (sin cambios, igual que `privacy_date`).
 
-**Pendiente de Daniel:** pedir a Brevo por escrito que borre el historial, quitar sus DNS y cerrar la cuenta (anotar
+**Pendiente de Daniel (hecho antes del 3-12-2026: datos borrados y cuenta cerrada):** pedir a Brevo por escrito que borre el historial, quitar sus DNS y cerrar la cuenta (anotar
 aquí qué se pidió, qué confirmó y cuándo). Cuando Brevo confirme el borrado, cambiar el párrafo de Brevo (y las filas
 de los apartados 4 y 6) para decir que ya no queda nada, en los seis idiomas.
 
@@ -120,10 +154,9 @@ Cloudflare (plazo sin confirmar) no cambia: sigue pendiente.
 
 **dev@mainshai.com (duda abierta):** la política decía que todo el circuito «vale también» para dev@mainshai.com, la
 dirección de las versiones hasta la 0.6.2. Solo está comprobado que las respuestas de soporte salen por Resend desde
-inklab@mainshai.com; no se ha comprobado si dev@mainshai.com tiene «Enviar como» por Resend. Por eso la política dice
-ahora que Cloudflare, Google y Proton intervienen igual en lo que llegue a dev@mainshai.com y que las respuestas salen
-desde inklab@mainshai.com. Si alguna vez se responde desde dev@mainshai.com, comprobar antes que sale por
-`smtp.resend.com` y sin seguimiento.
+inklab@mainshai.com; no se ha comprobado si dev@mainshai.com tiene «Enviar como» por Resend. Desde el 4-12-2026 la política dice que los proveedores (incluido el envío por Cloudflare) intervienen igual en lo que llegue a
+dev@mainshai.com, como pide la cláusula modelo. Si alguna vez se responde desde dev@mainshai.com, comprobar antes que
+sale por el SMTP de Cloudflare Email Sending.
 
 **Derechos sobre el correo de soporte (cómo atenderlos):**
 - Verificación proporcional: si la petición se limita al correo, basta con que la pida desde la misma dirección o en el
@@ -133,19 +166,13 @@ desde inklab@mainshai.com. Si alguna vez se responde desde dev@mainshai.com, com
 - Acceso: copia fiel e inteligible de los datos que se conserven (art. 15.3), con el contexto necesario y protegiendo
   los datos de terceros; se puede preparar un extracto sin duplicar lo que esté igual en Gmail y en Proton. Incluye el
   registro del reenvío de Cloudflare si guarda datos de la persona (si el panel no deja verlo, pedírselo a Cloudflare).
-  En Brevo no hay nada que entregar.
-- Resend: localizar las respuestas de los últimos 30 días en el panel (Emails) por destinatario y comprobar en cada
-  envío que el remitente es inklab@mainshai.com, porque la cuenta envía también por otras apps. Para borrar, pedirlo al
-  soporte de Resend (https://resend.com/support) desde la dirección de la cuenta, con los identificadores: no hay botón
-  ni API. Si un envío es dudoso, aclararlo con Resend antes de entregar o borrar.
-- El correo final que cuenta qué se ha borrado también sale por Resend y deja una copia nueva allí (30 días) y en
-  Enviados de Gmail: decirlo en ese correo; se borra en la limpieza siguiente.
-- La primera vez que se entregue algo con adjunto, mirar en el panel si Resend guarda el adjunto y anotarlo aquí.
-- Limpieza trimestral: además de Gmail y Proton, comprobar en Resend (Domains) que `mainshai.com` sigue con el
-  seguimiento de aperturas y de clics desactivado; en Gmail, que «Enviar como» sigue usando `smtp.resend.com`; que
-  Resend sigue en https://www.dataprivacyframework.gov/list («Active - Re-certification under Review» el 20-11-2026); que https://resend.com/security/gdpr.md sigue
-  diciendo 30 días y copias de siete días (si algo cambia, revisar la política); y el pendiente de Brevo, comprobando
-  mientras tanto que no sale nada nuevo de inklab@mainshai.com por Brevo.
+  En Brevo y en Resend no hay nada que entregar. El registro de Cloudflare (reenvíos y envíos) se consulta en su panel
+  los 30 días que lo deja ver; para lo anterior, pedírselo a Cloudflare.
+- El correo final que cuenta qué se ha borrado también sale por Cloudflare y queda en Enviados de Gmail (y en
+  Thunderbird): decirlo en ese correo; se borra en la limpieza siguiente.
+- Limpieza trimestral: Gmail, Thunderbird y Proton con el plazo de un año; comprobar que Thunderbird sigue enviando por
+  el SMTP de Cloudflare Email Sending, que «Email preview» sigue desactivada y que Cloudflare, Inc. y Google LLC siguen
+  en https://www.dataprivacyframework.gov/list (si algo cambia, revisar la política).
 
 ### «Probar en una página» (2026-12-01)
 Redactado por Opus contra el código de la rama de la función (`lib/ui/pages/page_try/`, `lib/core/line_art/`,

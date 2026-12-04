@@ -1,7 +1,7 @@
 # Politique de confidentialité d'Ink Lab
 
 
-Dernière mise à jour : 2026-12-01
+Dernière mise à jour : 2026-12-04
 
 Traduction de courtoisie. Seule la [version espagnole](https://inklab.mainshai.com/es/privacy/) fait foi.
 
@@ -16,7 +16,7 @@ pistage. **Si vous n'activez pas l'IA, l'application n'utilise pas le réseau.**
 l'appareil utilise ML Kit de Google, qui envoie à Google des données de diagnostic et d'utilisation (jamais vos
 requêtes, vos couleurs ni vos photos) ; et si vous choisissez OpenRouter avec votre propre clé, l'application envoie
 exactement ce qui est expliqué plus bas. Si vous nous écrivez, Cloudflare transfère votre message à Gmail. Nous en
-gardons une copie dans Proton et répondons via Resend sans suivi des ouvertures ni des clics.
+gardons une copie dans Proton et répondons via Cloudflare, sans suivi des ouvertures ni des clics.
 
 ## 1. Responsable du traitement
 
@@ -296,43 +296,36 @@ pendant le temps nécessaire à cette fin. Ne nous envoyez ni votre
 clé d'API ni des sauvegardes contenant des données que vous ne souhaitez pas partager : pour un bug, des données de test
 nous suffisent.
 
-Les prestataires suivants interviennent en chemin (Cloudflare, Google et Proton aussi pour les
-messages adressés à dev@mainshai.com, l'adresse utilisée par les versions jusqu'à la 0.6.2) :
+Les prestataires suivants interviennent en chemin, y compris pour les messages adressés à dev@mainshai.com, l'adresse
+utilisée par les versions jusqu'à la 0.6.2 :
 
-- **Cloudflare** (Cloudflare, Inc., États-Unis) reçoit le message sur notre domaine et le transfère aussitôt. Cloudflare
-  ne conserve pas le message, mais conserve un journal technique du transfert (expéditeur, destinataire, objet, date et
-  résultat). Il le conserve pendant la durée que fixe son service, que nous n'avons pas pu confirmer, tout comme les
-  options pour le supprimer ; si vous nous demandez la suppression, nous transmettrons aussi la demande à Cloudflare et
-  nous vous informerons du résultat. Cloudflare traite aussi l'e-mail aux États-Unis.
-- **Google** (Gmail ; Google Ireland Limited) est la boîte aux lettres où nous lisons votre message, vous répondons et
-  conservons la conversation. Google peut aussi traiter ces données aux États-Unis.
+- **Cloudflare** (Cloudflare, Inc., États-Unis) reçoit votre message sur notre domaine, le transfère aussitôt à notre
+  boîte aux lettres et envoie aussi nos réponses. Il ne conserve pas les messages une fois remis, mais conserve un
+  journal technique de chaque transfert et de chaque réponse (expéditeur, destinataire, objet, date, contrôles
+  d'authentification et résultat de la remise). Nous pouvons consulter ce journal pendant 30 jours ; Cloudflare ne
+  publie pas combien de temps il le conserve ni s'il peut être supprimé plus tôt. Si vous nous demandez la suppression,
+  nous transmettrons aussi la demande à Cloudflare et nous vous informerons du résultat. Cloudflare traite aussi
+  l'e-mail aux États-Unis.
+- **Google** (Gmail ; Google Ireland Limited) est la boîte aux lettres où nous lisons votre message, gardons nos réponses et conservons la conversation. Google peut aussi traiter ces données aux États-Unis.
 - **Proton** (Proton AG, Suisse) conserve une copie des messages que nous recevons, à titre de sauvegarde. Nous ne
   répondons pas depuis cette boîte.
-- **Resend** (Plus Five Five, Inc., États-Unis) envoie nos réponses depuis l'adresse inklab@mainshai.com et en traite
-  donc le contenu. Il les envoie depuis ses serveurs en Irlande, mais conserve les données aux États-Unis : une copie de
-  chaque réponse (qui peut inclure votre message, s'il est cité en dessous) et son journal d'envoi (destinataire, objet,
-  date et remise ou non du message). Resend indique conserver chaque réponse et son journal d'envoi pendant 30 jours à
-  compter de l'envoi ; ses sauvegardes sont conservées pendant sept jours. Nous avons désactivé le suivi des ouvertures
-  et des clics : nos réponses ne comportent aucune image de suivi et leurs liens ne sont pas modifiés. Resend fait appel
-  à ses propres sous-traitants ultérieurs (par exemple, Amazon Web Services pour l'envoi), aux États-Unis ; la liste
-  figure sur https://resend.com/legal/subprocessors.
 
-**Brevo, jusqu'au 20 novembre 2026.** Jusqu'à cette date, la présente politique indiquait que les réponses étaient
-envoyées par Brevo (Sendinblue SAS, qui opère sous le nom de Brevo, France), qui ajoute aux e-mails une image invisible
-(un pixel) enregistrant s'ils sont ouverts et remplace les liens par les siens, qui enregistrent si l'on clique dessus.
-Avant le passage à Resend, seuls des e-mails de test du titulaire ont été envoyés par Brevo depuis inklab@mainshai.com,
-et aucune réponse à une personne qui nous avait écrit. Brevo conserve le journal de ces tests et le supprime
-automatiquement douze mois après chaque envoi (la suppression peut prendre jusqu'à un jour de plus). Nous allons
-demander à Brevo de supprimer cet historique plus tôt et fermer le compte.
+Nous n'ajoutons à nos réponses ni images invisibles ni liens qui enregistrent si vous les ouvrez ou si vous cliquez
+dessus et, selon sa documentation, Cloudflare non plus.
 
-**Combien de temps nous les conservons.** Nous conservons la conversation dans Gmail et la copie dans Proton pendant un
-an au maximum à compter du dernier message de la conversation, sauf si nous devons les conserver plus longtemps pour
-traiter une réclamation. Nous effectuons un nettoyage tous les trois mois et, à chacun, nous supprimons ce qui
-atteindrait un an avant le suivant. Resend indique conserver chaque réponse et son journal d'envoi pendant 30 jours à
-compter de l'envoi ; ses sauvegardes sont conservées pendant sept jours. Lorsque le droit à l'effacement s'applique,
-nous supprimons les messages de Gmail et de Proton et demandons à Resend de supprimer les réponses et les journaux
-d'envoi qu'il conserve encore (seul son support peut le faire). Si nous devons garder certaines données, nous vous
-préciserons lesquelles et pourquoi.
+**Combien de temps nous les conservons.** Nous conservons la conversation dans Gmail (et dans le logiciel de messagerie
+de notre ordinateur, synchronisé avec Gmail) et la copie dans Proton pendant un an au maximum à compter du dernier
+message de la conversation, sauf si nous devons les conserver plus longtemps pour traiter une réclamation. Nous
+effectuons un nettoyage tous les trois mois et, à chacun, nous supprimons ce qui atteindrait un an avant le suivant. Si
+nous cessons d'utiliser l'un de ces services, nous supprimons ce qu'il contient. Si vous nous demandez de supprimer vos
+messages plus tôt et que le droit à l'effacement s'applique, nous les supprimons de tous ces services. Si nous devons
+garder certaines données, nous vous préciserons lesquelles et pourquoi.
+
+Jusqu'au 20 novembre 2026, la présente politique indiquait que nous envoyions les réponses par Brevo (Sendinblue SAS,
+France) puis, du 20 novembre au 4 décembre 2026, par Resend (Plus Five Five, Inc., États-Unis). Aucun des deux n'a servi
+à envoyer une réponse à une personne qui nous avait écrit, seulement des e-mails de test du titulaire. Nous n'utilisons
+plus ni l'un ni l'autre pour l'e-mail d'assistance, nous avons supprimé ce que Brevo conservait et nous avons fermé
+notre compte Brevo.
 
 Si vous signalez une suggestion de l'IA (« Signaler cette suggestion », dans « Palette »), l'application ouvre votre
 application de messagerie avec un message déjà rédigé à l'adresse inklab@mainshai.com : le motif que vous choisissez, la
@@ -374,14 +367,9 @@ l'adresse utilisée par l'application jusqu'à la version 0.6.2) depuis le servi
 
 | Prestataire | Pour quoi faire | Où |
 |---|---|---|
-| Cloudflare, Inc. | Recevoir et transférer l'e-mail d'assistance ; journal technique du transfert | États-Unis |
+| Cloudflare, Inc. | Recevoir et transférer l'e-mail d'assistance, envoyer les réponses ; journal technique des transferts et des envois | États-Unis |
 | Google Ireland Limited (Gmail) | Boîte aux lettres de l'e-mail d'assistance | Irlande ; Google LLC peut traiter des données aux États-Unis |
 | Proton AG | Copie de sauvegarde de l'e-mail reçu | Suisse |
-| Plus Five Five, Inc. (Resend) | Envoyer les réponses ; copie de chaque réponse et son journal d'envoi pendant 30 jours à compter de l'envoi (ses sauvegardes sont conservées sept jours) ; aucun suivi des ouvertures ni des clics | États-Unis (les e-mails partent d'Irlande) |
-| Sendinblue SAS (Brevo), RCS Paris 498 019 298 | Jusqu'au 20 novembre 2026, service d'envoi prévu ; n'a envoyé que des e-mails de test du titulaire, dont il supprime automatiquement le journal douze mois après chaque envoi, la suppression pouvant prendre jusqu'à un jour de plus | UE (France) |
-
-Resend traite les réponses en tant que sous-traitant, dans le cadre de l'accord de traitement des données (art. 28 du
-RGPD) qui s'applique à tous ses comptes (https://resend.com/legal/dpa).
 
 Si vous partagez l'historique des erreurs avec une autre personne ou un autre service, seul ce destinataire le reçoit.
 Si vous notez l'application dans la boutique, c'est **Google** ou **Apple** qui reçoit directement votre note et votre
@@ -395,12 +383,7 @@ Pour l'e-mail d'assistance, Cloudflare et Google peuvent traiter des données au
 LLC adhèrent au cadre de protection des données UE-États-Unis, le Data Privacy Framework (décision d'adéquation de la
 Commission européenne du 10 juillet 2023) ; l'accord de traitement des données de Cloudflare comprend en outre des
 clauses contractuelles types. Proton est établie en Suisse, pays bénéficiant d'une décision d'adéquation de la
-Commission européenne. Resend (Plus Five Five, Inc.) conserve les réponses et leur journal aux États-Unis, même si
-l'envoi part d'Irlande ; ce transfert repose sur l'adhésion de Resend au cadre de protection des données UE-États-Unis
-et sur les clauses contractuelles types de la Commission européenne (module 2) intégrées à son accord de traitement des
-données (https://resend.com/legal/dpa) ; vous pouvez aussi nous demander des informations à l'adresse de contact. Brevo,
-le service d'envoi prévu jusqu'au 20 novembre 2026, est une entreprise française et, selon sa documentation,
-héberge les données dans l'Union européenne. En dehors de l'e-mail d'assistance, le développeur n'effectue aucun transfert de données. Si vous utilisez
+Commission européenne. En dehors de l'e-mail d'assistance, le développeur n'effectue aucun transfert de données. Si vous utilisez
 l'IA avec OpenRouter, la requête est adressée au fournisseur que vous choisissez, qui peut la traiter dans d'autres
 régions et selon ses propres conditions. Google peut traiter les diagnostics de ML Kit dans d'autres pays, selon ses
 propres conditions. La boutique où vous notez l'application (Google Play ou l'App Store) peut traiter votre note et
@@ -423,11 +406,11 @@ conditions.
   erreurs », que vous effaciez les données de l'application ou que vous la désinstalliez. Comme il ne dépasse jamais
   environ 200 Ko plus un fichier précédent, les entrées les plus anciennes sont supprimées au fur et à mesure.
 - **E-mails d'assistance, retours et historiques des erreurs que vous nous envoyez :** comme expliqué dans « Si vous
-  nous écrivez » : au maximum un an à compter du dernier message de la conversation dans Gmail et dans la copie Proton,
-  avec un nettoyage tous les trois mois, sauf si nous devons les conserver plus longtemps pour traiter une réclamation.
-  Resend indique conserver chaque réponse et son journal d'envoi pendant 30 jours à compter de l'envoi ; ses sauvegardes
-  sont conservées pendant sept jours. Nous n'avons pas pu confirmer la durée du journal technique de Cloudflare ; sur ce
-  journal et sur ce qui reste chez Brevo, voir « Si vous nous écrivez ».
+  nous écrivez » : au maximum un an à compter du dernier message de la conversation dans Gmail (et dans le logiciel de
+  messagerie de notre ordinateur, synchronisé avec Gmail) et dans la copie Proton, avec un nettoyage tous les trois
+  mois, sauf si nous devons les conserver plus longtemps pour traiter une réclamation. Cloudflare ne conserve pas les
+  messages une fois remis ; nous pouvons consulter son journal technique des transferts et des réponses pendant 30
+  jours, et Cloudflare ne publie pas combien de temps il le conserve.
 
 ## 7. Vos droits
 

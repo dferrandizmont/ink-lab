@@ -1,7 +1,7 @@
 # Ink Lab privacy policy
 
 
-Last updated: 2026-12-01
+Last updated: 2026-12-04
 
 Courtesy translation. The [Spanish version](https://inklab.mainshai.com/es/privacy/) is the one that
 applies.
@@ -15,7 +15,7 @@ and open source, and includes no analytics of ours, ads or tracking. **If you do
 the network.** If you turn it on, on Android the on-device AI uses Google's ML Kit, which sends Google diagnostics and
 usage data (never your prompts, your colours or your photos); and if you choose OpenRouter with your own key, it sends
 exactly what is explained below. If you email us, Cloudflare forwards your message to Gmail, we keep a copy in Proton
-and we reply through Resend with open and click tracking turned off.
+and we reply through Cloudflare, with no open or click tracking.
 
 ## 1. Controller
 
@@ -252,37 +252,33 @@ you and sort out what you ask. If you exercise a data protection right, we proce
 under the GDPR (art. 6.1.c). If we need to keep a conversation for a legal claim, we do so for as long as necessary for
 our legitimate interest in establishing, exercising or defending that claim (art. 6.1.f). Do not send your API key or backups containing data you do not want to share: test data is enough to fix a bug.
 
-These providers take part along the way (Cloudflare, Google and Proton also for messages sent to
-dev@mainshai.com, the address versions up to 0.6.2 used):
+These providers take part along the way, also for messages sent to dev@mainshai.com, the address versions up to 0.6.2
+used:
 
-- **Cloudflare** (Cloudflare, Inc., United States) receives the message at our domain and forwards it at once. It does not keep the message, but it does keep a technical log of the forwarding (sender, recipient,
-  subject, date and result). It keeps it for the period its
-  service sets; we have not been able to confirm that period or the options to delete it. If you ask us to delete your data, we will also pass the request on to Cloudflare and tell you the outcome. Cloudflare also processes the email in the United States.
-- **Google** (Gmail; Google Ireland Limited) is the mailbox where we read your message, reply to you and keep the
+- **Cloudflare** (Cloudflare, Inc., United States) receives your message at our domain and forwards it straight away to
+  our mailbox, and it also sends our replies. It does not keep the messages once they are delivered, but it does keep a
+  technical log of each forwarded message and each reply (sender, recipient, subject, date, authentication checks and
+  delivery result). We can look at that log for 30 days; Cloudflare does not publish how long it keeps it or whether it
+  can be deleted sooner. If you ask us to delete your data, we will also pass the request on to Cloudflare and tell you
+  the result. Cloudflare also processes the email in the United States.
+- **Google** (Gmail; Google Ireland Limited) is the mailbox where we read your message, store our replies and keep the
   conversation. Google may also process this data in the United States.
 - **Proton** (Proton AG, Switzerland) keeps a copy of the messages we receive, as a backup. We do not reply from it.
-- **Resend** (Plus Five Five, Inc., United States) sends our replies, which go out from inklab@mainshai.com, so it
-  processes their content. It sends them from its servers in Ireland, but stores the data in the United States: a copy
-  of each reply (which may include your message, if it is quoted below) and a sending log (recipient, subject, date and
-  whether it was delivered). Resend says it keeps each reply and its sending log for 30 days after sending, and it keeps
-  backups for seven days. We have turned off open and click tracking: our replies carry no tracking image and their
-  links are not changed. Resend uses its own sub-processors (for example, Amazon Web Services for sending), in the
-  United States, listed at https://resend.com/legal/subprocessors.
 
-**Brevo, until 20 November 2026.** Until that date, this policy said that replies were sent through Brevo (Sendinblue
-SAS, trading as Brevo, France), which adds to emails an invisible image (a pixel) that records whether they are opened
-and replaces the links with its own, which record whether they are clicked. Before the switch to Resend, the holder
-used Brevo only to send test emails from inklab@mainshai.com, and no reply to anyone who wrote to us. Brevo keeps the
-log of those tests and deletes it automatically twelve months after each email is sent (deletion can take up to
-another day). We will ask Brevo to delete that history sooner and we will close the account.
+We do not add invisible images to our replies, or links that record whether you open them or click them, and, according
+to its documentation, neither does Cloudflare.
 
-**How long we keep it.** We keep the conversation in Gmail and the copy in Proton for at most one year from the last
-message in the conversation, unless we need to keep them longer to deal with a complaint or a legal claim. We run a
-clean-up every three months, and each one deletes anything that would reach one year before the next clean-up. Resend
-says it keeps each reply and its sending log for 30 days after sending, and it keeps backups for seven days. Where the
-right to erasure applies, we delete the messages from Gmail and Proton and ask Resend to delete any replies and sending
-logs it still holds (this can only be done by asking its support team). If we need to keep any data, we will explain
-what we keep and why.
+**How long we keep it.** We keep the conversation in Gmail (and in the mail program on our computer, which syncs with
+Gmail) and the copy in Proton for at most one year from the last message in the conversation, unless we need to keep
+them longer to deal with a complaint or a legal claim. We run a clean-up every three months, and each one deletes
+anything that would reach one year before the next clean-up. If we stop using any of those services, we delete whatever
+is in it. If you ask us to delete your messages sooner and the right to erasure applies, we delete them from all of
+them. If we need to keep any data, we will explain what we keep and why.
+
+Until 20 November 2026 this policy said that we sent replies through Brevo (Sendinblue SAS, France) and, from 20
+November to 4 December 2026, through Resend (Plus Five Five, Inc., United States). Neither was ever used to send a reply
+to anyone who wrote to us, only the holder's test emails. We no longer use either of them for support email, we have
+deleted what Brevo held and we have closed our Brevo account.
 
 If you report an AI suggestion ("Report this suggestion", in Palette), the app opens your email app with a message
 already written to inklab@mainshai.com: the reason you choose, the app version, the AI provider and model, the brand, the
@@ -320,14 +316,9 @@ dev@mainshai.com, the address the app used up to version 0.6.2) from the email s
 
 | Provider | What for | Where |
 |---|---|---|
-| Cloudflare, Inc. | Receiving and forwarding support email; technical forwarding log | USA |
+| Cloudflare, Inc. | Receiving and forwarding support email, sending the replies; technical log of forwarded and sent emails | USA |
 | Google Ireland Limited (Gmail) | Support email mailbox | Ireland; Google LLC may process data in the USA |
 | Proton AG | Backup copy of the email received | Switzerland |
-| Plus Five Five, Inc. (Resend) | Sending replies; copy of each reply and its sending log for 30 days after sending (it keeps backups for seven days); no open or click tracking | USA (emails are sent from Ireland) |
-| Sendinblue SAS (Brevo), RCS Paris 498 019 298 | Until 20 November 2026, the intended sending service; it only sent the holder's test emails, whose log it deletes automatically twelve months after each email is sent, although deletion can take up to one additional day | EU (France) |
-
-Resend processes the replies as a processor, under the data processing agreement (art. 28 GDPR) that applies to all its
-accounts (https://resend.com/legal/dpa).
 
 If you share the error
 log with another person or service, only that recipient receives it. If you rate the app in the store, **Google** or
@@ -339,12 +330,7 @@ you there.
 ## 5. International transfers
 For support email, Cloudflare and Google may process data in the United States. Cloudflare, Inc. and Google LLC are certified under the EU-US Data Privacy Framework (European Commission adequacy decision of 10 July 2023); Cloudflare's data
 processing agreement also includes standard contractual clauses. Proton is in Switzerland, a country with an adequacy
-decision from the European Commission. Resend (Plus Five Five, Inc.) stores the replies and their log in the United
-States, even though the emails are sent from Ireland; that transfer relies on Resend's certification under the EU-US
-Data Privacy Framework and on the European Commission's standard contractual clauses (module 2) included in its data
-processing agreement (https://resend.com/legal/dpa); you can also ask us for information at the contact email. Brevo,
-the intended sending service until 20 November 2026, is a French company and, according to its
-documentation, hosts the data in the European Union. Apart from support email, the developer makes no data transfers. If you use AI with OpenRouter, the request goes to the provider you choose, which
+decision from the European Commission. Apart from support email, the developer makes no data transfers. If you use AI with OpenRouter, the request goes to the provider you choose, which
 may process it in other regions and under its own terms. Google may process the ML Kit diagnostics in other countries,
 under its own terms. The store where you rate the app (Google Play or the App Store) may process your rating and your
 review in other countries, under its own terms. Any other service you decide to use (email, cloud, the destination of
@@ -361,11 +347,11 @@ copied text or of a shared file or image) is governed by its own terms.
   until you clear the app's data or uninstall it. The photo of the page is never kept.
 - **Error log:** on your phone, until you delete it with "Clear error log", clear the app's data or uninstall the app.
   As it never grows beyond about 200 KB plus one previous file, the oldest entries are discarded along the way.
-- **Support emails, feedback and error logs you send us:** as explained in "If you write to us": at most one year from the last
-  message in the conversation in Gmail and in the Proton copy, with a clean-up every three months, unless we need to
-  keep them longer to deal with a complaint or a legal claim. Resend says it keeps each reply and its sending
-  log for 30 days after sending, and it keeps backups for seven days. We have not been able to confirm how long
-  Cloudflare keeps its technical forwarding log; for that log and what remains at Brevo, see "If you write to us".
+- **Support emails, feedback and error logs you send us:** as explained in "If you write to us": at most one year from
+  the last message in the conversation in Gmail (and in the mail program on our computer, which syncs with Gmail) and in
+  the Proton copy, with a clean-up every three months, unless we need to keep them longer to deal with a complaint or a
+  legal claim. Cloudflare does not keep the messages once they are delivered; we can look at its technical log of
+  forwarded messages and replies for 30 days, and Cloudflare does not publish how long it keeps it.
 
 ## 7. Your rights
 

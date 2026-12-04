@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -604,6 +605,18 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // Build
   // ---------------------------------------------------------------------------
 
+  /// The room over the Title field for its floating label. Focused or filled,
+  /// the label sits half over the top border, so when the text is large it
+  /// rises above the 8 dp the page leaves there and the scroll view cuts it.
+  double _titleLabelRoom(BuildContext context) {
+    final TextStyle label = AppTypography.secondary;
+    final double height =
+        MediaQuery.textScalerOf(context).scale(label.fontSize!) *
+        (label.height ?? 1.2);
+    // The label floats at 75 % of its size, centred on the border.
+    return math.max(InkSpacing.group, height * 0.75 / 2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
@@ -652,9 +665,9 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
           child: SingleChildScrollView(
             key: ArtworkEntryPage.pageKey,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               InkSpacing.gutter,
-              InkSpacing.group,
+              _titleLabelRoom(context),
               InkSpacing.gutter,
               InkSpacing.pageBottom,
             ),

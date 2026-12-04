@@ -23,20 +23,19 @@ AppScope ideasScope({
   DateTime? today,
   VoidCallback? onOpenPalette,
   Locale locale = const Locale('en'),
-}) =>
-    AppScope.inMemory(
-      markers: diskMarkerRepository(),
-      child: MaterialApp(
-        locale: locale,
-        localizationsDelegates: testLocalizationsDelegates,
-        supportedLocales: testSupportedLocales,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        home: Scaffold(
-          body: IdeasPage(today: today, onOpenPalette: onOpenPalette),
-        ),
-      ),
-    );
+}) => AppScope.inMemory(
+  markers: diskMarkerRepository(),
+  child: MaterialApp(
+    locale: locale,
+    localizationsDelegates: testLocalizationsDelegates,
+    supportedLocales: testSupportedLocales,
+    theme: AppTheme.light(),
+    darkTheme: AppTheme.dark(),
+    home: Scaffold(
+      body: IdeasPage(today: today, onOpenPalette: onOpenPalette),
+    ),
+  ),
+);
 
 /// Pumps the ideas page inside a fresh in-memory scope.
 Future<AppScope> pumpIdeas(
@@ -71,15 +70,24 @@ Future<AppScope> pumpIdeas(
   return scope;
 }
 
+/// Scrolls the sideways row of category chips so that [chip] sits in the
+/// middle of it, clear of the faded ends: a chip under a fade takes no tap.
+Future<void> revealChip(WidgetTester tester, Finder chip) async {
+  await Scrollable.ensureVisible(tester.element(chip), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
+
 /// Brings the row of idea [id] on screen: the overview only lists the first
 /// ideas of each category, so the category's own tab is opened when needed.
 Future<void> showIdeaRow(WidgetTester tester, String id) async {
   final Finder row = find.byKey(ValueKey<String>('ideas-preset-$id'));
   if (row.evaluate().isEmpty) {
     final IdeaCategory category = IdeasEngine.byId(id)!.category;
-    await tester.tap(
-      find.byKey(ValueKey<String>('ideas-category-${category.name}')),
+    final Finder chip = find.byKey(
+      ValueKey<String>('ideas-category-${category.name}'),
     );
+    await revealChip(tester, chip);
+    await tester.tap(chip);
     await tester.pumpAndSettle();
   }
   await tester.scrollUntilVisible(

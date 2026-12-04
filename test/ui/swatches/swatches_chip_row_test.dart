@@ -8,6 +8,7 @@ import 'package:ink_lab/ui/icons/ink_icons.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/ink_chip.dart';
+import 'package:ink_lab/ui/widgets/ink_sheet.dart';
 
 import '../../support/l10n.dart';
 import '../../support/truncation.dart';
@@ -15,10 +16,10 @@ import '../../support/truncation.dart';
 // The row of filters of the Swatches page: the three chips that narrow the
 // list and the pinned chip that opens the filters sheet.
 //
-// The three chips are whole on screen at any text size: the pinned chip
-// shrinks to its icon when the row would overflow, and the row wraps when
-// even that is not enough. No chip is ever cut by the edge of the screen or
-// hidden behind the pinned one.
+// The three chips are whole on screen at any text size, and so is the
+// Filters chip, with its word: when the row would overflow, the chips wrap
+// and Filters goes with them as the last one. No chip is ever cut by the edge
+// of the screen, hidden behind the pinned one or reduced to an icon.
 
 /// The screen of the Swatches page at [width] dp, [locale] and [scale].
 Future<AppScope> pumpSwatchesRow(
@@ -168,29 +169,68 @@ void main() {
     expect(chip.label, t.swatchesFilters);
   });
 
-  testWidgets('the pinned chip shrinks to its icon when the row overflows', (
+  for (final Locale locale in testSupportedLocales) {
+    for (final double width in <double>[360, 390, 412]) {
+      for (final double scale in <double>[1.0, 1.3, 1.5, 2.0]) {
+        final String tag = '${locale.languageCode} ${width.toInt()} dp x$scale';
+        testWidgets('the Filters chip keeps its word ($tag)', (
+          WidgetTester tester,
+        ) async {
+          final AppLocalizations t = lookupAppLocalizations(locale);
+          await pumpSwatchesRow(
+            tester,
+            locale: locale,
+            width: width,
+            scale: scale,
+          );
+          final Finder chip = find.byKey(
+            const ValueKey<String>('swatches-filters'),
+          );
+          final InkChip widget = tester.widget<InkChip>(chip);
+          expect(widget.label, t.swatchesFilters, reason: tag);
+          expect(widget.icon, InkIcons.filterLines);
+          expect(
+            find.descendant(of: chip, matching: find.text(t.swatchesFilters)),
+            findsOneWidget,
+            reason: '$tag: the word is on screen',
+          );
+          final Rect rect = tester.getRect(chip);
+          expect(rect.left, greaterThanOrEqualTo(0), reason: tag);
+          expect(rect.right, lessThanOrEqualTo(width), reason: tag);
+          // The word is not cut inside its chip.
+          expect(
+            truncatedTexts(tester),
+            isNot(contains(t.swatchesFilters)),
+            reason: tag,
+          );
+          expect(tester.takeException(), isNull, reason: tag);
+        });
+      }
+    }
+  }
+
+  testWidgets('the Filters chip wraps under the chips at a large text size', (
     WidgetTester tester,
   ) async {
-    final AppLocalizations t = lookupAppLocalizations(const Locale('de'));
+    final AppLocalizations t = lookupAppLocalizations(const Locale('es'));
     await pumpSwatchesRow(
       tester,
-      locale: const Locale('de'),
+      locale: const Locale('es'),
       width: 360,
-      scale: 2.0,
+      scale: 1.5,
     );
-
-    // The word is gone: the icon and the count of the filters are left.
-    expect(find.text(t.swatchesFilters), findsNothing);
-    final InkChip chip = tester.widget<InkChip>(
-      find.byKey(const ValueKey<String>('swatches-filters')),
+    expect(find.text(t.swatchesFilters), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey<String>('swatches-filters'))),
+      isNot(
+        predicate<Rect>(
+          (Rect r) => r.overlaps(chipRect(tester, t.swatchesFavoritesOnly)),
+        ),
+      ),
     );
-    expect(chip.icon, InkIcons.filterLines);
-    expect(chip.semanticLabel, t.swatchesFilters);
-    // The chip still says what it is, for a long press.
-    expect(find.byTooltip(t.swatchesFilters), findsOneWidget);
   });
 
-  testWidgets('the count of the filters stays on the pinned chip', (
+  testWidgets('the count of the filters stays on the Filters chip', (
     WidgetTester tester,
   ) async {
     final AppLocalizations t = lookupAppLocalizations(const Locale('de'));
@@ -202,6 +242,9 @@ void main() {
     );
 
     // The Honolulu series filters the list: the chip says so.
+    final Rect before = tester.getRect(
+      find.byKey(const ValueKey<String>('swatches-filters')),
+    );
     await tester.tap(find.byKey(const ValueKey<String>('swatches-filters')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(InkChip, 'Honolulu').first);
@@ -209,10 +252,13 @@ void main() {
     await tester.tap(find.byTooltip(t.commonClose));
     await tester.pumpAndSettle();
 
-    final InkChip chip = tester.widget<InkChip>(
-      find.byKey(const ValueKey<String>('swatches-filters')),
-    );
-    expect(chip.semanticLabel, t.swatchesFiltersCount(1));
+    final Finder chip = find.byKey(const ValueKey<String>('swatches-filters'));
+    expect(tester.widget<InkChip>(chip).label, t.swatchesFiltersCount(1));
+    expect(find.text(t.swatchesFiltersCount(1)), findsOneWidget);
+    // Turning a filter on moves nothing.
+    final Rect after = tester.getRect(chip);
+    expect(after.left, moreOrLessEquals(before.left, epsilon: 1));
+    expect(after.top, moreOrLessEquals(before.top, epsilon: 1));
     expect(scope.settings.settings.ownedSeries, isNotEmpty);
   });
 
@@ -300,4 +346,86 @@ void main() {
       }
     }
   });
+
+  for (final ({double width, double scale}) env
+      in <({double width, double scale})>[
+        (width: 412, scale: 1.0),
+        (width: 360, scale: 1.5),
+        (width: 360, scale: 2.0),
+      ]) {
+    testWidgets('the Filters chip is one rect with no, one or two filters '
+        '(${env.width.toInt()} dp x${env.scale})', (WidgetTester tester) async {
+      final AppLocalizations t = lookupAppLocalizations(const Locale('de'));
+      await pumpSwatchesRow(
+        tester,
+        locale: const Locale('de'),
+        width: env.width,
+        scale: env.scale,
+      );
+      final Finder chip = find.byKey(
+        const ValueKey<String>('swatches-filters'),
+      );
+      final Rect none = tester.getRect(chip);
+      final Map<String, Rect> others = <String, Rect>{
+        for (final String label in <String>[
+          t.swatchesAllFilter,
+          t.swatchesOwnedOnly,
+          t.swatchesFavoritesOnly,
+        ])
+          label: chipRect(tester, label),
+      };
+
+      Future<void> expectSame(String what) async {
+        final Rect now = tester.getRect(chip);
+        expect(
+          now.left,
+          moreOrLessEquals(none.left, epsilon: 0.5),
+          reason: what,
+        );
+        expect(now.top, moreOrLessEquals(none.top, epsilon: 0.5), reason: what);
+        expect(
+          now.width,
+          moreOrLessEquals(none.width, epsilon: 0.5),
+          reason: what,
+        );
+        expect(
+          now.height,
+          moreOrLessEquals(none.height, epsilon: 0.5),
+          reason: what,
+        );
+        others.forEach((String label, Rect before) {
+          expect(chipRect(tester, label), before, reason: '$what: $label');
+        });
+      }
+
+      // One filter: a line.
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkChip, 'Honolulu').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(t.commonClose));
+      await tester.pumpAndSettle();
+      expect(tester.widget<InkChip>(chip).label, t.swatchesFiltersCount(1));
+      await expectSame('one filter');
+
+      // Two: the line and a pack.
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      final Finder inSheet = find.descendant(
+        of: find.byType(InkSheet),
+        matching: find.byType(InkChip),
+      );
+      await tester.tap(find.text(t.swatchesAllPacks));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(inSheet.last);
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(t.commonClose));
+      await tester.pumpAndSettle();
+      expect(tester.widget<InkChip>(chip).label, t.swatchesFiltersCount(2));
+      await expectSame('two filters');
+    });
+  }
 }

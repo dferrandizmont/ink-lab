@@ -146,6 +146,27 @@ Iterable<StretchEffect> stretches(WidgetTester tester) => tester
     .widgetList<StretchEffect>(find.byType(StretchEffect))
     .where((StretchEffect e) => e.axis == Axis.vertical);
 
+/// Centres [chip] in its sideways row, clear of the faded ends (a chip under
+/// a fade takes no tap), without moving the page.
+Future<void> _centreChip(WidgetTester tester, Finder chip) async {
+  final ScrollableState row = tester.state<ScrollableState>(
+    find
+        .ancestor(of: chip.first, matching: find.byType(Scrollable))
+        .evaluate()
+        .map((Element e) => find.byElementPredicate((Element x) => x == e))
+        .firstWhere(
+          (Finder f) =>
+              tester.state<ScrollableState>(f).axisDirection ==
+              AxisDirection.right,
+        ),
+  );
+  await row.position.ensureVisible(
+    tester.renderObject(chip.first),
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Swatches', () {
     for (final Size size in _shortSizes) {
@@ -329,8 +350,7 @@ void main() {
       );
       // Bringing the chip into view scrolls the chip row, not the list.
       final double before = _position(tester).pixels;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
+      await _centreChip(tester, chip);
       expect(_position(tester).pixels, before);
       await tester.tap(chip);
       await tester.pumpAndSettle();
@@ -354,6 +374,8 @@ void main() {
         const ValueKey<String>('ideas-category-mood'),
       );
       expect(chip, findsOneWidget);
+      // Centred in the sideways row: a chip under a fade takes no tap.
+      await _centreChip(tester, chip);
       await tester.tap(chip);
       await tester.pumpAndSettle();
       // The new list starts right under the chips, where the user is.

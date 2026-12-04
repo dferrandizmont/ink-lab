@@ -137,6 +137,8 @@ void main() {
   testWidgets('a category chip filters the list', (WidgetTester tester) async {
     await pumpIdeas(tester);
 
+    await revealChip(tester, _key('ideas-category-mood'));
+
     await tester.tap(_key('ideas-category-mood'));
     await tester.pumpAndSettle();
 

@@ -28,6 +28,7 @@ class EmptyState extends StatelessWidget {
     this.primaryAction = false,
     this.actions = const <Widget>[],
     this.scrollable = false,
+    this.maxWidth = 300,
   });
 
   /// Error variant (alert icon).
@@ -40,6 +41,7 @@ class EmptyState extends StatelessWidget {
     this.primaryAction = false,
     this.actions = const <Widget>[],
     this.scrollable = false,
+    this.maxWidth = 300,
   }) : icon = InkIcons.alertCircle,
        leading = null;
 
@@ -62,12 +64,15 @@ class EmptyState extends StatelessWidget {
   /// Enable when this state fills a bounded pane instead of a page scroll view.
   final bool scrollable;
 
+  /// Widest the column gets: 300, unless a page with large text gives it more.
+  final double maxWidth;
+
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final Widget content = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 300),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(

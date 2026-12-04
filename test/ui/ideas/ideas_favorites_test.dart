@@ -89,6 +89,7 @@ void main() {
       expect(all, greaterThan(3));
 
       // Nothing is a favourite yet: the empty state explains how.
+      await revealChip(tester, _key('ideas-category-favorites'));
       await tester.tap(_key('ideas-category-favorites'));
       await tester.pumpAndSettle();
       expect(_key('ideas-favorites-empty'), findsOneWidget);
@@ -112,6 +113,7 @@ void main() {
       expect(_rows, findsOneWidget);
 
       // "All" shows the whole list again.
+      await revealChip(tester, _key('ideas-category-all'));
       await tester.tap(_key('ideas-category-all'));
       await tester.pumpAndSettle();
       expect(_rows.evaluate().length, all);
@@ -123,6 +125,7 @@ void main() {
     (WidgetTester tester) async {
       final AppScope scope = await pumpIdeas(tester);
       await scope.ideaFavorites.toggle('one_color');
+      await revealChip(tester, _key('ideas-category-favorites'));
       await tester.tap(_key('ideas-category-favorites'));
       await tester.pumpAndSettle();
 
@@ -153,6 +156,7 @@ void main() {
       await _closeSheet(tester);
       expect(scope.ideaFavorites.recent, <String>['neon', 'one_color']);
       // Back to the overview, where the recent row is.
+      await revealChip(tester, _key('ideas-category-all'));
       await tester.tap(_key('ideas-category-all'));
       await tester.pumpAndSettle();
 
@@ -179,6 +183,7 @@ void main() {
       await _closeSheet(tester);
 
       // Filtering hides the row (it is for browsing).
+      await revealChip(tester, _key('ideas-category-mood'));
       await tester.tap(_key('ideas-category-mood'));
       await tester.pumpAndSettle();
       expect(_key('ideas-recent'), findsNothing);

@@ -630,6 +630,8 @@ class _MatchPageState extends State<MatchPage> {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
+        // Scrolls when the words are larger than the room (a large text size).
+        scrollable: true,
         title: Text(context.l10n.matchClearDialogTitle),
         content: Text(context.l10n.matchClearDialogBody),
         actions: <Widget>[
