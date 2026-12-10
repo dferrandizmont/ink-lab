@@ -10,7 +10,7 @@
 [![Contenu : CC BY-SA 4.0](https://img.shields.io/badge/Contenu-CC_BY--SA_4.0-30382F)](LICENSE-CONTENT.md)
 [![Version](https://img.shields.io/github/v/release/dferrandizmont/ink-lab?include_prereleases&label=version&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
 [![Téléchargements](https://img.shields.io/github/downloads/dferrandizmont/ink-lab/total?label=t%C3%A9l%C3%A9chargements&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Offre--moi_un_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Offre--moi_un_caf%C3%A9-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Compagnon de nuanciers et de palettes pour celles et ceux qui dessinent avec des
 marqueurs à alcool. Retrouve le code d’une couleur, découvre quel marqueur de ta

@@ -10,7 +10,7 @@
 [![Contenuti: CC BY-SA 4.0](https://img.shields.io/badge/Contenuti-CC_BY--SA_4.0-30382F)](LICENSE-CONTENT.md)
 [![Versione](https://img.shields.io/github/v/release/dferrandizmont/ink-lab?include_prereleases&label=versione&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
 [![Download](https://img.shields.io/github/downloads/dferrandizmont/ink-lab/total?label=download&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Offrimi_un_caff%C3%A8-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Offrimi_un_caff%C3%A8-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Un’app per chi disegna con pennarelli ad alcol, con campioni di colore e palette. Cerca
 il codice di un colore, scopri quale pennarello della tua collezione si avvicina di più

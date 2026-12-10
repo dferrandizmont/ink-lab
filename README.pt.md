@@ -10,7 +10,7 @@
 [![Conteúdo: CC BY-SA 4.0](https://img.shields.io/badge/Conte%C3%BAdo-CC_BY--SA_4.0-30382F)](LICENSE-CONTENT.md)
 [![Versão](https://img.shields.io/github/v/release/dferrandizmont/ink-lab?include_prereleases&label=vers%C3%A3o&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
 [![Transferências](https://img.shields.io/github/downloads/dferrandizmont/ink-lab/total?label=transfer%C3%AAncias&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Paga--me_um_caf%C3%A9-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Paga--me_um_caf%C3%A9-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Companheiro de amostras e paletas para quem desenha com marcadores de álcool. Procura o
 código de uma cor, descobre que marcador da tua coleção se aproxima mais de uma

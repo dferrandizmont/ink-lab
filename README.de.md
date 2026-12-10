@@ -10,7 +10,7 @@
 [![Inhalt: CC BY-SA 4.0](https://img.shields.io/badge/Inhalt-CC_BY--SA_4.0-30382F)](LICENSE-CONTENT.md)
 [![Version](https://img.shields.io/github/v/release/dferrandizmont/ink-lab?include_prereleases&label=Version&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
 [![Downloads](https://img.shields.io/github/downloads/dferrandizmont/ink-lab/total?label=Downloads&color=30382F)](https://github.com/dferrandizmont/ink-lab/releases)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Kauf_mir_einen_Kaffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/danielmfdev)
+[![Buy Me a Coffee](https://img.shields.io/badge/Kauf_mir_einen_Kaffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/danielmf.dev)
 
 Begleiter für Farbmuster und Paletten für alle, die mit Alkoholmarkern zeichnen. Schlage
 den Code einer Farbe nach, finde heraus, welcher Marker deiner Sammlung einem Foto am
