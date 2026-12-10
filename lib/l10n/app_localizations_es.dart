@@ -171,6 +171,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'El archivo reemplaza tus datos actuales: colección, paletas, diario, historial y ajustes. Las fotos del archivo también se restauran. Las entradas del diario que no estén en él se borran junto con sus fotos.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se omitieron $count fotos ilegibles.',
+      one: 'Se omitió una foto ilegible.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Copia restaurada, con las fotos';
 
   @override
@@ -8080,6 +8091,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get diaryDeleteConfirm => 'Borrar';
 
   @override
+  String get diaryDiscardTitle => '¿Descartar los cambios?';
+
+  @override
+  String get diaryDiscardBody =>
+      'Se perderán los cambios y las fotos que no hayas guardado.';
+
+  @override
+  String get diaryDiscardConfirm => 'Descartar';
+
+  @override
+  String get diaryKeepEditing => 'Seguir editando';
+
+  @override
   String get diaryAddedNotice => 'Añadido al diario';
 
   @override
@@ -8824,7 +8848,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Toca una zona para pintarla o borrarla. Mantén pulsado para inspeccionar su rotulador: si antes deslizas, la lupa te ayuda a apuntar. Pellizca para acercar y arrastra para mover la página.';
+      'Toca una zona para pintarla o borrarla. Mantén pulsado para inspeccionar su rotulador: si antes deslizas, la lupa te ayuda a apuntar. Pellizca para acercar y arrastra para mover la página. Si queda un hueco blanco, amplía la página y toca dentro del hueco.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

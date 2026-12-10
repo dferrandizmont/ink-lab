@@ -198,25 +198,32 @@ class _BackupSectionState extends State<BackupSection> {
   /// Builds the ZIP with the data and the diary photos and hands it to the
   /// system share sheet.
   Future<void> _saveFile() async {
+    final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     setState(() => _work = _FileWork.saving);
-    String? problem;
+    String? message;
     try {
-      final Uint8List bytes = await _archiveService.exportArchive();
+      final (:bytes, :omittedPhotos) = await _archiveService
+          .exportArchiveWithReport();
       final DateTime stamp = widget.now();
       final bool saved = await widget.fileIo.shareBackup(
         bytes,
         backupFileName(stamp),
       );
-      if (saved) await _rememberBackup(stamp);
+      if (saved) {
+        await _rememberBackup(stamp);
+        if (omittedPhotos > 0) {
+          message = l10n.settingsBackupPhotosOmitted(omittedPhotos);
+        }
+      }
     } on BackupArchiveException catch (error) {
-      problem = backupArchiveMessage(l10n, error);
+      message = backupArchiveMessage(l10n, error);
     } catch (_) {
-      problem = l10n.settingsBackupFileSaveFailed;
+      message = l10n.settingsBackupFileSaveFailed;
     }
     if (!mounted) return;
     setState(() => _work = null);
-    if (problem != null) showMessage(context, problem);
+    if (message != null && target.isCurrent) showMessage(context, message);
   }
 
   /// Stores when the backup was made. A store that fails must not turn a
@@ -232,6 +239,7 @@ class _BackupSectionState extends State<BackupSection> {
   /// Lets the user pick a backup ZIP, asks to replace the data and restores
   /// it, photos included.
   Future<void> _restoreFile() async {
+    final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     setState(() => _work = _FileWork.restoring);
     String? problem;
@@ -269,8 +277,11 @@ class _BackupSectionState extends State<BackupSection> {
       if (!confirmed || !mounted) return;
       scope.reviewPrompt?.markQuiet();
       setState(() => _work = _FileWork.restoring);
-      await _archiveService.importArchive(bytes);
-      done = l10n.settingsBackupFileRestored;
+      final int omittedPhotos = await _archiveService.importArchive(bytes);
+      done = omittedPhotos == 0
+          ? l10n.settingsBackupFileRestored
+          : '${l10n.settingsBackupImported}. '
+                '${l10n.settingsBackupPhotosOmitted(omittedPhotos)}';
     } on BackupArchiveException catch (error) {
       problem = backupArchiveMessage(l10n, error);
     } on BackupFormatException catch (error) {
@@ -286,7 +297,7 @@ class _BackupSectionState extends State<BackupSection> {
     }
     if (!mounted) return;
     setState(() => _work = null);
-    showMessage(context, problem ?? done ?? '');
+    if (target.isCurrent) showMessage(context, problem ?? done ?? '');
   }
 
   /// Whether [bytes] start like a ZIP archive.
@@ -308,13 +319,15 @@ class _BackupSectionState extends State<BackupSection> {
   );
 
   Future<void> _export(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     final String json = _service.exportJson(pretty: true);
     await Clipboard.setData(ClipboardData(text: json));
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsBackupExported);
   }
 
   Future<void> _import(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     final String? text = await showDialog<String>(
       context: context,
       builder: (BuildContext context) => const _ImportDialog(),
@@ -340,7 +353,7 @@ class _BackupSectionState extends State<BackupSection> {
     try {
       await _service.importJson(text);
     } on BackupFormatException catch (error) {
-      if (!context.mounted) return;
+      if (!context.mounted || !target.isCurrent) return;
       showMessage(
         context,
         context.l10n.settingsImportFailed(
@@ -351,11 +364,11 @@ class _BackupSectionState extends State<BackupSection> {
       );
       return;
     } catch (error) {
-      if (!context.mounted) return;
+      if (!context.mounted || !target.isCurrent) return;
       showMessage(context, context.l10n.settingsImportFailed('$error'));
       return;
     }
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsBackupImported);
   }
 

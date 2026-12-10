@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:ink_lab/core/app_version.dart';
 import 'package:ink_lab/core/line_art/line_art_engine.dart';
 import 'package:ink_lab/core/models.dart';
@@ -11,16 +12,10 @@ import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/data/page_try_draft.dart';
 
 import '../support/editable_page.dart';
+import '../support/photo_fixture.dart';
 import 'fixtures.dart';
 
-/// Bytes that look like a JPEG, so the archive takes them for a photo.
-Uint8List photoBytes([int length = 64]) => Uint8List.fromList(<int>[
-  0xFF,
-  0xD8,
-  0xFF,
-  0xE0,
-  ...List<int>.filled(length, 0),
-]);
+Uint8List photoBytes([int seed = 0]) => sampleJpeg(seed);
 
 /// A diary entry with the photos it refers to.
 ArtworkEntry entry({
@@ -76,19 +71,16 @@ String documentWith(String photo) => jsonEncode(<String, Object>{
 Uint8List archiveOf({
   String? manifest,
   String? document,
-  Map<String, List<int>> photos = const <String, List<int>>{'a.jpg': _photo},
+  Map<String, List<int>>? photos,
   Map<String, List<int>> pages = const <String, List<int>>{},
 }) => zipOf(<String, List<int>>{
   'manifest.json': utf8.encode(manifest ?? manifestJson()),
   'backup.json': utf8.encode(document ?? documentWith('a.jpg')),
-  for (final MapEntry<String, List<int>> photo in photos.entries)
+  for (final photo in (photos ?? {'a.jpg': photoBytes()}).entries)
     'photos/${photo.key}': photo.value,
   for (final MapEntry<String, List<int>> page in pages.entries)
     'pages/${page.key}': page.value,
 });
-
-/// The bytes of a photo, for the defaults above.
-const List<int> _photo = <int>[0xFF, 0xD8, 0xFF];
 
 /// The archive service of [h].
 BackupArchiveService service(Harness h) =>
@@ -104,6 +96,122 @@ Matcher refused(BackupArchiveReason reason) => throwsA(
 );
 
 void main() {
+  test('ZIP export and import strip GPS from older photos', () async {
+    final source = await harness();
+    final target = await harness();
+    final Uint8List clean = sampleJpeg();
+    final Uint8List original = jpegWithExif(clean);
+    await source.artworkDiary.save(entry(photos: ['a.jpg']));
+    source.photos.put('a.jpg', original);
+
+    final Archive exported = ZipDecoder().decodeBytes(
+      await service(source).exportArchive(),
+    );
+    expect(exported.find('photos/a.jpg')!.content, clean);
+    expect(await source.photos.read('a.jpg'), original);
+
+    await service(target).importArchive(archiveOf(photos: {'a.jpg': original}));
+    expect(await target.photos.read('a.jpg'), clean);
+  });
+
+  test(
+    'ZIP recovers photos with damaged framing on export and import',
+    () async {
+      final source = await harness();
+      final target = await harness();
+      final Uint8List jpeg = jpegWithExif(sampleJpeg());
+      final image = img.Image(width: 8, height: 8)
+        ..textData = {'GPS': 'sample'}
+        ..exif = samplePhotoExif(1);
+      final Uint8List png = img.encodePng(image);
+      final Uint8List webp = img.encodeWebP(image);
+      ByteData.sublistView(webp).setUint32(4, webp.length - 6, Endian.little);
+      final fixtures = {
+        'no-eoi.jpg': Uint8List.sublistView(jpeg, 0, jpeg.length - 2),
+        'padding.jpg': Uint8List.fromList([
+          ...jpeg.take(2),
+          0x7f,
+          ...jpegSegment(0xfe, 'GPS'.codeUnits),
+          ...jpeg.skip(2),
+        ]),
+        'no-iend.png': Uint8List.sublistView(png, 0, png.length - 12),
+        'bad-riff.webp': webp,
+      };
+      final artwork = entry(photos: fixtures.keys.toList());
+      await source.artworkDiary.save(artwork);
+      for (final photo in fixtures.entries) {
+        source.photos.put(photo.key, photo.value);
+      }
+
+      final exported = await service(source).exportArchiveWithReport();
+      expect(exported.omittedPhotos, 0);
+      final Archive zip = ZipDecoder().decodeBytes(exported.bytes);
+      final int omitted = await service(target).importArchive(
+        archiveOf(
+          document: jsonEncode({
+            'artworkDiary': [artwork.toJson()],
+          }),
+          photos: fixtures,
+        ),
+      );
+      expect(omitted, 0);
+      for (final photo in fixtures.entries) {
+        final Uint8List restored = (await target.photos.read(photo.key))!;
+        expect(restored, zip.find('photos/${photo.key}')!.content);
+        expect(restored, isNot(photo.value));
+        expect(String.fromCharCodes(restored), isNot(contains('GPS')));
+        final img.Image decoded = img.decodeImage(restored)!;
+        expect((decoded.width, decoded.height), (8, 8));
+        expect(decoded.exif, isEmpty);
+        expect(await source.photos.read(photo.key), photo.value);
+      }
+    },
+  );
+
+  test(
+    'ZIP counts an unreadable photo and leaves out its editable page',
+    () async {
+      final source = await harness();
+      final target = await harness();
+      final page = await editablePageFixture();
+      final artwork = entry(
+        photos: ['good.jpg', 'bad.jpg'],
+        paintedPhoto: 'bad.jpg',
+      );
+      final Uint8List jpeg = sampleJpeg();
+      final int scan = Iterable<int>.generate(jpeg.length - 1)
+          .firstWhere((i) => jpeg[i] == 0xff && jpeg[i + 1] == 0xda);
+      final Uint8List bad = Uint8List.sublistView(jpeg, 0, scan);
+      source.photos.put('good.jpg', photoBytes());
+      source.photos.put('bad.jpg', bad);
+      await source.artworkDiary.save(artwork, editablePage: page);
+
+      final exported = await service(source).exportArchiveWithReport();
+      expect(exported.omittedPhotos, 1);
+      final Archive zip = ZipDecoder().decodeBytes(exported.bytes);
+      expect(zip.find('photos/good.jpg'), isNotNull);
+      expect(zip.find('photos/bad.jpg'), isNull);
+      expect(zip.find('pages/bad.jpg'), isNull);
+
+      final int omitted = await service(target).importArchive(
+        archiveOf(
+          document: jsonEncode({
+            'artworkDiary': [artwork.toJson()],
+          }),
+          photos: {'good.jpg': photoBytes(), 'bad.jpg': bad},
+          pages: {'bad.jpg': await page.encode(forDiary: true)},
+        ),
+      );
+      expect(omitted, 1);
+      expect(target.photos.names, {'good.jpg'});
+      expect(target.artworkDiary.entries.single.paintedPhoto, isNull);
+      expect(
+        await target.artworkDiary.editablePageStore.read('bad.jpg'),
+        isNull,
+      );
+    },
+  );
+
   test(
     'ZIP keeps JPEGs that move between Diary, recipes and swatches',
     () async {

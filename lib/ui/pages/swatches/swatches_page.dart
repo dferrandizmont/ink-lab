@@ -384,10 +384,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
                   StreamBuilder<Set<String>>(
                     stream: _driedChanges,
                     initialData: scope.dried.ids,
-                    builder: (
-                      BuildContext context,
-                      AsyncSnapshot<Set<String>> _,
-                    ) => _buildCatalogue(context, scope, state),
+                    builder:
+                        (BuildContext context, AsyncSnapshot<Set<String>> _) =>
+                            _buildCatalogue(context, scope, state),
                   ),
         );
       },
@@ -1088,9 +1087,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
     ];
     for (final MarkerLine line in MarkerLine.values) {
       if (_selectedLines.isNotEmpty && !_selectedLines.contains(line)) continue;
-      final List<OahuSet> lineSets = OahuSet.forLine(line)
-          .where((OahuSet set) => available.contains(set.id))
-          .toList();
+      final List<OahuSet> lineSets = OahuSet.forLine(
+        line,
+      ).where((OahuSet set) => available.contains(set.id)).toList();
       final List<OahuSet> current = lineSets
           .where((OahuSet set) => !set.isLegacy)
           .toList();
@@ -1495,6 +1494,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
             MarkerColor marker,
             PhotoSource source,
           ) async {
+            final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
+              );
             final PhotoPickResult result = await _swatchPicker.pick(source);
             String? message;
             switch (result) {
@@ -1516,7 +1519,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 message = l10n.matchPickFailed;
             }
             if (context.mounted) setSheetState(() {});
-            if (message != null) {
+            if (message != null && target.isCurrent) {
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(SnackBar(content: Text(message)));
@@ -1526,8 +1529,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
           return SwatchDetailSheet(
             color: current,
             favorite: scope.settings.isFavorite(current.colorId),
-            lineLabels: MarkerBrand.fromId(current.brandId)
-                .rangeLabels(current.lines),
+            lineLabels: MarkerBrand.fromId(
+              current.brandId,
+            ).rangeLabels(current.lines),
             // Human labels only: a raw id ("decotime_base") is never shown.
             packLabels: <String>[
               for (final String id in current.sets) ?l10n.setLabel(id),
@@ -1572,6 +1576,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
             hasPhoto: photoName != null,
             photo: photoBytes,
             onSwatchPhoto: () async {
+              final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
+              );
               final MarkerColor marker = current;
               final SwatchPhotoAction? action = await showSwatchPhotoActions(
                 context,
@@ -1595,6 +1603,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
                   await scope.markerExtras.removePhoto(marker.colorId);
                   if (!context.mounted) return;
                   setSheetState(() {});
+                  if (!target.isCurrent) return;
                   messenger
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
@@ -1609,6 +1618,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 : MarkerBrand.fromId(current.brandId).label,
             showPaletteActions: current.brandId == scope.settings.brand.id,
             onSetOwnColor: () async {
+              final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
+              );
               final String? hex = await OwnColorPage.open(
                 context,
                 current,
@@ -1632,6 +1645,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               );
               if (!context.mounted) return;
               setSheetState(() {});
+              if (!target.isCurrent) return;
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -1639,6 +1653,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 );
             },
             onResetOwnColor: () async {
+              final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
+              );
               await scope.ownColors.remove(current.colorId);
               final List<MarkerColor> all = await scope.markers.loadColors(
                 MarkerBrand.fromId(current.brandId),
@@ -1655,6 +1673,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               );
               if (!context.mounted) return;
               setSheetState(() {});
+              if (!target.isCurrent) return;
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -1684,12 +1703,18 @@ class _SwatchesPageState extends State<SwatchesPage> {
               setSheetState(() {});
             },
             onCopyHex: () async {
+              final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
+              );
               await Clipboard.setData(
                 ClipboardData(text: displayHex(current.hex)),
               );
-              messenger.showSnackBar(
-                SnackBar(content: Text(l10n.swatchesHexCopied)),
-              );
+              if (target.isCurrent) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.swatchesHexCopied)),
+                );
+              }
             },
             onBlendingChain: widget.onBlendingChain == null
                 ? null
@@ -1704,12 +1729,18 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 hook(current);
                 return;
               }
-              await Clipboard.setData(ClipboardData(text: current.newCode));
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(l10n.swatchesCodeCopied(current.newCode)),
-                ),
+              final NoticeTarget target = NoticeTarget(
+                context,
+                owner: this.context,
               );
+              await Clipboard.setData(ClipboardData(text: current.newCode));
+              if (target.isCurrent) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(l10n.swatchesCodeCopied(current.newCode)),
+                  ),
+                );
+              }
             },
             scrollController: scroll,
             sheetController: sheetController,

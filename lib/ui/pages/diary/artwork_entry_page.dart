@@ -142,6 +142,13 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   late final ImagePickerService _picker =
       widget.picker ?? PlatformImagePickerService(null, 85);
 
+  // What the form started with: leaving asks first only when something
+  // differs from it. A new entry starts from its prefill (an idea's name, a
+  // palette, a painted page), which is not something the user typed.
+  late final String _baseTitle;
+  late final String _baseOnWhat;
+  late final String _baseNotes;
+
   late DateTime _date = widget.entry?.date ?? DateTime.now();
   late ArtworkStatus _status =
       widget.entry?.status ??
@@ -155,7 +162,13 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       ...paletteMarkerIds(widget.palette!),
   ];
   late String? _paletteId = widget.entry?.paletteId ?? widget.palette?.id;
+  late final DateTime _baseDate;
+  late final ArtworkStatus _baseStatus;
+  late final String? _basePaletteId;
+  late List<String> _baseMarkerIds;
   final List<_DraftPhoto> _photos = <_DraftPhoto>[];
+  List<_DraftPhoto> _basePhotos = <_DraftPhoto>[];
+  bool _shownDirty = false;
   late ArtworkEntry? _entry = widget.entry;
   _DraftPhoto? _initialPaintedPhoto;
   PageTryDraft? _editablePage;
@@ -190,15 +203,25 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         when widget.entry == null) {
       final photo = _DraftPhoto(bytes: bytes);
       _photos.add(photo);
+      _basePhotos = <_DraftPhoto>[photo];
       if (widget.initialEditablePage != null) _initialPaintedPhoto = photo;
     }
     _markerIds = _markerIds.toSet().toList();
+    _baseMarkerIds = List<String>.of(_markerIds);
+    _baseTitle = _title.text.trim();
+    _baseOnWhat = _onWhat.text.trim();
+    _baseNotes = _notes.text.trim();
+    _baseDate = _date;
+    _baseStatus = _status;
+    _basePaletteId = _paletteId;
     _detailsOpen =
         _onWhat.text.trim().isNotEmpty ||
         _notes.text.trim().isNotEmpty ||
         _paletteId != null ||
         !_isToday(_date);
     _title.addListener(_onTitleChanged);
+    _onWhat.addListener(_onTextChanged);
+    _notes.addListener(_onTextChanged);
   }
 
   @override
@@ -215,12 +238,67 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     _title
       ..removeListener(_onTitleChanged)
       ..dispose();
-    _onWhat.dispose();
-    _notes.dispose();
+    _onWhat
+      ..removeListener(_onTextChanged)
+      ..dispose();
+    _notes
+      ..removeListener(_onTextChanged)
+      ..dispose();
     super.dispose();
   }
 
   void _onTitleChanged() => setState(() {});
+
+  /// Notes and "On what" do not rebuild the page by themselves: rebuild only
+  /// when they flip whether there is something to lose.
+  void _onTextChanged() {
+    if (_hasChanges != _shownDirty) setState(() {});
+  }
+
+  /// Whether the form holds something the user would lose by leaving: any
+  /// field or photo that differs from how the form opened (or from what is
+  /// saved, when editing).
+  bool get _hasChanges {
+    if (_title.text.trim() != _baseTitle ||
+        _onWhat.text.trim() != _baseOnWhat ||
+        _notes.text.trim() != _baseNotes ||
+        _status != _baseStatus ||
+        _paletteId != _basePaletteId ||
+        !_sameDay(_date, _baseDate) ||
+        !_sameList(_markerIds, _baseMarkerIds)) {
+      return true;
+    }
+    // Stored photos load a moment after the form opens: until then the list
+    // is empty and says nothing.
+    return _photosReady && !_sameList(_photos, _basePhotos);
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static bool _sameList<T>(List<T> a, List<T> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Asks whether to throw the entry away; leaves when the user says yes.
+  Future<void> _confirmDiscard() async {
+    final NavigatorState navigator = Navigator.of(context);
+    final AppLocalizations l10n = context.l10n;
+    final bool discard = await confirmAction(
+      context,
+      title: l10n.diaryDiscardTitle,
+      body: l10n.diaryDiscardBody,
+      confirmLabel: l10n.diaryDiscardConfirm,
+      cancelLabel: l10n.diaryKeepEditing,
+    );
+    if (!discard || !mounted || _saving) return;
+    // `pop` does not ask the PopScope again.
+    navigator.pop(false);
+  }
 
   /// Reads the stored photos of the entry; a file that is gone shows no photo
   /// and is dropped when the entry is saved.
@@ -236,6 +314,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       _photos
         ..clear()
         ..addAll(loaded);
+      _basePhotos = List<_DraftPhoto>.of(loaded);
       _photosReady = true;
     });
     final ArtworkEntry? entry = _entry;
@@ -281,6 +360,15 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         final int index = _photos.indexWhere(
           (photo) => photo.name == previous.paintedPhoto,
         );
+        // The painting is already saved in the diary: the page that came back
+        // is the new starting point, not an unsaved change.
+        final List<String> added = <String>[
+          for (final String id in latest.markerIds)
+            if (!previous.markerIds.contains(id)) id,
+        ];
+        final int baseIndex = _basePhotos.indexWhere(
+          (photo) => photo.name == previous.paintedPhoto,
+        );
         if (index >= 0) {
           if (bytes == null) {
             _photos.removeAt(index);
@@ -288,12 +376,19 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
             _photos[index] = _DraftPhoto(name: name, bytes: bytes);
           }
         }
+        if (baseIndex >= 0) {
+          if (bytes == null) {
+            _basePhotos.removeAt(baseIndex);
+          } else {
+            _basePhotos[baseIndex] = index >= 0
+                ? _photos[index]
+                : _DraftPhoto(name: name, bytes: bytes);
+          }
+        }
+        _baseMarkerIds = <String>{..._baseMarkerIds, ...added}.toList();
         _entry = latest;
         _editablePage = updated;
-        _markerIds = <String>{
-          ..._markerIds,
-          ...latest.markerIds.where((id) => !previous.markerIds.contains(id)),
-        }.toList();
+        _markerIds = <String>{..._markerIds, ...added}.toList();
       });
     } finally {
       if (mounted) setState(() => _continuing = false);
@@ -382,7 +477,14 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _pickPhoto(PhotoSource source) async {
-    if (_saving || _picking || _photos.length >= ArtworkEntry.maxPhotos) return;
+    // Stored photos still loading: the list is about to be replaced, and a
+    // photo added now would be lost or go unnoticed when leaving.
+    if (!_photosReady ||
+        _saving ||
+        _picking ||
+        _photos.length >= ArtworkEntry.maxPhotos) {
+      return;
+    }
     setState(() {
       _picking = true;
       _error = null;
@@ -478,8 +580,9 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         editablePage: editablePage,
       );
     } catch (_) {
-      await ArtworkPhotoReferences.of(scope.artworkDiary.photoStore)
-          .deleteUnused(added);
+      await ArtworkPhotoReferences.of(
+        scope.artworkDiary.photoStore,
+      ).deleteUnused(added);
       if (mounted) {
         setState(() => _saving = false);
         showMessage(context, context.l10n.diarySaveFailed);
@@ -532,8 +635,9 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
-    final String date = MaterialLocalizations.of(context)
-        .formatMediumDate(_date);
+    final String date = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(_date);
     final String status = _status == ArtworkStatus.inProgress
         ? l10n.diaryStatusInProgress
         : l10n.diaryStatusFinished;
@@ -737,7 +841,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                         icon: InkIcons.camera,
                         variant: InkButtonVariant.smallSecondary,
                         expand: true,
-                        onPressed: _picking || full
+                        onPressed: !_photosReady || _picking || full
                             ? null
                             : () => _pickPhoto(PhotoSource.camera),
                       ),
@@ -750,7 +854,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                         icon: InkIcons.image,
                         variant: InkButtonVariant.smallSecondary,
                         expand: true,
-                        onPressed: _picking || full
+                        onPressed: !_photosReady || _picking || full
                             ? null
                             : () => _pickPhoto(PhotoSource.gallery),
                       ),
@@ -840,8 +944,9 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                             InkListRow(
                               key: const ValueKey<String>('diary-date'),
                               label: l10n.diaryDateLabel,
-                              value: MaterialLocalizations.of(context)
-                                  .formatMediumDate(_date),
+                              value: MaterialLocalizations.of(
+                                context,
+                              ).formatMediumDate(_date),
                               chevron: true,
                               onTap: _pickDate,
                             ),
@@ -904,8 +1009,17 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         ),
       ),
     );
+    _shownDirty = _hasChanges;
     return PopScope<bool>(
-      canPop: !_saving,
+      // Back and the arrow of the bar end here: an entry with something
+      // unsaved asks before it goes; saving never lets go. With unsaved
+      // changes the swipe back of iOS is simply blocked (it never reaches
+      // this callback), so nothing is lost.
+      canPop: !_saving && !_shownDirty,
+      onPopInvokedWithResult: (bool didPop, bool? result) {
+        if (didPop || _saving) return;
+        unawaited(_confirmDiscard());
+      },
       child: ExcludeFocus(
         excluding: _saving,
         child: AbsorbPointer(absorbing: _saving, child: page),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/palette_card_layout.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
+import 'package:ink_lab/ui/pages/palette/saved_palettes_sheet.dart';
+import 'package:ink_lab/ui/pages/settings/dialogs.dart';
 import 'package:ink_lab/ui/share/share_sink.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
@@ -48,6 +51,41 @@ Future<void> _untilFound(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Settings as the real shell hosts it: its page sits in a Scaffold that
+/// registers with a messenger of its own (the root messenger holds no
+/// Scaffold), inside a [NoticeTab] that [tabVisible] turns off.
+Future<AppScope> _pumpShellLikeSettings(
+  WidgetTester tester,
+  ShareSink sink,
+  ValueNotifier<bool> tabVisible,
+) async {
+  tester.view.physicalSize = const Size(600, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final AppScope scope = AppScope.inMemory(
+    markers: _markers(),
+    child: MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
+      theme: AppTheme.light(),
+      home: ScaffoldMessenger(
+        child: Scaffold(
+          body: NoticeTab(
+            isVisible: () => tabVisible.value,
+            child: const SizedBox.expand(
+              key: ValueKey<String>('settings-owner'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpWidget(scope);
+  await tester.pumpAndSettle();
+  return scope;
+}
+
 MarkerRepository _markers() =>
     MarkerRepository(loadAsset: (String path) => File(path).readAsStringSync());
 
@@ -82,6 +120,18 @@ Future<void> _openChart(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(_key('collection-chart'));
   await tester.pumpAndSettle();
+}
+
+class _DelayedFailureSink extends FakeShareSink {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> completion = Completer<void>();
+
+  @override
+  Future<void> shareImages(List<ShareImage> images, {String? subject}) async {
+    started.complete();
+    await completion.future;
+    throw StateError('share failed');
+  }
 }
 
 void main() {
@@ -174,6 +224,97 @@ void main() {
         PaletteCardLayout(3).height.round(),
       );
     });
+
+    for (final bool fromSettings in <bool>[false, true]) {
+      for (final String ending in <String>['open', 'closed', 'tab']) {
+        // `tab`: the owner's Settings tab is left while the share runs.
+        if (ending == 'tab' && !fromSettings) continue;
+        testWidgets(
+          'saved share failure: settings=$fromSettings sheet=$ending',
+          (tester) async {
+            final _DelayedFailureSink sink = _DelayedFailureSink();
+            final SavedPalette saved = SavedPalette(
+              id: 'p1',
+              name: 'Stored sky',
+              baseCode: 'B08',
+              baseName: 'Cotton Candy Blue',
+              mode: PaletteMode.triad,
+              paletteSize: 3,
+              createdAtEpochMs: 1,
+              colorCodes: const <String>['B08', '120', 'BV19'],
+            );
+            final ValueNotifier<bool> tabVisible = ValueNotifier<bool>(true);
+            addTearDown(tabVisible.dispose);
+            late AppScope scope;
+            if (fromSettings) {
+              scope = await _pumpShellLikeSettings(tester, sink, tabVisible);
+              await scope.savedPalettes.save(saved);
+              final BuildContext owner = tester.element(
+                find.byKey(const ValueKey<String>('settings-owner')),
+              );
+              unawaited(
+                SavedPalettesSheet.show(
+                  owner,
+                  scope: scope,
+                  brand: MarkerBrand.ohuhuOahu,
+                  shareSink: sink,
+                ),
+              );
+              await tester.pumpAndSettle();
+            } else {
+              scope = await pumpPalette(
+                tester,
+                shareSink: sink,
+                setup: (AppScope scope) => scope.savedPalettes.save(saved),
+              );
+              await openSavedPalettesSheet(tester);
+            }
+            await tapOverflowItem(
+              tester,
+              'palette-saved-menu-p1',
+              'palette-share-p1',
+              settle: false,
+            );
+            await tester.runAsync(() async {
+              for (int i = 0; i < 600 && !sink.started.isCompleted; i++) {
+                await Future<void>.delayed(const Duration(milliseconds: 50));
+                await tester.pump();
+              }
+            });
+            expect(sink.started.isCompleted, isTrue);
+            if (ending == 'closed') {
+              await tester.binding.handlePopRoute();
+              await tester.pumpAndSettle();
+            } else if (ending == 'tab') {
+              tabVisible.value = false;
+            }
+            sink.completion.complete();
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+            if (ending != 'open') {
+              expect(_key('palette-share-failed'), findsNothing);
+              expect(tester.takeException(), isNull);
+              return;
+            }
+            // The sheet is still open: the notice is on screen, above the
+            // scrim, and reachable, not just in the tree.
+            final Finder notice = _key('palette-share-failed');
+            expect(notice, findsOneWidget);
+            expect(find.text(l10n.shareFailed), findsOneWidget);
+            expect(notice.hitTestable(), findsOneWidget);
+            final Rect sheet = tester.getRect(_key('palette-saved-list'));
+            final Rect snack = tester.getRect(notice);
+            expect(snack.height, greaterThan(0));
+            expect(sheet.overlaps(snack), isTrue);
+            expect(
+              tester.getRect(find.byType(Scaffold).last).contains(snack.center),
+              isTrue,
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
 
     testWidgets('a failure shows a notice instead of crashing', (
       WidgetTester tester,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../settings/dialogs.dart';
 
 import '../../../core/models.dart';
 import '../../../core/swatch_chart_layout.dart';
@@ -53,7 +54,7 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
 
   Future<void> _share() async {
     if (_busy || widget.markers.isEmpty) return;
-    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
@@ -76,7 +77,7 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
     try {
       await shareSwatchChart(_sink, spec);
     } catch (_) {
-      if (!mounted || route?.isActive == false) return;
+      if (!target.isCurrent) return;
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(

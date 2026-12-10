@@ -19,6 +19,7 @@ import '../pages/match/match_page.dart';
 import '../pages/palette/palette_draft.dart';
 import '../pages/palette/palette_page.dart';
 import '../pages/settings/settings_page.dart';
+import '../pages/settings/dialogs.dart';
 import '../pages/swatches/swatches_page.dart';
 import '../theme/app_typography.dart';
 import '../theme/tokens.dart';
@@ -375,15 +376,18 @@ class _AppShellState extends State<AppShell> with RouteAware {
             _visited.contains(i)
                 ? KeyedSubtree(
                     key: ValueKey<String>(appDestinations[i].id),
-                    child: PrimaryScrollController(
-                      controller: _pageControllers[i],
-                      child: Builder(
-                        builder: i == _ideasIndex && widget.ideasToday != null
-                            ? (BuildContext context) => IdeasPage(
-                                today: widget.ideasToday,
-                                onOpenPalette: () => _goTo(_paletteIndex),
-                              )
-                            : appDestinations[i].builder,
+                    child: NoticeTab(
+                      isVisible: () => mounted && _selectedIndex == i,
+                      child: PrimaryScrollController(
+                        controller: _pageControllers[i],
+                        child: Builder(
+                          builder: i == _ideasIndex && widget.ideasToday != null
+                              ? (BuildContext context) => IdeasPage(
+                                  today: widget.ideasToday,
+                                  onOpenPalette: () => _goTo(_paletteIndex),
+                                )
+                              : appDestinations[i].builder,
+                        ),
                       ),
                     ),
                   )

@@ -18,12 +18,12 @@ import 'package:ink_lab/ui/theme/app_theme.dart';
 
 import '../../support/fake_backup_file_io.dart';
 import '../../support/l10n.dart';
+import '../../support/photo_fixture.dart';
 
 MarkerRepository _markers() =>
     MarkerRepository(loadAsset: (String path) => File(path).readAsStringSync());
 
-/// Bytes that look like a JPEG.
-final Uint8List _jpeg = Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 1, 2]);
+final Uint8List _jpeg = sampleJpeg();
 
 ArtworkEntry _entry(String id, List<String> photos) => ArtworkEntry(
   id: id,
@@ -248,6 +248,33 @@ void main() {
     env.io.shareGate!.complete();
     await tester.pumpAndSettle();
     expect(find.text(l10n.settingsBackupFileSaving), findsNothing);
+  });
+
+  testWidgets('reports photos omitted from a saved or restored ZIP', (
+    WidgetTester tester,
+  ) async {
+    final _Env env = await _pump(tester);
+    final Uint8List broken = Uint8List.fromList([0xff, 0xd8, 0xff]);
+    env.photos.put('bad.jpg', broken);
+    await env.scope.artworkDiary.save(_entry('old', ['bad.jpg']));
+
+    await tester.tap(_key('settings-backup-file-save'));
+    await tester.pumpAndSettle();
+    final String notice = l10n.settingsBackupPhotosOmitted(1);
+    expect(find.text(notice), findsOneWidget);
+    expect(env.io.sharedBytes, isNotNull);
+
+    env.io.pick = pickOf(_archive(photoBytes: broken));
+    await tester.tap(_key('settings-backup-file-restore'));
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog(l10n.settingsImportConfirm));
+    await tester.pumpAndSettle();
+    expect(env.scope.artworkDiary.entries.single.id, 'from-file');
+    expect(await env.photos.read('new.jpg'), isNull);
+    expect(
+      find.text('${l10n.settingsBackupImported}. $notice'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a share sheet that fails shows a clear message', (

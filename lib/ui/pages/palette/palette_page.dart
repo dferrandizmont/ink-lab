@@ -63,6 +63,7 @@ import 'palette_result_header.dart';
 import 'palette_roles.dart';
 import 'palette_save_name_dialog.dart';
 import 'palette_suggestion_row.dart';
+import 'palette_toast.dart';
 import 'palette_type_fields.dart';
 import 'palette_vision_sheet.dart';
 
@@ -401,7 +402,21 @@ class _PalettePageState extends State<PalettePage> {
 
   /// Invalidates scheduled snack bars when an action supersedes them.
   int _snackGeneration = 0;
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoSnack;
+
+  /// The notice of this page on screen (see [_showToast]). The page draws it
+  /// itself, over everything else, so that every layout keeps it in view.
+  PaletteToast? _toast;
+  Timer? _toastTimer;
+
+  /// A screen reader is on: a notice with an action waits for the user.
+  bool _screenReader = false;
+  int _toastId = 0;
+
+  /// The snack bar of the app that was on screen when the notice came, to tell
+  /// it from one that comes after. Told by identity: two can share a key (the
+  /// Save notice always does), and the messenger gives each its own widget.
+  Widget? _foreignSnack;
+  final GlobalKey _toastLayerKey = GlobalKey(debugLabel: 'palette-toast-layer');
   // These keys only measure Save for the notice margin. Keep an anchor per
   // layout: reparenting the button between the stacked and split lists can
   // leave stale semantics geometry when this tab is hidden during rotation.
@@ -443,8 +458,16 @@ class _PalettePageState extends State<PalettePage> {
     if (_tabVisible && !visible) {
       _notice = null;
       ++_snackGeneration;
+      _clearToast();
     }
     _tabVisible = visible;
+    // A screen reader turned on or off while a notice is up keeps or lets go
+    // of its timer.
+    final bool reader = MediaQuery.accessibleNavigationOf(context);
+    if (reader != _screenReader) {
+      _screenReader = reader;
+      _syncToastTimer();
+    }
     final scope = _scopeOf(context);
     if (scope == null || identical(scope, _scope)) return;
     _scope = scope;
@@ -485,6 +508,7 @@ class _PalettePageState extends State<PalettePage> {
     paletteDraft.removeListener(_onDraftChanged);
     paletteBaseDraft.removeListener(_onBaseDraftChanged);
     paletteSavedDraft.removeListener(_onSavedDraftChanged);
+    _toastTimer?.cancel();
     _settingsSubscription?.cancel();
     _savedSubscription?.cancel();
     _ownColorsSubscription?.cancel();
@@ -806,8 +830,9 @@ class _PalettePageState extends State<PalettePage> {
   static const EdgeInsetsDirectional _undoSnackPadding =
       EdgeInsetsDirectional.only(start: InkSpacing.cardH, end: InkSpacing.s4);
 
-  /// Finds the lowest gap that leaves the visible controls reachable.
-  EdgeInsets _snackMargin(
+  /// Finds how high over the bottom of the page the notice goes to leave the
+  /// visible controls reachable: the lowest place that covers nothing.
+  double _noticeBottom(
     String Function(AppLocalizations) message, {
     required bool hasUndo,
   }) {
@@ -816,18 +841,21 @@ class _PalettePageState extends State<PalettePage> {
         InkSpacing.pageBottomOf(context) +
         InkSpacing.buttonGap;
 
-    EdgeInsets margin(double bottom) => EdgeInsets.fromLTRB(
-      InkSpacing.pageMargin,
-      0,
-      InkSpacing.pageMargin,
-      bottom,
-    );
+    // [bottom] is a gap over the bottom edge of what the page shows; [lift] is
+    // what lies under that edge (a safe area) and is not for the notice.
+    double lift = 0;
+    double margin(double bottom) => lift + bottom;
 
-    final BuildContext scaffoldContext = Scaffold.of(context).context;
-    final RenderObject? scaffold = scaffoldContext.findRenderObject();
-    if (scaffold is! RenderBox || !scaffold.hasSize) {
-      return margin(defaultBottom);
+    // The layer the notice is drawn in covers the body of the page.
+    final BuildContext? scaffoldContext = _toastLayerKey.currentContext;
+    final RenderObject? scaffold = scaffoldContext?.findRenderObject();
+    if (scaffoldContext == null ||
+        scaffold is! RenderBox ||
+        !scaffold.hasSize) {
+      return defaultBottom;
     }
+    final MediaQueryData media = MediaQuery.of(scaffoldContext);
+    lift = media.padding.bottom;
 
     Rect? boundsOf(GlobalKey key) {
       final RenderObject? box = key.currentContext?.findRenderObject();
@@ -852,25 +880,80 @@ class _PalettePageState extends State<PalettePage> {
     );
     final Rect? actions =
         boundsOf(_splitActionsKey) ?? boundsOf(_stackedActionsKey);
-    final List<Rect> zones = <Rect>[
-      for (final Rect? rect in <Rect?>[
-        actions,
-        boundsOf(_paintOrderHeaderKey),
-        boundsOf(_variationsKey),
+    // The widgets of [T] on screen, as one rectangle. The palette rows and
+    // the title of the result hold tooltips and menus: they stay free of
+    // GlobalKeys, which would reparent them as the list moves them.
+    Rect? boundsOfAll<T extends Widget>() {
+      Rect? union;
+      void visit(Element element) {
+        if (element.widget is T) {
+          final RenderObject? box = element.renderObject;
+          if (box is RenderBox && box.attached && box.hasSize) {
+            final Rect rect =
+                box.localToGlobal(Offset.zero, ancestor: scaffold) & box.size;
+            if (rect.isFinite && !rect.isEmpty) {
+              union = union?.expandToInclude(rect) ?? rect;
+            }
+          }
+          return;
+        }
+        element.visitChildren(visit);
+      }
+
+      (_viewportKey.currentContext as Element?)?.visitChildren(visit);
+      return union;
+    }
+
+    final Rect? resultHeader = boundsOfAll<PaletteResultHeader>();
+    Rect? foreignSnack;
+    final RenderObject? snackBox = _currentSnackBar()?.renderObject;
+    if (snackBox is RenderBox && snackBox.attached && snackBox.hasSize) {
+      foreignSnack =
+          snackBox.localToGlobal(Offset.zero, ancestor: scaffold) &
+          snackBox.size;
+    }
+    // What the notice must not cover, with how much it matters when it has
+    // no other choice: the buttons first, then the rows and their locks.
+    final List<(Rect, double)> zones = <(Rect, double)>[
+      for (final (Rect?, double) zone in <(Rect?, double)>[
+        (actions, 4),
+        (boundsOf(_paintOrderHeaderKey), 3),
+        (boundsOf(_variationsKey), 3),
+        (resultHeader, 3),
+        // The fields above the result: type, base and size.
+        (boundsOfAll<PaletteTypeFields>(), 3),
+        (boundsOfAll<PaletteBaseAndSize>(), 3),
+        (boundsOfAll<PaletteSuggestionRow>(), 1),
+        // A snack bar of the app on screen is not for covering either.
+        (foreignSnack, 4),
       ])
-        if (rect != null && rect.overlaps(visible)) rect.intersect(visible),
+        if (zone.$1 != null && zone.$1!.overlaps(visible))
+          (zone.$1!.intersect(visible), zone.$2),
     ];
     if (zones.isEmpty) return margin(defaultBottom);
 
+    // With the title of the result on screen, what lies above it (the type
+    // and base fields) is not the place for the notice: the lowest free place
+    // is then the palette strip, which nothing there can be tapped on. This
+    // only holds while the notice fits under the title; the top of what is
+    // visible is the one hard limit.
+    final double preferredFloor =
+        resultHeader != null &&
+            resultHeader.bottom > visible.top &&
+            resultHeader.top < visible.bottom
+        ? resultHeader.bottom
+        : visible.top;
+
     // Scaffold positions a floating snack above the navigation bar or bottom
     // safe area. Use that anchor to express a Scaffold coordinate as a margin.
-    final MediaQueryData media = MediaQuery.of(scaffoldContext);
     final double anchor = math.min(
       viewport.bottom,
-      scaffold.size.height - media.viewPadding.bottom,
+      scaffold.size.height - media.padding.bottom,
     );
-    double above(Rect rect) =>
-        math.max(0, anchor - rect.top + InkSpacing.buttonGap);
+    lift = scaffold.size.height - anchor;
+    double above(Rect rect, double gap) => math.max(0, anchor - rect.top + gap);
+    double below(Rect rect, double height, double gap) =>
+        anchor - (rect.bottom + gap + height);
 
     // A visible snack can rebuild in another language while keeping its
     // margin. Reserve space for the tallest message and button combination.
@@ -888,32 +971,75 @@ class _PalettePageState extends State<PalettePage> {
         ),
       );
     }
-    final List<double> candidates = <double>[
+    // Where it could go: the usual gap, the edge of the safe area and the
+    // spot right over and right under each zone, a gap away from it or, when
+    // that does not fit, touching it.
+    List<double> placesWith(double gap) => <double>[
       defaultBottom,
-      for (final Rect rect in zones) above(rect),
-    ]..sort();
-    for (final double bottom in candidates) {
+      InkSpacing.buttonGap,
+      for (final (Rect rect, double _) in zones) ...<double>[
+        above(rect, gap),
+        below(rect, height, gap),
+      ],
+    ].where((double bottom) => bottom >= 0).toList();
+    final List<List<double>> tiers = <List<double>>[
+      placesWith(InkSpacing.buttonGap),
+      placesWith(0),
+    ];
+    // What covering [bottom] costs; infinite when it does not fit under
+    // [limit].
+    double cost(double bottom, double limit) {
       final double lower = anchor - bottom;
       final double upper = lower - height;
-      if (upper >= visible.top &&
-          !zones.any((Rect rect) => upper < rect.bottom && lower > rect.top)) {
-        return margin(bottom);
+      if (upper < limit) return double.infinity;
+      double total = 0;
+      for (final (Rect rect, double weight) in zones) {
+        total +=
+            weight *
+            math.max(
+              0,
+              math.min(lower, rect.bottom) - math.max(upper, rect.top),
+            );
+      }
+      return total;
+    }
+
+    // The free place nearest to the usual gap (the lower of two as near).
+    double? freePlace(double limit) {
+      for (final List<double> places in tiers) {
+        double? free;
+        for (final double bottom in places) {
+          if (cost(bottom, limit) != 0) continue;
+          final double away = (bottom - defaultBottom).abs();
+          if (free == null ||
+              away < (free - defaultBottom).abs() ||
+              (away == (free - defaultBottom).abs() && bottom < free)) {
+            free = bottom;
+          }
+        }
+        if (free != null) return free;
+      }
+      return null;
+    }
+
+    final double? free =
+        freePlace(preferredFloor) ??
+        (preferredFloor > visible.top ? freePlace(visible.top) : null);
+    if (free != null) return margin(free);
+    // None is free (a short window, a long palette): cover the least, the
+    // rows before the buttons, and at the same cost the lowest place.
+    final double top = math.max(0, anchor - visible.top - height);
+    double best = defaultBottom;
+    double bestCost = cost(defaultBottom, visible.top);
+    for (final double bottom in <double>[...tiers[1], top]) {
+      final double current = cost(bottom, visible.top);
+      if (current.isFinite &&
+          (current < bestCost || (current == bestCost && bottom < best))) {
+        best = bottom;
+        bestCost = current;
       }
     }
-
-    bool startsInLowerHalf(Rect rect) =>
-        rect.overlaps(visible) &&
-        rect.top >= math.max(visible.top, scaffold.size.height / 2);
-
-    if (actions != null && startsInLowerHalf(actions)) {
-      return margin(above(actions));
-    }
-    final Rect? save =
-        boundsOf(_splitSaveSlotKey) ?? boundsOf(_stackedSaveSlotKey);
-    if (save != null && startsInLowerHalf(save)) {
-      return margin(math.max(defaultBottom, above(save)));
-    }
-    return margin(defaultBottom);
+    return margin(best);
   }
 
   double _snackHeight(
@@ -1011,72 +1137,128 @@ class _PalettePageState extends State<PalettePage> {
     final WidgetsBinding binding = WidgetsBinding.instance;
     binding.addPostFrameCallback((_) {
       if (!mounted || !_tabVisible || generation != _snackGeneration) return;
-      // Another route covers the page: the notice would wait in the shared
-      // messenger and show up over whatever is in front.
+      // Another route covers the page: the notice would show up under it.
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-      final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-        context,
-      );
-      if (messenger == null) return;
-      final bool hasUndo = previous != null;
-      // Removed at once, not hidden: the new notice is then the current one,
-      // so [_dropUndo] always closes the notice it holds.
-      messenger.removeCurrentSnackBar();
-      final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> snack =
-          messenger.showSnackBar(
-            SnackBar(
-              key: ValueKey<String>(key),
-              duration: InkMotion.undoSnack,
-              behavior: SnackBarBehavior.floating,
-              margin: _snackMargin(message, hasUndo: hasUndo),
-              // Draw Undo here to keep the app's button shape.
-              padding: hasUndo ? _undoSnackPadding : null,
-              content: Builder(
-                builder: (BuildContext context) {
-                  final Text text = Text(message(context.l10n));
-                  if (previous == null) return text;
-                  return Row(
-                    children: <Widget>[
-                      Expanded(child: text),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: InkColors.of(context).pale,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: InkRadii.controlRadius,
-                          ),
-                        ),
-                        onPressed: () {
-                          messenger.hideCurrentSnackBar();
-                          if (!mounted) return;
-                          setState(() => previous.restore(this));
-                        },
-                        child: Text(context.l10n.paletteUndoButton),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          );
-      if (!hasUndo) return;
-      _undoSnack = snack;
-      snack.closed.whenComplete(() {
-        if (identical(_undoSnack, snack)) _undoSnack = null;
-      });
+      _showToast(key, message, previous);
     });
     // A brand notice can be requested without changing the palette.
     binding.ensureVisualUpdate();
   }
 
-  /// Takes the Undo snack bar down: what it would
+  /// Shows the notice over the page, where it covers the least (see
+  /// [_noticeBottom]), in place of the one that was there. The page draws it
+  /// itself: a snack bar keeps the margin it was shown with, and one placed
+  /// for a tall window sits off screen after a turn to landscape. Here every
+  /// layout keeps it inside the page. It stays as long as a snack bar does,
+  /// turn or not.
+  void _showToast(
+    String key,
+    String Function(AppLocalizations) message,
+    _PaletteSnapshot? previous,
+  ) {
+    if (_toastLayerKey.currentContext == null) return;
+    final int id = ++_toastId;
+    _foreignSnack = _currentSnackBar()?.widget;
+    _watchForeignSnack(id);
+    final PaletteToast toast = PaletteToast(
+      id: id,
+      noticeKey: key,
+      message: message,
+      bottom: _noticeBottom(message, hasUndo: previous != null),
+      onDismiss: () {
+        if (_toast?.id == id) _clearToast();
+      },
+      onUndo: previous == null
+          ? null
+          : () {
+              // Only the notice on screen undoes anything: not one leaving,
+              // nor one that a change of the collection took down.
+              if (!mounted || _toast?.id != id) return;
+              _hideToast();
+              setState(() => previous.restore(this));
+            },
+    );
+    setState(() => _toast = toast);
+    _toastTimer?.cancel();
+    _syncToastTimer();
+  }
+
+  /// Gives the notice its six seconds, from now, unless a screen reader is on
+  /// and the notice has an action: as with a snack bar it then waits to be
+  /// used or dismissed. Turning the reader off starts the six seconds.
+  void _syncToastTimer() {
+    final PaletteToast? toast = _toast;
+    if (toast == null) return;
+    if (toast.onUndo != null && _screenReader) {
+      _toastTimer?.cancel();
+      _toastTimer = null;
+      return;
+    }
+    if (_toastTimer?.isActive ?? false) return;
+    _toastTimer = Timer(InkMotion.undoSnack, () {
+      if (_toast?.id == toast.id) _hideToast();
+    });
+  }
+
+  /// Takes the notice down, with its exit.
+  void _hideToast() {
+    if (_toast == null) return;
+    _toastTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _toast = null);
+  }
+
+  /// Takes the notice away at once, for a change that rebuilds anyway.
+  void _clearToast() {
+    _toastTimer?.cancel();
+    _toast = null;
+  }
+
+  /// A snack bar of the app that comes while the notice is up takes its place,
+  /// as it did when both were snack bars: two would fight for the same
+  /// corner and the later one is the one being read. Nothing tells the page
+  /// when the messenger shows one, so after each frame the notice is up the
+  /// page looks; no frame, no look.
+  void _watchForeignSnack(int id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Only the chain of the notice on screen goes on; those of the ones it
+      // replaced end here.
+      if (!mounted || _toast?.id != id) return;
+      final Widget? current = _currentSnackBar()?.widget;
+      if (current != null && !identical(current, _foreignSnack)) {
+        _hideToast();
+        return;
+      }
+      _watchForeignSnack(id);
+    });
+  }
+
+  /// The snack bar of the app on screen now, if any. It lives in a slot of
+  /// the Scaffold next to the body, so the body (all the pages) is skipped.
+  Element? _currentSnackBar() {
+    final BuildContext? scaffold = Scaffold.maybeOf(context)?.context;
+    if (scaffold == null) return null;
+    Element? found;
+    void visit(Element element) {
+      if (found != null) return;
+      final Widget widget = element.widget;
+      if (widget is SnackBar) {
+        found = element;
+        return;
+      }
+      if (widget is LayoutId && widget.id.toString().endsWith('.body')) return;
+      element.visitChildren(visit);
+    }
+
+    (scaffold as Element).visitChildren(visit);
+    return found;
+  }
+
+  /// Takes the notice down when it offers an Undo: what it would
   /// bring back no longer fits the collection (see [_reload]).
   void _dropUndo() {
     ++_snackGeneration;
-    final ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? snack =
-        _undoSnack;
-    if (snack == null) return;
-    _undoSnack = null;
-    snack.close();
+    if (_toast?.onUndo != null) _hideToast();
   }
 
   /// Whether the palette on screen may be replaced, asking first when the
@@ -1936,21 +2118,29 @@ class _PalettePageState extends State<PalettePage> {
         _photoError ?? (emptyCollectionStateVisible ? null : _errorMessage());
     final bool hasResult = _suggestions.isNotEmpty;
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool split = InkLayout.isSplit(constraints.biggest);
-        return InkReadableWidth(
-          maxWidth: split ? InkLayout.wideWidth : InkLayout.readableWidth,
-          child: _buildBody(
-            context,
-            scope,
-            split: split,
-            customMode: customMode,
-            error: error,
-            hasResult: hasResult,
-          ),
-        );
-      },
+    // The notice floats over the whole page and moves nothing.
+    return Stack(
+      key: _toastLayerKey,
+      fit: StackFit.expand,
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool split = InkLayout.isSplit(constraints.biggest);
+            return InkReadableWidth(
+              maxWidth: split ? InkLayout.wideWidth : InkLayout.readableWidth,
+              child: _buildBody(
+                context,
+                scope,
+                split: split,
+                customMode: customMode,
+                error: error,
+                hasResult: hasResult,
+              ),
+            );
+          },
+        ),
+        PaletteToastLayer(toast: _toast, visible: _tabVisible),
+      ],
     );
   }
 

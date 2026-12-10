@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'artwork_photo_store.dart';
+import 'photo_metadata.dart';
 import 'brand_scoping.dart';
 import 'color_id_set_repository.dart';
 import 'data_exceptions.dart';
@@ -256,11 +257,18 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     if (scoped == null ||
         bytes.isEmpty ||
         bytes.length > MarkerExtrasRepository.maxPhotoBytes ||
-        !looksLikePhotoBytes(bytes)) {
+        !(looksLikePhotoBytes(bytes) || looksLikeHeif(bytes))) {
       return false;
     }
-    final String name = _newName(bytes);
-    await _photos.restore(name, bytes);
+    final Uint8List clean;
+    try {
+      clean = await stripPhotoMetadata(bytes);
+    } on FormatException {
+      return false;
+    }
+    if (clean.length > MarkerExtrasRepository.maxPhotoBytes) return false;
+    final String name = _newName(clean);
+    await _photos.restore(name, clean);
     final String? previous = _photoNames[scoped];
     try {
       await _persistMap(

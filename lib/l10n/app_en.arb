@@ -50,6 +50,14 @@
   "settingsBackupFileSaving": "Packing your data and photos…",
   "settingsBackupFileRestoring": "Restoring your backup…",
   "settingsRestoreConfirmBody": "The file replaces your current data: collection, palettes, diary, history and settings. The photos in the file are restored too. Diary entries that are not in it are deleted along with their photos.",
+  "settingsBackupPhotosOmitted": "{count, plural, one{One unreadable photo was skipped.} other{{count} unreadable photos were skipped.}}",
+  "@settingsBackupPhotosOmitted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsBackupFileRestored": "Backup restored, photos included",
   "settingsBackupFileSaveFailed": "The backup file could not be created.",
   "settingsBackupFileReadFailed": "The file could not be read.",
@@ -3387,6 +3395,10 @@
   "diaryDeleteTitle": "Delete this entry?",
   "diaryDeleteBody": "The entry and its photos are removed from this phone. This cannot be undone.",
   "diaryDeleteConfirm": "Delete",
+  "diaryDiscardTitle": "Discard changes?",
+  "diaryDiscardBody": "Your unsaved changes and photos will be lost.",
+  "diaryDiscardConfirm": "Discard",
+  "diaryKeepEditing": "Keep editing",
   "diaryAddedNotice": "Added to the diary",
   "diaryStatsArtworks": "{count, plural, =1{1 artwork} other{{count} artworks}}",
   "@diaryStatsArtworks": {
@@ -3791,7 +3803,7 @@
   "pageTryPhotoDiscarded": "The photo was discarded when you left the page.",
   "pageTryHint": "Tap to paint or erase. Press and hold to inspect the marker of a zone.",
   "pageTryHelp": "Help",
-  "pageTryHelpGestures": "Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.",
+  "pageTryHelpGestures": "Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page. If a white gap is left, zoom in and tap inside the gap.",
   "pageTryCanvasSemantics": "Page to paint: {zones, plural, =1{1 zone} other{{zones} zones}}",
   "@pageTryCanvasSemantics": {
     "placeholders": {

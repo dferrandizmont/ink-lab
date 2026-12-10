@@ -9,6 +9,7 @@ import 'artwork_photo_store.dart';
 import 'backup_service.dart';
 import 'data_exceptions.dart';
 import 'page_try_draft.dart';
+import 'photo_metadata.dart';
 
 /// Export and import of the user data as a ZIP file that carries the artwork
 /// diary photos and editable pages with it.
@@ -102,7 +103,12 @@ final class BackupArchiveService {
   static const String photosFolder = 'photos';
   static const String pagesFolder = 'pages';
 
-  /// The archive with the backup document, the diary photos and a manifest.
+  /// The ZIP bytes for callers that do not need the omission count.
+  Future<Uint8List> exportArchive() async =>
+      (await exportArchiveWithReport()).bytes;
+
+  /// The archive with the backup document, the diary photos and a manifest,
+  /// with the count of photos that could not be sanitized.
   ///
   /// The photos are the ones the diary entries refer to and that are still on
   /// the device: a photo whose file is missing is left out, so the archive is
@@ -111,7 +117,8 @@ final class BackupArchiveService {
   /// Throws a [BackupArchiveException] when the diary holds more photos than
   /// an archive may carry: an archive this build cannot read back is not
   /// worth writing.
-  Future<Uint8List> exportArchive() async {
+  Future<({Uint8List bytes, int omittedPhotos})>
+  exportArchiveWithReport() async {
     final List<ArtworkEntry> entries = backup.artworkDiary.entries;
     final Set<String> photoNames = _photoNames(entries);
     final String document = backup.exportJson();
@@ -150,10 +157,16 @@ final class BackupArchiveService {
 
     add(backupEntryName, utf8.encode(document));
     final foundPhotos = <String>{};
+    int omittedPhotos = 0;
     for (final String name in photoNames.where(isSafePhotoName)) {
       final Uint8List? bytes = await photos.read(name);
       if (bytes == null) continue;
-      add('$photosFolder/$name', bytes);
+      final Uint8List? clean = await _cleanPhoto(bytes);
+      if (clean == null) {
+        omittedPhotos++;
+        continue;
+      }
+      add('$photosFolder/$name', clean);
       foundPhotos.add(name);
     }
     final pageNames = <String>{
@@ -183,7 +196,7 @@ final class BackupArchiveService {
         reason: BackupArchiveReason.tooLarge,
       );
     }
-    return encoded;
+    return (bytes: encoded, omittedPhotos: omittedPhotos);
   }
 
   /// Restores the data of [bytes], the diary photos included.
@@ -200,39 +213,49 @@ final class BackupArchiveService {
   ///
   /// Throws a [BackupArchiveException] for anything that is not a readable
   /// archive of this format.
-  Future<void> importArchive(Uint8List bytes) async {
+  /// Returns the number of referenced photos that could not be sanitized.
+  Future<int> importArchive(Uint8List bytes) async {
     final _ArchiveContents contents = _readArchive(bytes);
     final wanted = _readDocument(contents.backupJson);
-    final files = <_BackupFile>[];
-    final acceptedPages = <String>{};
-    for (final photo in contents.photos.entries) {
-      if (wanted.photos?.contains(photo.key) ?? false) {
-        files.add((store: photos, name: photo.key, bytes: photo.value));
-      }
-    }
-    for (final page in contents.pages.entries) {
-      if (await PageTryDraft.isLegacyIpd2Page(page.value)) continue;
-      if (!await _isEditablePage(page.value)) {
-        throw BackupArchiveException(
-          'the editable page "${page.key}" is unreadable',
-          reason: BackupArchiveReason.unsupportedFormat,
-          field: '$pagesFolder/${page.key}',
-        );
-      }
-      if (wanted.pages.contains(page.key) &&
-          contents.photos.containsKey(page.key)) {
-        acceptedPages.add(page.key);
-        files.add((
-          store: backup.artworkDiary.editablePageStore,
-          name: page.key,
-          bytes: page.value,
-        ));
-      }
-    }
     final references = ArtworkPhotoReferences.of(
       backup.artworkDiary.photoStore,
     );
-    await references.runImport(() async {
+    return references.runImport(() async {
+      final files = <_BackupFile>[];
+      final foundPhotos = <String>{};
+      final omittedPhotos = <String>{};
+      for (final photo in contents.photos.entries) {
+        if (!(wanted.photos?.contains(photo.key) ?? false)) continue;
+        final Uint8List? clean = await _cleanPhoto(photo.value);
+        if (clean == null) {
+          omittedPhotos.add(photo.key);
+          continue;
+        }
+        foundPhotos.add(photo.key);
+        files.add((store: photos, name: photo.key, bytes: clean));
+      }
+      final acceptedPages = <String>{};
+      for (final page in contents.pages.entries) {
+        if (omittedPhotos.contains(page.key) ||
+            await PageTryDraft.isLegacyIpd2Page(page.value)) {
+          continue;
+        }
+        if (!await _isEditablePage(page.value)) {
+          throw BackupArchiveException(
+            'the editable page "${page.key}" is unreadable',
+            reason: BackupArchiveReason.unsupportedFormat,
+            field: '$pagesFolder/${page.key}',
+          );
+        }
+        if (wanted.pages.contains(page.key) && foundPhotos.contains(page.key)) {
+          acceptedPages.add(page.key);
+          files.add((
+            store: backup.artworkDiary.editablePageStore,
+            name: page.key,
+            bytes: page.value,
+          ));
+        }
+      }
       final written = await _writeFiles(files);
       try {
         await backup.importJson(
@@ -243,7 +266,16 @@ final class BackupArchiveService {
         await _undoFiles(written);
         rethrow;
       }
+      return omittedPhotos.length;
     });
+  }
+
+  Future<Uint8List?> _cleanPhoto(Uint8List bytes) async {
+    try {
+      return await stripPhotoMetadata(bytes);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// The photos of the diary entries, of the blending recipes and of the
@@ -591,10 +623,12 @@ final class BackupArchiveService {
   void _checkPhotos(Map<String, Uint8List> contents) {
     for (final MapEntry<String, Uint8List> entry in contents.entries) {
       if (!entry.key.startsWith('$photosFolder/')) continue;
-      if (_looksLikePhoto(entry.value)) continue;
+      if (looksLikePhotoBytes(entry.value) || looksLikeHeif(entry.value)) {
+        continue;
+      }
       final String name = entry.key.substring(photosFolder.length + 1);
       throw BackupArchiveException(
-        'the photo "$name" is not a JPEG, a PNG or a WebP',
+        'the photo "$name" is not a JPEG, a PNG, a WebP or a HEIF',
         reason: BackupArchiveReason.notAPhoto,
         field: name,
       );
@@ -606,7 +640,8 @@ final class BackupArchiveService {
     final written = <_PreviousFile>[];
     try {
       for (final (:store, :name, :bytes) in files) {
-        written.add((store: store, name: name, bytes: await store.read(name)));
+        final undo = await captureAttachmentRollback(store, name);
+        written.add((store: store, name: name, undo: undo));
         await store.restore(name, bytes);
       }
     } catch (error) {
@@ -623,16 +658,16 @@ final class BackupArchiveService {
     final references = ArtworkPhotoReferences.of(
       backup.artworkDiary.photoStore,
     );
-    for (final (:store, :name, :bytes) in written.reversed) {
+    for (final (:store, :name, :undo) in written.reversed) {
       try {
-        if (bytes == null) {
+        if (undo == null) {
           if (identical(store, photos)) {
             await references.deleteUnused([name], from: store);
           } else {
             await references.deleteUnusedPages([name], store);
           }
         } else {
-          await store.restore(name, bytes);
+          await undo();
         }
       } catch (_) {
         // Nothing more can be done for this one; the others still can.
@@ -645,7 +680,7 @@ typedef _BackupFile = ({ArtworkPhotoStore store, String name, Uint8List bytes});
 typedef _PreviousFile = ({
   ArtworkPhotoStore store,
   String name,
-  Uint8List? bytes,
+  Future<void> Function()? undo,
 });
 
 /// What an archive holds, once it has been read and checked.
@@ -679,9 +714,3 @@ bool _looksLikeZip(Uint8List bytes) =>
     bytes[1] == 0x4B &&
     bytes[2] == 0x03 &&
     bytes[3] == 0x04;
-
-/// Whether [bytes] start like a JPEG, a PNG or a WebP image.
-///
-/// The app only ever puts photos in an archive, so an entry that is not an
-/// image is refused instead of written to the photo folder.
-bool _looksLikePhoto(Uint8List bytes) => looksLikePhotoBytes(bytes);

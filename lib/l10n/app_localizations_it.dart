@@ -172,6 +172,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il file sostituisce i tuoi dati attuali: collezione, palette, diario, cronologia e impostazioni. Vengono ripristinate anche le foto del file. Le voci del diario che non contiene vengono eliminate con le loro foto.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sono state saltate $count foto illeggibili.',
+      one: 'Una foto illeggibile è stata saltata.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Backup ripristinato, foto comprese';
 
   @override
@@ -8092,6 +8103,19 @@ class AppLocalizationsIt extends AppLocalizations {
   String get diaryDeleteConfirm => 'Elimina';
 
   @override
+  String get diaryDiscardTitle => 'Scartare le modifiche?';
+
+  @override
+  String get diaryDiscardBody =>
+      'Le modifiche e le foto non salvate andranno perse.';
+
+  @override
+  String get diaryDiscardConfirm => 'Scarta';
+
+  @override
+  String get diaryKeepEditing => 'Continua a modificare';
+
+  @override
   String get diaryAddedNotice => 'Aggiunto al diario';
 
   @override
@@ -8839,7 +8863,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Tocca una zona per colorare o cancellare. Tieni premuto per esaminare il pennarello: scorri prima per puntare con la lente. Pizzica per ingrandire e trascina per spostare la pagina.';
+      'Tocca una zona per colorare o cancellare. Tieni premuto per esaminare il pennarello: scorri prima per puntare con la lente. Pizzica per ingrandire e trascina per spostare la pagina. Se resta uno spazio bianco, ingrandisci e tocca dentro lo spazio.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

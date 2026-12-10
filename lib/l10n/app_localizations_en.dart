@@ -170,6 +170,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file replaces your current data: collection, palettes, diary, history and settings. The photos in the file are restored too. Diary entries that are not in it are deleted along with their photos.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unreadable photos were skipped.',
+      one: 'One unreadable photo was skipped.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Backup restored, photos included';
 
   @override
@@ -8040,6 +8051,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryDeleteConfirm => 'Delete';
 
   @override
+  String get diaryDiscardTitle => 'Discard changes?';
+
+  @override
+  String get diaryDiscardBody =>
+      'Your unsaved changes and photos will be lost.';
+
+  @override
+  String get diaryDiscardConfirm => 'Discard';
+
+  @override
+  String get diaryKeepEditing => 'Keep editing';
+
+  @override
   String get diaryAddedNotice => 'Added to the diary';
 
   @override
@@ -8763,7 +8787,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.';
+      'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page. If a white gap is left, zoom in and tap inside the gap.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

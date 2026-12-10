@@ -216,6 +216,7 @@ class _AboutSectionState extends State<AboutSection> {
   /// Opens the email app with the version, the platform and the system
   /// version; with no email app the address is copied instead.
   Future<void> _sendFeedback(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
@@ -235,21 +236,24 @@ class _AboutSectionState extends State<AboutSection> {
     await Clipboard.setData(
       const ClipboardData(text: SettingsConstants.contactEmail),
     );
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          key: const ValueKey<String>('settings-feedback-copied'),
-          content: Text(
-            l10n.settingsFeedbackNoMail(SettingsConstants.contactEmail),
+    if (target.isCurrent) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey<String>('settings-feedback-copied'),
+            content: Text(
+              l10n.settingsFeedbackNoMail(SettingsConstants.contactEmail),
+            ),
           ),
-        ),
-      );
+        );
+    }
   }
 
   /// Hands the error log to the share sheet as a text file. Nothing is sent
   /// anywhere unless the user picks an app there.
   Future<void> _shareErrorLog(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     final ErrorLog? log = widget.errorLog;
     if (log == null) return;
     final AppLocalizations l10n = context.l10n;
@@ -271,7 +275,7 @@ class _AboutSectionState extends State<AboutSection> {
       problem = l10n.settingsErrorLogShareFailed;
     }
     if (mounted) setState(() => _sharing = false);
-    if (problem != null) {
+    if (problem != null && target.isCurrent) {
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(problem)));
@@ -279,11 +283,12 @@ class _AboutSectionState extends State<AboutSection> {
   }
 
   Future<void> _clearErrorLog(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     final ErrorLog? log = widget.errorLog;
     if (log == null) return;
     final AppLocalizations l10n = context.l10n;
     await log.clear();
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, l10n.settingsErrorLogCleared);
   }
 
@@ -293,24 +298,27 @@ class _AboutSectionState extends State<AboutSection> {
   );
 
   Future<void> _copyPrivacyLink(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(ClipboardData(text: _privacyUrl(context)));
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsRepositoryCopied);
   }
 
   Future<void> _copyBetaLink(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(
       const ClipboardData(text: SettingsConstants.betaGroupUrl),
     );
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsRepositoryCopied);
   }
 
   Future<void> _copyLink(BuildContext context) async {
+    final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(
       const ClipboardData(text: SettingsConstants.repositoryUrl),
     );
-    if (!context.mounted) return;
+    if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsRepositoryCopied);
   }
 }

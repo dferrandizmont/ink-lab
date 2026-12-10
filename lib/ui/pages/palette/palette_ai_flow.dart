@@ -151,6 +151,7 @@ extension _PaletteAiFlow on _PalettePageState {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final NoticeTarget target = NoticeTarget(context);
     bool opened;
     try {
       opened = await _launchEmail(uri);
@@ -164,6 +165,7 @@ extension _PaletteAiFlow on _PalettePageState {
         ),
       );
     }
+    if (!target.isCurrent) return;
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(

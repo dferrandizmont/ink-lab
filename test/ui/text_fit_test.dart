@@ -18,6 +18,7 @@ import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
 import 'package:ink_lab/ui/pages/collection/loose_markers_page.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/match/match_page.dart';
@@ -806,6 +807,8 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         paletteBaseDraft.value = markerColor('R16', '#f2a6a0');
         await tester.pumpAndSettle();
         _check(tester, 'palette undo notice');
+        // The Palette notice goes after its six seconds.
+        await tester.pump(const Duration(seconds: 7));
         ScaffoldMessenger.of(tester.element(find.byType(PalettePage)))
             .removeCurrentSnackBar();
         await tester.pumpAndSettle();
@@ -1146,6 +1149,11 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           -200,
           scrollable: find.byType(Scrollable).first,
         );
+        // The palette notice is placed once, when it appears; after this
+        // scroll it may sit over the "⋯" for its few seconds (accepted by the
+        // owner, 10-dic-2026), so wait for it to go as a person would.
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pumpAndSettle();
         await _tap(
           tester,
           find.byKey(const ValueKey<String>('palette-overflow')),
@@ -1658,6 +1666,16 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         }
         _check(tester, 'diary form, four photos');
         await _scroll(tester, 'diary form, filled');
+        // Going back with the entry unsaved asks first.
+        unawaited(
+          Navigator.of(
+            tester.element(find.byKey(ArtworkEntryPage.pageKey)),
+          ).maybePop(),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(env.t.diaryDiscardTitle), findsOneWidget);
+        _check(tester, 'diary form, discard question');
+        await _tap(tester, find.text(env.t.diaryKeepEditing));
         await _tap(tester, find.byKey(const ValueKey<String>('diary-save')));
         _check(tester, 'diary list, one entry');
         ScaffoldMessenger.of(tester.element(find.byType(IdeasPage)))

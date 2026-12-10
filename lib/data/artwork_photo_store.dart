@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'artwork_diary_storage.dart';
+import 'photo_metadata.dart';
 
 /// Where the artwork diary keeps its photos: a private folder on the device.
 ///
@@ -25,7 +26,8 @@ abstract interface class ArtworkPhotoStore {
   ///
   /// The name must be a safe file name ([isSafePhotoName]); anything else is
   /// refused, so a name that comes from a backup can never point outside the
-  /// folder. A photo already saved under that name is replaced.
+  /// folder. A photo already saved under that name is replaced. The disk
+  /// photo store sanitizes the incoming bytes before writing them.
   Future<void> restore(String name, Uint8List bytes);
 }
 
@@ -209,10 +211,7 @@ bool isSafePhotoName(String name) =>
 
 /// Whether [bytes] start like a JPEG, a PNG or a WebP image.
 bool looksLikePhotoBytes(Uint8List bytes) {
-  if (bytes.length >= 3 &&
-      bytes[0] == 0xFF &&
-      bytes[1] == 0xD8 &&
-      bytes[2] == 0xFF) {
+  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
     return true;
   }
   if (bytes.length >= 8 &&
@@ -259,28 +258,36 @@ String _newPhotoName(Uint8List bytes, Random random) {
 /// tests give it a temporary folder. The folder is created on the first save.
 final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
   DirectoryArtworkPhotoStore(this._directory, {Random? random})
-    : _random = random ?? Random.secure();
+    : _random = random ?? Random.secure(),
+      _isPageStore = false;
+
+  DirectoryArtworkPhotoStore._pages(this._directory, this._random)
+    : _isPageStore = true;
 
   /// Resolves the folder (the documents directory is only known
   /// asynchronously).
   final FutureOr<Directory> Function() _directory;
   final Random _random;
+  final bool _isPageStore;
 
   /// A separate namespace for editable pages keyed by their painted photo.
-  DirectoryArtworkPhotoStore editablePages() => DirectoryArtworkPhotoStore(
-    () async => Directory('${(await _directory()).path}/.pages'),
-  );
+  DirectoryArtworkPhotoStore editablePages() =>
+      DirectoryArtworkPhotoStore._pages(
+        () async => Directory('${(await _directory()).path}/.pages'),
+        _random,
+      );
 
   Future<File> _file(String name) async =>
       File('${(await _directory()).path}${Platform.pathSeparator}$name');
 
   @override
   Future<String> save(Uint8List bytes) async {
+    final Uint8List clean = await stripPhotoMetadata(bytes);
     final Directory directory = await _directory();
     await directory.create(recursive: true);
-    final String name = _newPhotoName(bytes, _random);
+    final String name = _newPhotoName(clean, _random);
     await File('${directory.path}${Platform.pathSeparator}$name')
-        .writeAsBytes(bytes, flush: true);
+        .writeAsBytes(clean, flush: true);
     return name;
   }
 
@@ -312,6 +319,13 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
     if (!isSafePhotoName(name)) {
       throw ArgumentError('not a safe photo name');
     }
+    await _replace(
+      name,
+      _isPageStore ? bytes : await stripPhotoMetadata(bytes),
+    );
+  }
+
+  Future<void> _replace(String name, Uint8List bytes) async {
     final Directory directory = await _directory();
     await directory.create(recursive: true);
     final File file = File('${directory.path}${Platform.pathSeparator}$name');
@@ -328,7 +342,23 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
   }
 }
 
-/// [ArtworkPhotoStore] in memory, for tests and previews.
+/// Captures an existing file for transaction rollback. The returned action
+/// can only restore bytes already read from this store under this name.
+Future<Future<void> Function()?> captureAttachmentRollback(
+  ArtworkPhotoStore store,
+  String name,
+) async {
+  if (!isSafePhotoName(name)) throw ArgumentError('not a safe photo name');
+  final Uint8List? bytes = await store.read(name);
+  if (bytes == null) return null;
+  return switch (store) {
+    DirectoryArtworkPhotoStore() => () => store._replace(name, bytes),
+    _ => () => store.restore(name, bytes),
+  };
+}
+
+/// [ArtworkPhotoStore] in memory, for tests and previews. It keeps the exact
+/// bytes provided by fixtures, including when saving or restoring a photo.
 final class InMemoryArtworkPhotoStore implements ArtworkPhotoStore {
   InMemoryArtworkPhotoStore({Random? random}) : _random = random ?? Random();
 

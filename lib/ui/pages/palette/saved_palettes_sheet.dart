@@ -73,7 +73,7 @@ class SavedPalettesSheet extends StatelessWidget {
   final ValueChanged<SavedPalette> onLoad;
 
   /// Shares the palette as an image.
-  final ValueChanged<SavedPalette> onShare;
+  final void Function(BuildContext, SavedPalette) onShare;
 
   /// Starts a diary entry linked to the palette.
   final ValueChanged<SavedPalette> onAddToDiary;
@@ -92,7 +92,7 @@ class SavedPalettesSheet extends StatelessWidget {
     required AppScope scope,
     required MarkerBrand brand,
     ValueChanged<SavedPalette>? onLoad,
-    ValueChanged<SavedPalette>? onShare,
+    void Function(BuildContext, SavedPalette)? onShare,
     ValueChanged<SavedPalette>? onAddToDiary,
     VoidCallback? onImport,
     ShareSink? shareSink,
@@ -130,16 +130,6 @@ class SavedPalettesSheet extends StatelessWidget {
     // Palette tab and Share / Add to the diary work from the sheet itself.
     final ValueChanged<SavedPalette> load =
         onLoad ?? (SavedPalette palette) => paletteSavedDraft.value = palette;
-    final ValueChanged<SavedPalette> share =
-        onShare ??
-        (SavedPalette palette) => unawaited(
-          _share(
-            context,
-            colors,
-            palette,
-            shareSink ?? const SystemShareSink(),
-          ),
-        );
     final ValueChanged<SavedPalette> diary =
         onAddToDiary ??
         (SavedPalette palette) => unawaited(_addToDiary(context, palette));
@@ -162,7 +152,10 @@ class SavedPalettesSheet extends StatelessWidget {
             ],
           ),
       ],
-      builder: (BuildContext context, ScrollController scroll) =>
+      // `context` stays the one that opened the sheet (the owner of the notice
+      // of a share: its route and its Settings tab); the sheet's own is not
+      // named here.
+      builder: (BuildContext sheetContext, ScrollController scroll) =>
           SavedPalettesSheet(
             scope: scope,
             brand: brand,
@@ -170,7 +163,17 @@ class SavedPalettesSheet extends StatelessWidget {
             colors: colors,
             scrollController: scroll,
             onLoad: load,
-            onShare: share,
+            onShare:
+                onShare ??
+                (BuildContext rowContext, SavedPalette palette) => unawaited(
+                  _share(
+                    rowContext,
+                    context,
+                    colors,
+                    palette,
+                    shareSink ?? const SystemShareSink(),
+                  ),
+                ),
             onAddToDiary: diary,
             onImport: onImport,
             allowClearAll: allowClearAll,
@@ -179,8 +182,14 @@ class SavedPalettesSheet extends StatelessWidget {
   }
 
   /// Shares a saved palette as an image (the sheet's own default).
+  ///
+  /// [context] is a row of the open sheet: a failure shows in the sheet's own
+  /// messenger, so it is seen above the scrim while the sheet is open.
+  /// [owner] is the context that opened the sheet; it decides whether the
+  /// notice is still wanted (its route and its Settings tab).
   static Future<void> _share(
     BuildContext context,
+    BuildContext owner,
     Future<List<MarkerColor>> colors,
     SavedPalette palette,
     ShareSink sink,
@@ -189,6 +198,7 @@ class SavedPalettesSheet extends StatelessWidget {
       context,
     );
     final AppLocalizations t = context.l10n;
+    final NoticeTarget target = NoticeTarget(context, owner: owner);
     try {
       final PaletteCardData data = savedPaletteCardData(
         palette: palette,
@@ -199,6 +209,7 @@ class SavedPalettesSheet extends StatelessWidget {
       if (data.entries.isEmpty) throw StateError('empty palette');
       await sharePaletteCard(sink, data);
     } catch (_) {
+      if (!target.isCurrent) return;
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
@@ -293,6 +304,25 @@ class SavedPalettesSheet extends StatelessWidget {
       ),
       child: InkSectionHeading(t.paletteSavedTitle),
     );
+    // The sheet covers the page below it, so a notice shown there (the
+    // page's Scaffold, or the shell's) would sit under the scrim. The sheet
+    // has its own messenger: a notice of an action started here (a failed
+    // share) shows over the list, inside the sheet, and goes with it.
+    return ScaffoldMessenger(
+      child: Scaffold(
+        primary: false,
+        backgroundColor: Colors.transparent,
+        body: _list(context, t, ink, title),
+      ),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    AppLocalizations t,
+    InkColors ink,
+    Widget title,
+  ) {
     return StreamBuilder<List<SavedPalette>>(
       stream: palettes,
       initialData: scope.savedPalettes.listedFor(brand),
@@ -396,7 +426,7 @@ class SavedPalettesSheet extends StatelessWidget {
         key: ValueKey<String>('palette-share-${palette.id}'),
         label: t.paletteShareButton,
         icon: InkIcons.share,
-        onSelected: () => onShare(palette),
+        onSelected: () => onShare(context, palette),
       ),
       InkMenuItem(
         key: ValueKey<String>('palette-try-${palette.id}'),

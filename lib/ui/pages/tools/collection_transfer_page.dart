@@ -103,7 +103,7 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
   }
 
   Future<void> _share(String text, String name) async {
-    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
@@ -111,7 +111,7 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
     try {
       await _sink.shareTextFile(text, name: name);
     } catch (_) {
-      if (!mounted || route?.isActive == false) return;
+      if (!mounted || !target.isCurrent) return;
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
@@ -125,8 +125,9 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
 
   Future<void> _copy(String text) async {
     final AppLocalizations l10n = context.l10n;
+    final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
+    if (!mounted || !target.isCurrent) return;
     showMessage(context, l10n.toolsListCopied);
   }
 
@@ -143,6 +144,7 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
     if (_adding || preview.toAdd.isEmpty) return;
     final AppScope scope = AppScope.of(context);
     final AppLocalizations l10n = context.l10n;
+    final NoticeTarget target = NoticeTarget(context);
     setState(() => _adding = true);
     // The import only adds: the markers the user already owns stay, even
     // the ones added while the import was on screen.
@@ -155,7 +157,9 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
       _adding = false;
       _snapshot = CollectionSnapshot.load(scope);
     });
-    showMessage(context, l10n.toolsTransferAdded(preview.toAdd.length));
+    if (target.isCurrent) {
+      showMessage(context, l10n.toolsTransferAdded(preview.toAdd.length));
+    }
   }
 
   @override

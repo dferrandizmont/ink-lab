@@ -406,6 +406,12 @@ abstract class AppLocalizations {
   /// **'The file replaces your current data: collection, palettes, diary, history and settings. The photos in the file are restored too. Diary entries that are not in it are deleted along with their photos.'**
   String get settingsRestoreConfirmBody;
 
+  /// No description provided for @settingsBackupPhotosOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{One unreadable photo was skipped.} other{{count} unreadable photos were skipped.}}'**
+  String settingsBackupPhotosOmitted(int count);
+
   /// No description provided for @settingsBackupFileRestored.
   ///
   /// In en, this message translates to:
@@ -12991,6 +12997,30 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get diaryDeleteConfirm;
 
+  /// No description provided for @diaryDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get diaryDiscardTitle;
+
+  /// No description provided for @diaryDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your unsaved changes and photos will be lost.'**
+  String get diaryDiscardBody;
+
+  /// No description provided for @diaryDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get diaryDiscardConfirm;
+
+  /// No description provided for @diaryKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get diaryKeepEditing;
+
   /// No description provided for @diaryAddedNotice.
   ///
   /// In en, this message translates to:
@@ -14122,7 +14152,7 @@ abstract class AppLocalizations {
   /// No description provided for @pageTryHelpGestures.
   ///
   /// In en, this message translates to:
-  /// **'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page.'**
+  /// **'Tap a zone to paint or erase it. Press and hold to inspect its marker: slide first and the magnifier helps you aim. Pinch to zoom and drag to move the page. If a white gap is left, zoom in and tap inside the gap.'**
   String get pageTryHelpGestures;
 
   /// No description provided for @pageTryCanvasSemantics.

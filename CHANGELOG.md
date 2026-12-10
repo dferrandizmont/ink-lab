@@ -8,7 +8,14 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
-## Unreleased
+## 1.7.4 · 2026-12-10
+
+- Diary: going back from an entry with unsaved changes (a new title, notes, photos, date or markers) now asks «Discard changes?» with «Keep editing» instead of dropping everything silently; an entry with no changes still closes at once.
+- Try on a page: the gestures help explains what to do if a small zone keeps a white gap after a tap: zoom in and tap inside the gap.
+- Privacy: photos you take or pick for the Diary, blend recipes and your own swatches are saved without their location (GPS) or other camera data, and the ZIP backup removes it from older photos too. If a photo in a backup cannot be read, the backup skips it and tells you how many were skipped instead of failing.
+- Notices: a message from an action that finishes late (copying, sharing, exporting) no longer appears on another tab or after you go back; a sharing error from «My palettes» now shows inside the sheet instead of behind it.
+- Palette: the «Palette changed» and «Variation applied» notices no longer cover the last palette row or its lock; on a phone they sit over the colour strip, on a tablet in the free space under the Paint order. The exception is a low landscape phone (about 390 high): there is no free place, so the notice covers the rows, never the buttons.
+- Palette: turning the phone while the «Palette changed» (or «Variation applied») notice is showing no longer leaves it off screen with Undo out of reach. The notice is now drawn by the page itself and stays inside it in every orientation; it keeps its six seconds and looks as before.
 
 ## 1.7.3 · 2026-12-04
 

@@ -170,6 +170,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'O ficheiro substitui os teus dados atuais: coleção, paletas, diário, histórico e definições. As fotos do ficheiro também são restauradas. As entradas do diário que não estiverem nele são apagadas com as suas fotos.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos ilegíveis foram ignoradas.',
+      one: 'Uma foto ilegível foi ignorada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Cópia restaurada, com as fotos';
 
   @override
@@ -8080,6 +8091,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get diaryDeleteConfirm => 'Apagar';
 
   @override
+  String get diaryDiscardTitle => 'Descartar as alterações?';
+
+  @override
+  String get diaryDiscardBody =>
+      'As alterações e as fotos não guardadas perdem-se.';
+
+  @override
+  String get diaryDiscardConfirm => 'Descartar';
+
+  @override
+  String get diaryKeepEditing => 'Continuar a editar';
+
+  @override
   String get diaryAddedNotice => 'Adicionado ao diário';
 
   @override
@@ -8822,7 +8846,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Toca numa zona para pintar ou apagar. Mantém premido para inspecionar o marcador: desliza primeiro para apontar com a lupa. Afasta dois dedos para ampliar e arrasta para mover a página.';
+      'Toca numa zona para pintar ou apagar. Mantém premido para inspecionar o marcador: desliza primeiro para apontar com a lupa. Afasta dois dedos para ampliar e arrasta para mover a página. Se ficar um espaço em branco, amplia a página e toca dentro desse espaço.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

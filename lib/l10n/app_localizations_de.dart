@@ -171,6 +171,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Datei ersetzt deine aktuellen Daten: Sammlung, Paletten, Tagebuch, Verlauf und Einstellungen. Die Fotos in der Datei werden mit wiederhergestellt. Tagebucheinträge, die nicht darin sind, werden mit ihren Fotos gelöscht.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unlesbare Fotos wurden übersprungen.',
+      one: 'Ein unlesbares Foto wurde übersprungen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored =>
       'Sicherung wiederhergestellt, mit Fotos';
 
@@ -8082,6 +8093,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get diaryDeleteConfirm => 'Löschen';
 
   @override
+  String get diaryDiscardTitle => 'Änderungen verwerfen?';
+
+  @override
+  String get diaryDiscardBody =>
+      'Nicht gespeicherte Änderungen und Fotos gehen verloren.';
+
+  @override
+  String get diaryDiscardConfirm => 'Verwerfen';
+
+  @override
+  String get diaryKeepEditing => 'Weiter bearbeiten';
+
+  @override
   String get diaryAddedNotice => 'Zum Tagebuch hinzugefügt';
 
   @override
@@ -8821,7 +8845,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Tippe auf einen Bereich, um zu malen oder zu radieren. Halte gedrückt, um seinen Marker anzusehen: Gleite vorher, um mit der Lupe zu zielen. Ziehe zum Verschieben und zoome mit zwei Fingern.';
+      'Tippe auf einen Bereich, um zu malen oder zu radieren. Halte gedrückt, um seinen Marker anzusehen: Gleite vorher, um mit der Lupe zu zielen. Ziehe zum Verschieben und zoome mit zwei Fingern. Bleibt eine weiße Lücke, zoome hinein und tippe in die Lücke.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

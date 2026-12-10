@@ -172,6 +172,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le fichier remplace tes données actuelles : collection, palettes, journal, historique et réglages. Les photos du fichier sont aussi restaurées. Les entrées du journal qui n’y sont pas sont supprimées avec leurs photos.';
 
   @override
+  String settingsBackupPhotosOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos illisibles ont été ignorées.',
+      one: 'Une photo illisible a été ignorée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored =>
       'Sauvegarde restaurée, photos comprises';
 
@@ -8097,6 +8108,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get diaryDeleteConfirm => 'Supprimer';
 
   @override
+  String get diaryDiscardTitle => 'Abandonner les modifications ?';
+
+  @override
+  String get diaryDiscardBody =>
+      'Les modifications et les photos non enregistrées seront perdues.';
+
+  @override
+  String get diaryDiscardConfirm => 'Abandonner';
+
+  @override
+  String get diaryKeepEditing => 'Continuer à modifier';
+
+  @override
   String get diaryAddedNotice => 'Ajouté au journal';
 
   @override
@@ -8843,7 +8867,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get pageTryHelpGestures =>
-      'Touche une zone pour colorier ou effacer. Un appui long affiche son marqueur. Fais glisser le doigt pendant l’appui pour viser avec la loupe. Pince pour zoomer et fais glisser pour déplacer la page.';
+      'Touche une zone pour colorier ou effacer. Un appui long affiche son marqueur. Fais glisser le doigt pendant l’appui pour viser avec la loupe. Pince pour zoomer et fais glisser pour déplacer la page. S’il reste un vide blanc, zoome et touche l’intérieur du vide.';
 
   @override
   String pageTryCanvasSemantics(int zones) {

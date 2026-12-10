@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../settings/dialogs.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
@@ -67,14 +68,14 @@ class _WishlistCardState extends State<WishlistCard> {
   Future<void> _copy(List<MarkerColor> markers) async {
     final AppLocalizations l10n = context.l10n;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(
       ClipboardData(
         text: shoppingListText(markers, mode: widget.nameDisplayMode),
       ),
     );
     // Back can end the route before the platform finishes copying.
-    if (!mounted || route?.isActive == false) return;
+    if (!target.isCurrent) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.wishlistCopied)));

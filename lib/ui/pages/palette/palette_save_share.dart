@@ -9,6 +9,7 @@ extension _PaletteSaveShare on _PalettePageState {
     // The base as the field names it: with its brand when the code alone
     // would not say which marker it is ("DecoTime 91 Recommended").
     final String baseLabel = _baseValue(base);
+    final NoticeTarget target = NoticeTarget(context);
     final name = await _askName(
       _photoMode
           ? '$baseLabel ${context.l10n.paletteFromPhotoTitle}'
@@ -47,14 +48,16 @@ extension _PaletteSaveShare on _PalettePageState {
     );
     // A notice still waiting for its frame must not replace this one.
     ++_snackGeneration;
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          key: const ValueKey<String>('palette-saved-snack'),
-          content: Text(context.l10n.paletteSavedNotice(name)),
-        ),
-      );
+    if (target.isCurrent) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey<String>('palette-saved-snack'),
+            content: Text(context.l10n.paletteSavedNotice(name)),
+          ),
+        );
+    }
     _setState(() {
       _workedPalette = true;
       _paletteEdited = false;
@@ -164,7 +167,10 @@ extension _PaletteSaveShare on _PalettePageState {
 
   /// Shares a saved palette as an image. Its markers may be of other brands
   /// than the ones in use: their catalogues are read first.
-  Future<void> _shareSaved(SavedPalette palette) async {
+  Future<void> _shareSaved(
+    BuildContext sheetContext,
+    SavedPalette palette,
+  ) async {
     if (_sharing) return;
     final String baseRole = context.l10n.roleLabel(PaletteRoles.base);
     await _runShare(() async {
@@ -180,26 +186,37 @@ extension _PaletteSaveShare on _PalettePageState {
       // None of its codes are in the catalogue any more: nothing to draw.
       if (data.entries.isEmpty) throw StateError('empty palette');
       await sharePaletteCard(_share, data);
-    });
+    }, noticeContext: sheetContext);
   }
 
-  Future<void> _runShare(Future<void> Function() share) async {
+  Future<void> _runShare(
+    Future<void> Function() share, {
+    BuildContext? noticeContext,
+  }) async {
+    final NoticeTarget target = NoticeTarget(
+      noticeContext ?? context,
+      owner: context,
+    );
+    // A share started from the saved palettes sheet shows its failure in the
+    // sheet's own messenger: the page's Scaffold is under the sheet's scrim.
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-      context,
+      noticeContext ?? context,
     );
     final String failed = context.l10n.shareFailed;
     _setState(() => _sharing = true);
     try {
       await share();
     } catch (_) {
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            key: const ValueKey<String>('palette-share-failed'),
-            content: Text(failed),
-          ),
-        );
+      if (target.isCurrent) {
+        messenger
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey<String>('palette-share-failed'),
+              content: Text(failed),
+            ),
+          );
+      }
     } finally {
       if (mounted) _setState(() => _sharing = false);
     }

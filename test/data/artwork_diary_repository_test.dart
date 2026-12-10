@@ -4,18 +4,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/data/page_try_draft.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/editable_page.dart';
+import '../support/photo_fixture.dart';
 
-Uint8List _jpeg(int seed) =>
-    Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, seed, 1, 2, 3]);
+Uint8List _jpeg(int seed) => sampleJpeg(seed);
 
-Uint8List _png() =>
-    Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+Uint8List _png() => img.encodePng(img.Image(width: 2, height: 2));
 
 ArtworkEntry _entry({
   String id = 'a1',

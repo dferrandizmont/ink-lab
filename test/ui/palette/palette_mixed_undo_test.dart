@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/ui/pages/palette/palette_toast.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/palette_advisor.dart';
@@ -122,7 +123,7 @@ void main() {
           final Rect snack = tester.getRect(
             find
                 .descendant(
-                  of: find.byType(SnackBar),
+                  of: find.byType(PaletteToastBar),
                   matching: find.byType(Material),
                 )
                 .first,
