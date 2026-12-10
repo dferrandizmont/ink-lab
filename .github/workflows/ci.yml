@@ -46,7 +46,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
 
-  # The suite is split into shards that run in parallel; together they run every test once.
+  # The suite is split into shards that run in parallel; together they run every test file once.
   test:
     name: Test (${{ matrix.shard }}/6)
     if: github.repository == 'dferrandizmont/ink-lab' || github.event_name == 'workflow_dispatch'
@@ -66,7 +66,15 @@ jobs:
           flutter-version: 3.47.7
           cache: true
       - run: flutter pub get
-      - run: flutter test --total-shards 6 --shard-index $(( ${{ matrix.shard }} - 1 ))
+      # Whole files per shard (round robin): some tests rely on state left by an earlier
+      # test of the same file, and --total-shards would split a file across jobs.
+      - name: flutter test (shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          files=$(find test -name '*_test.dart' | LC_ALL=C sort | awk -v n=6 -v i="$SHARD" 'NR % n == i % n')
+          echo "$(echo "$files" | wc -l) test files in this shard"
+          flutter test $files
 
   build:
     name: Debug APK
