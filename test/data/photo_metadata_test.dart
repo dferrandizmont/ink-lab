@@ -49,6 +49,22 @@ void main() {
     expect(img.decodeJpg(stored)!.exif.gpsIfd[0x02], isNull);
   });
 
+  test('stray bytes before a JPEG marker are dropped, not kept', () async {
+    // Windows decodes such a file, Android and Linux do not: the clean copy
+    // must be well formed so that every codec reads it.
+    final Uint8List plain = sampleJpeg();
+    final original = Uint8List.fromList([
+      ...plain.take(2),
+      0x7f,
+      ...jpegSegment(0xfe, 'GPS'.codeUnits),
+      0x00,
+      ...plain.skip(2),
+    ]);
+
+    final Uint8List stored = await stripPhotoMetadata(original);
+    expect(stored, plain);
+  });
+
   test('JPEG only keeps allowlisted markers', () async {
     final Uint8List plain = sampleJpeg();
     final Uint8List tagged = Uint8List.fromList([

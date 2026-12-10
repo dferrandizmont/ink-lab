@@ -50,10 +50,12 @@ Future<Uint8List> stripPhotoMetadata(Uint8List bytes) async {
   }
   try {
     if (jpeg) {
-      final (clean, orientation) = _stripJpeg(bytes);
+      final (clean, orientation, skipped) = _stripJpeg(bytes);
       // Flutter's codec applies JPEG orientation in widgets and sampling.
+      // A file with stray bytes was damaged: decode a frame before keeping it.
       return await _processPixels(
         orientation == 1 ? clean : _withJpegOrientation(clean, orientation),
+        decodeFrame: skipped,
       );
     }
     final (clean, orientation) = png ? _stripPng(bytes) : _stripWebP(bytes);
@@ -141,7 +143,7 @@ const _jpegImageMarkers = {
   0xdc,
 };
 
-(Uint8List, int) _stripJpeg(Uint8List bytes) {
+(Uint8List, int, bool) _stripJpeg(Uint8List bytes) {
   final out = BytesBuilder(copy: false)
     ..add(Uint8List.sublistView(bytes, 0, 2));
   final data = ByteData.sublistView(bytes);
@@ -150,9 +152,14 @@ const _jpegImageMarkers = {
   var scanStart = 0;
   var inScan = false;
   var sawScan = false;
+  var skipped = false;
   while (offset < bytes.length) {
-    final int start = inScan ? bytes.indexOf(0xff, offset) : offset;
-    if (start < 0 || bytes[start] != 0xff) break;
+    // Outside a scan, skip stray bytes before the next marker as libjpeg does
+    // ("extraneous bytes before marker"). They are not copied, so the clean
+    // JPEG is well formed for stricter codecs (Android and Linux reject it).
+    final int start = bytes.indexOf(0xff, offset);
+    if (start < 0) break;
+    if (!inScan && start != offset) skipped = true;
     var code = start + 1;
     while (code < bytes.length && bytes[code] == 0xff) {
       code++;
@@ -172,6 +179,7 @@ const _jpegImageMarkers = {
       return (
         out.length == bytes.length ? bytes : out.takeBytes(),
         orientation,
+        skipped,
       );
     }
     if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd9)) break;
@@ -498,6 +506,7 @@ Future<Uint8List> _processPixels(
   bool reencode = false,
   int orientation = 1,
   bool opaqueJpeg = false,
+  bool decodeFrame = false,
 }) async {
   ui.ImmutableBuffer? buffer;
   ui.ImageDescriptor? descriptor;
@@ -510,7 +519,7 @@ Future<Uint8List> _processPixels(
     final int width = descriptor.width;
     final int height = descriptor.height;
     _checkDimensions(width, height);
-    if (!reencode) return bytes;
+    if (!reencode && !decodeFrame) return bytes;
     final int longest = math.max(width, height);
     final double scale = math.min(1, _maxReencodeSide / longest);
     codec = await descriptor.instantiateCodec(
@@ -518,6 +527,7 @@ Future<Uint8List> _processPixels(
       targetHeight: math.max(1, (height * scale).round()),
     );
     image = (await codec.getNextFrame()).image;
+    if (!reencode) return bytes;
     final ByteData? pixels = await image.toByteData(
       format: orientation == 1 && !opaqueJpeg
           ? ui.ImageByteFormat.png

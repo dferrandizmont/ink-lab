@@ -46,16 +46,28 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
 
-  # The suite is split into shards that run in parallel; together they run every test file once.
+  # The suite runs in parallel jobs; together they run every test once.
+  # text_fit_test.dart holds most of the tests and its scenarios are independent,
+  # so it is split test by test. The other files go whole to round-robin shards,
+  # because some tests rely on state left by an earlier test of the same file.
   test:
-    name: Test (${{ matrix.shard }}/6)
+    name: Test (${{ matrix.group }} ${{ matrix.part }}/${{ matrix.parts }})
     if: github.repository == 'dferrandizmont/ink-lab' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        include:
+          - { group: files, part: 1, parts: 5 }
+          - { group: files, part: 2, parts: 5 }
+          - { group: files, part: 3, parts: 5 }
+          - { group: files, part: 4, parts: 5 }
+          - { group: files, part: 5, parts: 5 }
+          - { group: text-fit, part: 1, parts: 4 }
+          - { group: text-fit, part: 2, parts: 4 }
+          - { group: text-fit, part: 3, parts: 4 }
+          - { group: text-fit, part: 4, parts: 4 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -66,15 +78,20 @@ jobs:
           flutter-version: 3.47.7
           cache: true
       - run: flutter pub get
-      # Whole files per shard (round robin): some tests rely on state left by an earlier
-      # test of the same file, and --total-shards would split a file across jobs.
-      - name: flutter test (shard ${{ matrix.shard }})
+      - name: flutter test
         env:
-          SHARD: ${{ matrix.shard }}
+          GROUP: ${{ matrix.group }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ matrix.parts }}
         run: |
-          files=$(find test -name '*_test.dart' | LC_ALL=C sort | awk -v n=6 -v i="$SHARD" 'NR % n == i % n')
-          echo "$(echo "$files" | wc -l) test files in this shard"
-          flutter test $files
+          fit=test/ui/text_fit_test.dart
+          if [ "$GROUP" = text-fit ]; then
+            flutter test "$fit" --total-shards "$PARTS" --shard-index "$((PART - 1))"
+          else
+            files=$(find test -name '*_test.dart' | LC_ALL=C sort | grep -vxF "$fit" | awk -v n="$PARTS" -v i="$PART" 'NR % n == i % n')
+            echo "$(echo "$files" | wc -l) test files in this part"
+            flutter test $files
+          fi
 
   build:
     name: Debug APK
