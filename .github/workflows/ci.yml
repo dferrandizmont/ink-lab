@@ -28,11 +28,11 @@ jobs:
           persist-credentials: false
       - run: python3 -B web/legal/test_legal.py
 
-  app:
-    name: Analyze and test
+  analyze:
+    name: Analyze
     if: github.repository == 'dferrandizmont/ink-lab' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -45,7 +45,28 @@ jobs:
       # There is no codegen step: no generated Dart files, and the marker datasets are committed.
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test
+
+  # The suite is split into shards that run in parallel; together they run every test once.
+  test:
+    name: Test (${{ matrix.shard }}/6)
+    if: github.repository == 'dferrandizmont/ink-lab' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --total-shards 6 --shard-index $(( ${{ matrix.shard }} - 1 ))
 
   build:
     name: Debug APK
@@ -61,6 +82,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -70,4 +92,5 @@ jobs:
       # Debug build only: it is signed with the debug keystore that Gradle creates
       # on the fly, so it needs no secret and no android/key.properties.
       # No artifact is uploaded.
-      - run: flutter build apk --debug
+      # One retry: Maven Central sometimes answers 429 (Too Many Requests) to shared runners.
+      - run: flutter build apk --debug || { sleep 60; flutter build apk --debug; }
