@@ -1,0 +1,230 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/collection_selection.dart';
+import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
+import 'package:ink_lab/ui/pages/diary/diary_stats_page.dart';
+import 'package:ink_lab/ui/theme/app_theme.dart';
+
+import '../../support/l10n.dart';
+import '../../support/truncation.dart';
+import 'diary_test_support.dart';
+
+// With fifteen brands the diary only shows the ones that have data: the
+// brands the user owns markers of (numbers) and the brands that have a saved
+// palette (palette picker). A brand with nothing adds no section, no row and
+// no catalogue read.
+
+/// The catalogue files read since the repository was created.
+class _Loads {
+  final List<String> paths = <String>[];
+
+  MarkerRepository repository() => MarkerRepository(
+    loadAsset: (String path) {
+      paths.add(path);
+      return File(path).readAsStringSync();
+    },
+  );
+}
+
+AppScope _statsScope(_Loads loads, {double textScale = 1.0}) =>
+    AppScope.inMemory(
+      markers: loads.repository(),
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        theme: AppTheme.light(),
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const DiaryStatsPage(),
+      ),
+    );
+
+void main() {
+  group('the diary numbers', () {
+    for (final double width in <double>[360, 412]) {
+      testWidgets(
+        'count the markers of every brand that has some, at $width dp x1.3',
+        (WidgetTester tester) async {
+          tester.view.physicalSize = Size(width, 900);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+          final _Loads loads = _Loads();
+          final AppScope scope = _statsScope(loads, textScale: 1.3);
+          // No Ohuhu set; markers of three of the new brands.
+          await scope.settings.setCollection(
+            AppSettings(
+              ownedSetIds: const <String>{},
+              extraMarkerIds: const <String>{
+                'copic:100',
+                'copic:110',
+                'kurecolor:100',
+                'blick_brush:069',
+              },
+            ),
+          );
+          await scope.artworkDiary.save(
+            entry(
+              id: 'a',
+              title: 'Forest',
+              markerIds: const <String>['copic:100'],
+            ),
+          );
+          await tester.pumpWidget(scope);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expectNoTruncation(tester, 'stats at $width dp');
+          // 4 owned markers, 1 of them in an entry.
+          await tester.ensureVisible(key('diary-stats-unused'));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.diaryStatsUnusedCount(3)), findsOneWidget);
+
+          // Only the brands with markers were read.
+          expect(loads.paths.toSet(), <String>{
+            MarkerBrand.copic.assetPath,
+            MarkerBrand.kurecolor.assetPath,
+            MarkerBrand.blickBrush.assetPath,
+          }, reason: 'a catalogue is read only for a brand the user owns');
+        },
+      );
+    }
+
+    testWidgets('read no catalogue when the collection is empty', (
+      WidgetTester tester,
+    ) async {
+      final _Loads loads = _Loads();
+      final AppScope scope = _statsScope(loads);
+      await scope.settings.setCollection(AppSettings());
+      await scope.artworkDiary.save(entry(id: 'a', title: 'Forest'));
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      expect(loads.paths, isEmpty);
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.diaryStatsUnusedNoCollection), findsOneWidget);
+    });
+
+    testWidgets('still count the Ohuhu sets next to other brands', (
+      WidgetTester tester,
+    ) async {
+      final _Loads loads = _Loads();
+      final AppScope scope = _statsScope(loads);
+      await scope.settings.setCollection(
+        AppSettings(
+          ownedSetIds: const <String>{'classic_160'},
+          extraMarkerIds: const <String>{'promarker_brush:100'},
+        ),
+      );
+      await scope.artworkDiary.save(entry(id: 'a', title: 'Forest'));
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+
+      int owned = 0;
+      for (final MarkerBrand brand in <MarkerBrand>[
+        MarkerBrand.ohuhuOahu,
+        MarkerBrand.promarkerBrush,
+      ]) {
+        owned += ownedColors(
+          colors: await scope.markers.loadColors(brand),
+          brand: brand,
+          ownedSetIds: scope.settings.settings.effectiveSetIds(),
+          ownedMarkerCodes: scope.settings.settings.ownedMarkerCodes,
+        ).length;
+      }
+      expect(owned, greaterThan(160));
+      await tester.ensureVisible(key('diary-stats-unused'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diaryStatsUnusedCount(owned)), findsOneWidget);
+    });
+  });
+
+  group('the palette picker of an entry', () {
+    testWidgets('lists the palettes of the brands that have one, no more', (
+      WidgetTester tester,
+    ) async {
+      await pumpDiaryPage(
+        tester,
+        const ArtworkEntryPage(),
+        size: const Size(360, 900),
+        setup: (AppScope scope) async {
+          await scope.savedPalettes.save(
+            savedPalette(
+              id: 'pc',
+              name: 'Copic dusk',
+              brandId: 'copic',
+              codes: const <String>['100', '110'],
+            ),
+          );
+          await scope.savedPalettes.save(
+            savedPalette(
+              id: 'pp',
+              name: 'Prisma sea',
+              brandId: 'prismacolor',
+              codes: const <String>['PC901', 'PC902', 'PC903'],
+            ),
+          );
+        },
+      );
+      await tester.ensureVisible(key('diary-details'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('diary-details'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('diary-palette'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('diary-palette'));
+      await tester.pumpAndSettle();
+
+      expect(key('diary-palette-picker'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expectNoTruncation(tester, 'palette picker');
+      // "No palette" and the two saved palettes: no row for the thirteen
+      // brands without one, and no "empty" note.
+      expect(key('diary-palette-none'), findsOneWidget);
+      expect(key('diary-palette-pc'), findsOneWidget);
+      expect(key('diary-palette-pp'), findsOneWidget);
+      expect(find.text(l10n.diaryPaletteEmpty), findsNothing);
+      expect(
+        find.text('${MarkerBrand.copic.label} · ${l10n.commonColorCount(2)}'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          '${MarkerBrand.prismacolor.label} · ${l10n.commonColorCount(3)}',
+        ),
+        findsOneWidget,
+      );
+      // Choosing one links it.
+      await tester.tap(key('diary-palette-pp'));
+      await tester.pumpAndSettle();
+      expect(find.text('Prisma sea'), findsOneWidget);
+    });
+
+    testWidgets('says so when no brand has a saved palette', (
+      WidgetTester tester,
+    ) async {
+      await pumpDiaryPage(
+        tester,
+        const ArtworkEntryPage(),
+        size: const Size(360, 900),
+      );
+      await tester.ensureVisible(key('diary-details'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('diary-details'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('diary-palette'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('diary-palette'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diaryPaletteEmpty), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

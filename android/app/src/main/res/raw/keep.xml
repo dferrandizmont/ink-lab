@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app shortcut icons are looked up by name at run time
+     (Resources.getIdentifier in the quick_actions plugin), which the resource
+     shrinker cannot see: keep them in the release build. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_shortcut_match,@drawable/ic_shortcut_palette,@drawable/ic_shortcut_search" />
