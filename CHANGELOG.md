@@ -8,6 +8,15 @@ fixes (1.0.0 → 1.0.1), the middle one with new features (→ 1.1.0), and the f
 redesign (→ 2.0.0). Every version ships on [GitHub](https://github.com/dferrandizmont/ink-lab/releases); Google Play
 and the App Store may get several at once, so they can skip numbers.
 
+## Unreleased
+
+## 1.7.5 · 2026-12-14
+
+- On Android, a photo with a small fault at the start of the file (a stray byte before a JPEG marker) is no longer
+  left out of the ZIP backup.
+- Notices: «Added to the Diary» from «Saved palettes» and «Hex copied» (and the other notices) in a swatch's detail sheet
+  now show inside the open sheet instead of behind it.
+
 ## 1.7.4 · 2026-12-10
 
 - Diary: going back from an entry with unsaved changes (a new title, notes, photos, date or markers) now asks «Discard changes?» with «Keep editing» instead of dropping everything silently; an entry with no changes still closes at once.

@@ -9,6 +9,7 @@ import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_photo_viewer.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
+import 'package:ink_lab/ui/pages/palette/saved_palettes_sheet.dart';
 import 'package:ink_lab/ui/theme/app_typography.dart';
 import 'package:ink_lab/ui/widgets/ink_segmented.dart';
 
@@ -677,6 +678,15 @@ void main() {
         'ohuhu_oahu:R101',
         'ohuhu_oahu:Y1',
       ]);
+      // The sheet stays open under the diary page: the notice shows in its own
+      // messenger, above the scrim, not in the page's (under it).
+      expect(
+        find.descendant(
+          of: find.byType(SavedPalettesSheet),
+          matching: find.text(l10n.diaryAddedNotice),
+        ),
+        findsOneWidget,
+      );
       expect(find.text(l10n.diaryAddedNotice), findsOneWidget);
     });
   });

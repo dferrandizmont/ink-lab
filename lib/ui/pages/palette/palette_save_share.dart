@@ -317,13 +317,33 @@ extension _PaletteSaveShare on _PalettePageState {
   }
 
   /// Starts a diary entry linked to [palette], with its markers.
-  Future<void> _addSavedToDiary(SavedPalette palette) async {
+  ///
+  /// [rowContext] is a row of the saved palettes sheet. The sheet stays open
+  /// under the diary page and covers this page's toast, so while it is open
+  /// the confirmation shows in the sheet's own messenger; once it is closed,
+  /// as a toast of the page.
+  Future<void> _addSavedToDiary(
+    BuildContext rowContext,
+    SavedPalette palette,
+  ) async {
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      rowContext,
+    );
+    final String notice = context.l10n.diaryAddedNotice;
+    final NoticeTarget target = NoticeTarget(rowContext, owner: context);
     final bool saved = await ArtworkEntryPage.open(
       context,
       palette: palette,
       picker: widget.picker,
     );
     if (!saved || !mounted) return;
+    if (rowContext.mounted) {
+      if (!target.isCurrent) return;
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice)));
+      return;
+    }
     _setState(() => _notice = const _PaletteNotice(_PaletteNoticeKind.diary));
   }
 

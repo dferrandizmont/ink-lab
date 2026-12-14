@@ -75,8 +75,9 @@ class SavedPalettesSheet extends StatelessWidget {
   /// Shares the palette as an image.
   final void Function(BuildContext, SavedPalette) onShare;
 
-  /// Starts a diary entry linked to the palette.
-  final ValueChanged<SavedPalette> onAddToDiary;
+  /// Starts a diary entry linked to the palette. The context is the row's, in
+  /// the open sheet: a notice shown through its messenger sits above the scrim.
+  final void Function(BuildContext, SavedPalette) onAddToDiary;
 
   /// Opens "Import from text" (the sheet closes first). `null` hides the
   /// button (Settings).
@@ -93,7 +94,7 @@ class SavedPalettesSheet extends StatelessWidget {
     required MarkerBrand brand,
     ValueChanged<SavedPalette>? onLoad,
     void Function(BuildContext, SavedPalette)? onShare,
-    ValueChanged<SavedPalette>? onAddToDiary,
+    void Function(BuildContext, SavedPalette)? onAddToDiary,
     VoidCallback? onImport,
     ShareSink? shareSink,
     bool allowClearAll = false,
@@ -130,9 +131,10 @@ class SavedPalettesSheet extends StatelessWidget {
     // Palette tab and Share / Add to the diary work from the sheet itself.
     final ValueChanged<SavedPalette> load =
         onLoad ?? (SavedPalette palette) => paletteSavedDraft.value = palette;
-    final ValueChanged<SavedPalette> diary =
+    final void Function(BuildContext, SavedPalette) diary =
         onAddToDiary ??
-        (SavedPalette palette) => unawaited(_addToDiary(context, palette));
+        (BuildContext rowContext, SavedPalette palette) =>
+            unawaited(_addToDiary(rowContext, context, palette));
     return showInkDraggableSheet<void>(
       context: context,
       initial: 0.5,
@@ -222,16 +224,23 @@ class SavedPalettesSheet extends StatelessWidget {
   }
 
   /// Starts a diary entry linked to a saved palette (the sheet's own default).
+  ///
+  /// [context] is a row of the open sheet, which stays open under the diary
+  /// page: the confirmation shows in the sheet's own messenger, above the
+  /// scrim. [owner] is the context that opened the sheet; it decides whether
+  /// the notice is still wanted (its route and its Settings tab).
   static Future<void> _addToDiary(
     BuildContext context,
+    BuildContext owner,
     SavedPalette palette,
   ) async {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
     final String notice = context.l10n.diaryAddedNotice;
+    final NoticeTarget target = NoticeTarget(context, owner: owner);
     final bool saved = await ArtworkEntryPage.open(context, palette: palette);
-    if (!saved) return;
+    if (!saved || !target.isCurrent) return;
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(notice)));
@@ -438,7 +447,7 @@ class SavedPalettesSheet extends StatelessWidget {
         key: ValueKey<String>('palette-diary-${palette.id}'),
         label: t.diaryAdd,
         icon: InkIcons.plus,
-        onSelected: () => onAddToDiary(palette),
+        onSelected: () => onAddToDiary(context, palette),
       ),
       InkMenuItem(
         key: ValueKey<String>('palette-delete-${palette.id}'),

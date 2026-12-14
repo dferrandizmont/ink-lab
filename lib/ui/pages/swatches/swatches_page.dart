@@ -1356,7 +1356,14 @@ class _SwatchesPageState extends State<SwatchesPage> {
     // Where the detail goes is decided now, not after the catalogue is read:
     // a page that changes width meanwhile is put right by the layout pass.
     final bool inPane = forPane ?? _twoPane;
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final ScaffoldMessengerState pageMessenger = ScaffoldMessenger.of(context);
+    // A sheet covers the page, so a notice shown through the page's messenger
+    // would sit under the scrim: while it is open the notices go through the
+    // sheet's own messenger (built below). In the pane there is no scrim.
+    final GlobalKey<ScaffoldMessengerState> sheetMessenger =
+        GlobalKey<ScaffoldMessengerState>();
+    ScaffoldMessengerState noticeMessenger() =>
+        (inPane ? null : sheetMessenger.currentState) ?? pageMessenger;
     final AppLocalizations l10n = context.l10n;
     MarkerColor current = color;
     List<MarkerColor> pool = candidates;
@@ -1520,13 +1527,13 @@ class _SwatchesPageState extends State<SwatchesPage> {
             }
             if (context.mounted) setSheetState(() {});
             if (message != null && target.isCurrent) {
-              messenger
+              noticeMessenger()
                 ..hideCurrentSnackBar()
                 ..showSnackBar(SnackBar(content: Text(message)));
             }
           }
 
-          return SwatchDetailSheet(
+          final Widget content = SwatchDetailSheet(
             color: current,
             favorite: scope.settings.isFavorite(current.colorId),
             lineLabels: MarkerBrand.fromId(
@@ -1604,7 +1611,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
                   if (!context.mounted) return;
                   setSheetState(() {});
                   if (!target.isCurrent) return;
-                  messenger
+                  noticeMessenger()
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
                       SnackBar(content: Text(l10n.swatchPhotoRemoved)),
@@ -1646,7 +1653,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               if (!context.mounted) return;
               setSheetState(() {});
               if (!target.isCurrent) return;
-              messenger
+              noticeMessenger()
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(content: Text(l10n.swatchesMyColourSaved)),
@@ -1674,7 +1681,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               if (!context.mounted) return;
               setSheetState(() {});
               if (!target.isCurrent) return;
-              messenger
+              noticeMessenger()
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(content: Text(l10n.swatchesMyColourWasReset)),
@@ -1711,7 +1718,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 ClipboardData(text: displayHex(current.hex)),
               );
               if (target.isCurrent) {
-                messenger.showSnackBar(
+                noticeMessenger().showSnackBar(
                   SnackBar(content: Text(l10n.swatchesHexCopied)),
                 );
               }
@@ -1735,7 +1742,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               );
               await Clipboard.setData(ClipboardData(text: current.newCode));
               if (target.isCurrent) {
-                messenger.showSnackBar(
+                noticeMessenger().showSnackBar(
                   SnackBar(
                     content: Text(l10n.swatchesCodeCopied(current.newCode)),
                   ),
@@ -1745,6 +1752,15 @@ class _SwatchesPageState extends State<SwatchesPage> {
             scrollController: scroll,
             sheetController: sheetController,
             menuItems: menuItems,
+          );
+          if (inPane) return content;
+          return ScaffoldMessenger(
+            key: sheetMessenger,
+            child: Scaffold(
+              primary: false,
+              backgroundColor: Colors.transparent,
+              body: content,
+            ),
           );
         },
       );

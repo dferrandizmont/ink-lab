@@ -1319,6 +1319,22 @@ void main() {
 
       expect(copied, '#82DCFA');
       expect(find.text(l10n.swatchesHexCopied), findsOneWidget);
+      // The sheet covers the page: the notice is in the sheet's own messenger,
+      // above the scrim, not in the page's (under it).
+      final ScaffoldMessengerState sheetMessenger = ScaffoldMessenger.of(
+        tester.element(find.byType(SwatchDetailSheet)),
+      );
+      expect(
+        sheetMessenger,
+        isNot(ScaffoldMessenger.of(tester.element(find.byType(SwatchesPage)))),
+      );
+      expect(
+        find.descendant(
+          of: find.byWidget(sheetMessenger.widget),
+          matching: find.text(l10n.swatchesHexCopied),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the sheet has one primary action and no quality badge', (
