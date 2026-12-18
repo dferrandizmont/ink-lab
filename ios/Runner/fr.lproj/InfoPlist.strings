@@ -1,3 +1,4 @@
 /* French permission texts; the English originals are in Info.plist. */
 "NSCameraUsageDescription" = "Ink Lab utilise l’appareil photo pour trouver les couleurs parmi tes marqueurs, photographier des coloriages sur lesquels les essayer et ajouter des photos de tes œuvres au journal. Les photos restent sur ton appareil et ne sont jamais envoyées.";
+"NSPhotoLibraryAddUsageDescription" = "Ink Lab enregistre dans tes photos les cartes QR et les planches que tu crées, uniquement quand tu choisis de les enregistrer. Rien d'autre n'est ajouté à ta photothèque et rien n'est envoyé.";
 "NSPhotoLibraryUsageDescription" = "Ink Lab te permet de choisir des photos pour trouver leurs couleurs parmi tes marqueurs, les essayer sur un coloriage et ajouter tes œuvres au journal. Les photos restent sur ton appareil et ne sont jamais envoyées.";

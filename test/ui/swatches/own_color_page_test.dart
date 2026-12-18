@@ -423,4 +423,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(_typed(tester), colorIntToHex(_int(_paper)));
   });
+
+  testWidgets('the save button stays in view and the privacy note scrolls', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      decoder: fixedDecoder(_paperAndInk()),
+      size: const Size(390, 700),
+    );
+    await _pickPhoto(tester);
+    final Rect save = tester.getRect(_save);
+    expect(save.bottom, lessThanOrEqualTo(700));
+    expect(save.height, greaterThan(0));
+    // The page above the button still has room and scrolls to its end.
+    final Rect body = tester.getRect(
+      find.byKey(const ValueKey<String>('own-color-page')),
+    );
+    expect(body.height, greaterThan(200));
+    expect(body.bottom, lessThanOrEqualTo(save.top));
+    await tester.ensureVisible(find.text(l10n.matchPrivacyCaption));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.matchPrivacyCaption).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the save button stays above the keyboard and can be tapped', (
+    tester,
+  ) async {
+    final _Host host = await _open(tester, size: const Size(390, 700));
+    await tester.enterText(_hexField, 'aa3344');
+    // The soft keyboard: it covers the lower 320 px of the screen.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final Rect save = tester.getRect(_save);
+    expect(save.bottom, lessThanOrEqualTo(700 - 320));
+    expect(save.height, greaterThan(0));
+    expect(_saveEnabled(tester), isTrue);
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(host.returned, isTrue);
+    expect(host.result, 'aa3344');
+  });
+
+  testWidgets('the save bar never covers the end of the page (tablet)', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      decoder: fixedDecoder(_paperAndInk()),
+      size: const Size(1024, 700),
+    );
+    await _pickPhoto(tester);
+    final Finder start = find.byKey(
+      const ValueKey<String>('white-balance-start'),
+    );
+    await tester.ensureVisible(start);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(start).bottom,
+      lessThanOrEqualTo(tester.getRect(_save).top),
+    );
+  });
 }

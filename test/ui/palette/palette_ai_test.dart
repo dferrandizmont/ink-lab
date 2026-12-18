@@ -26,6 +26,8 @@ Future<AppScope> pumpAi(
   required bool withKey,
   http.Client? client,
   String textModel = 'model-a',
+  OnDeviceAiPlatform? onDevice,
+  Future<void> Function(AppScope)? setup,
 }) async {
   final secrets = InMemorySecretStore(
     withKey ? <String, String>{openRouterApiKeyName: _key} : null,
@@ -41,6 +43,7 @@ Future<AppScope> pumpAi(
   final service = AiService(
     aiSettings: repo,
     secrets: secrets,
+    onDevice: onDevice,
     clientFactory: () =>
         client ?? MockClient((_) async => completionResponse('{}')),
   );
@@ -49,6 +52,7 @@ Future<AppScope> pumpAi(
     secrets: secrets,
     aiSettings: repo,
     aiService: service,
+    setup: setup,
   );
 }
 
@@ -105,6 +109,55 @@ Future<AppScope> pumpOnDevice(
 }
 
 void main() {
+  testWidgets('online AI shows the custom marker notices for both routes', (
+    tester,
+  ) async {
+    MarkerBrand.debugOfferCustom = true;
+    addTearDown(() => MarkerBrand.debugOfferCustom = null);
+    final platform = FakeOnDevicePlatform();
+    final models = <String>[];
+    await pumpAi(
+      tester,
+      enabled: true,
+      withKey: true,
+      onDevice: platform,
+      client: _echoCandidateClient(models: models),
+      setup: (scope) async {
+        scope.markers.customMarkers = customPaletteSource();
+        await scope.settings.setOwnedMarkerCodes({
+          'custom:$customFixtureCode',
+          'custom:$customCompanionCode',
+        });
+        await scope.settings.setScope(BrandScope.mixedBrands);
+      },
+    );
+
+    await chooseBase(tester, 'B08', brand: MarkerBrand.ohuhuOahu);
+    await tester.tap(_aiButton);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.paletteCustomNotSent), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('palette-ai-badge')),
+      findsOneWidget,
+    );
+    expect(models, ['model-a']);
+
+    await chooseBase(tester, customFixtureCode, brand: MarkerBrand.custom);
+    await tester.tap(_aiButton);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.paletteCustomLocal), findsOneWidget);
+    expect(find.text(l10n.paletteCustomNotSent), findsNothing);
+    expect(find.textContaining('AI unavailable'), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('palette-ai-badge')),
+      findsNothing,
+    );
+    expect(rowCodes(tester), isNotEmpty);
+    expect(models, ['model-a']);
+    expect(platform.statusCalls, 0);
+    expect(platform.prompts, isEmpty);
+  });
+
   testWidgets(
     'mixed AI request carries brands and undo restores the prior AI state',
     (tester) async {

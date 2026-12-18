@@ -10,6 +10,7 @@ Resume qué hace la app con los datos, comprobado contra el código el 7-nov-202
 English version: [`privacy.en.md`](privacy.en.md).
 
 ## Flujo de datos
+- **Rotuladores personalizados:** las fotos de cartas y muestras se procesan en el móvil y no se guardan; los colores y sets se guardan en el dispositivo y en las copias de seguridad. Los sets solo se comparten por decisión del usuario, como texto, JSON o tarjetas QR. Los rotuladores y colores personalizados nunca se envían a la IA en línea.
 - **Por defecto la app no habla con ningún servidor.** No hay cuentas, servidor propio, analítica ni telemetría
   propias, anuncios, compras ni informes de errores. Con la IA apagada no hay tráfico de red (medido en emulador) y la
   app no llama a ML Kit. Los catálogos de las 15 marcas de rotuladores (Ohuhu, DecoTime, Copic, Finecolour, Touch

@@ -15,6 +15,11 @@ abstract interface class OwnColorSource {
   /// Changes whenever [activeOwnColors] changes, so results can be cached per
   /// revision.
   int get revision;
+
+  /// Fires after [activeOwnColors] (and so [revision]) may have changed: a
+  /// colour stored, removed or restored, or "Use my colours" switched. It does
+  /// not replay a value to a new listener.
+  Stream<void> get changes;
 }
 
 /// Normalises a user-typed or sampled colour to six lower-case hex digits

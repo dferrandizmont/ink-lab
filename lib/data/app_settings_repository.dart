@@ -85,8 +85,9 @@ abstract class AppSettingsRepository {
   /// The ids are taken from the collection the repository holds when the
   /// write runs: a marker the user added elsewhere in between is never lost.
   /// Two calls that overlap are applied one after the other, never on the
-  /// same state.
-  Future<void> removeExtraMarkerIds(Set<String> ids);
+  /// same state. Returns the ids actually removed. The collection is written
+  /// even when nothing changes, so a rollback also repairs what is on disk.
+  Future<Set<String>> removeExtraMarkerIds(Set<String> ids);
 
   /// Same as [setExtraMarkerIds] (the name older call sites use).
   Future<void> setOwnedMarkerCodes(Set<String> codes);
@@ -98,6 +99,15 @@ abstract class AppSettingsRepository {
   /// Whether the colours the user stored for their markers are used.
   Future<void> setUseOwnColors(bool value);
   Future<void> setFavorites(Set<String> colorIds);
+
+  /// Adds [add] to the favourites and takes out [remove] in one write,
+  /// applied to the favourites as they are when the write runs (in the same
+  /// queue as every other favourite and collection write), and answers what
+  /// really changed. Written even when nothing changes.
+  Future<({Set<String> added, Set<String> removed})> updateFavorites({
+    Set<String> add = const <String>{},
+    Set<String> remove = const <String>{},
+  });
   Future<void> setNameDisplayMode(NameDisplayMode mode);
   Future<void> setOnboardingCompleted(bool value);
 
@@ -304,7 +314,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
         : null;
 
     _state = AppSettingsState(
-      brand: MarkerBrand.fromId(await _store.getString(keyBrand)),
+      brand: MarkerBrand.fromAvailableId(await _store.getString(keyBrand)),
       scope: _decode(
         BrandScope.values,
         await _store.getString(keyScope),
@@ -436,11 +446,12 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   }
 
   @override
-  Future<void> removeExtraMarkerIds(Set<String> ids) =>
-      _mutate((AppSettings settings) {
-        final Set<String> next = <String>{...settings.extraMarkerIds}
-          ..removeAll(ids);
-        return settings.copyWith(extraMarkerIds: next);
+  Future<Set<String>> removeExtraMarkerIds(Set<String> ids) =>
+      _enqueue(() async {
+        final Set<String> before = _state.settings.extraMarkerIds;
+        final Set<String> next = <String>{...before}..removeAll(ids);
+        await _writeCollection(_state.settings.copyWith(extraMarkerIds: next));
+        return before.difference(_state.settings.extraMarkerIds);
       });
 
   @override
@@ -488,7 +499,27 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   );
 
   @override
-  Future<void> setFavorites(Set<String> colorIds) {
+  Future<void> setFavorites(Set<String> colorIds) =>
+      _enqueue(() => _writeFavorites(colorIds));
+
+  @override
+  Future<({Set<String> added, Set<String> removed})> updateFavorites({
+    Set<String> add = const <String>{},
+    Set<String> remove = const <String>{},
+  }) => _enqueue(() async {
+    final Set<String> before = _state.favorites;
+    await _writeFavorites(
+      <String>{...before, ...scopedColorIds(add)}
+        ..removeAll(scopedColorIds(remove)),
+    );
+    return (
+      added: _state.favorites.difference(before),
+      removed: before.difference(_state.favorites),
+    );
+  });
+
+  /// Writes the favourites; run it inside the queue.
+  Future<void> _writeFavorites(Set<String> colorIds) {
     final scoped = scopedColorIds(colorIds);
     return _apply(
       _state.copyWith(favorites: scoped),
@@ -596,13 +627,16 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   Future<void> toggleFavorite(String colorId) {
     final scoped = scopedColorId(colorId);
     if (scoped == null) return Future<void>.value();
-    final next = {..._state.favorites};
-    if (next.contains(scoped)) {
-      next.remove(scoped);
-    } else {
-      next.add(scoped);
-    }
-    return setFavorites(next);
+    // Decided when the write runs, on the favourites as they are then.
+    return _enqueue(() {
+      final next = {..._state.favorites};
+      if (next.contains(scoped)) {
+        next.remove(scoped);
+      } else {
+        next.add(scoped);
+      }
+      return _writeFavorites(next);
+    });
   }
 
   /// The writes of the collection, one after the other.

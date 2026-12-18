@@ -79,6 +79,11 @@ final class SwatchChartLayout {
     this.referenceInset = 10,
   });
 
+  /// The chart that is read back from a photo (spec §7.1): the same 4 x 9
+  /// grid of 488 x 170 boxes with wider margins and a lower header, so the
+  /// registration marks and the page code strip fit around it on blank paper.
+  const SwatchChartLayout.readable() : this(margin: 210, headerHeight: 210);
+
   final double pageWidth, pageHeight;
 
   /// Blank border on every side, so a home printer does not cut the content.

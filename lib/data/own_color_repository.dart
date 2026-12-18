@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../core/models.dart';
 import '../core/own_colors.dart';
 import 'app_settings_repository.dart';
+import 'app_settings_state.dart';
 import 'brand_scoping.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
@@ -189,4 +190,28 @@ final class OwnColorOverlay implements OwnColorSource {
   /// Unique for every combination of stored colours and switch position.
   @override
   int get revision => colors.revision * 2 + (enabled ? 1 : 0);
+
+  /// Every change of the stored colours, and every flip of "Use my colours"
+  /// (other settings changes are left out). Nothing is replayed.
+  @override
+  Stream<void> get changes =>
+      Stream<void>.multi((MultiStreamController<void> controller) {
+        bool enabledNow = enabled;
+        final StreamSubscription<Map<String, String>> colorChanges = colors
+            .changes
+            // The first event replays the colours as they are.
+            .skip(1)
+            .listen((_) => controller.addSync(null));
+        final StreamSubscription<AppSettingsState> settingsChanges = settings
+            .changes
+            .listen((AppSettingsState state) {
+              if (state.useOwnColors == enabledNow) return;
+              enabledNow = state.useOwnColors;
+              controller.addSync(null);
+            });
+        controller.onCancel = () async {
+          await colorChanges.cancel();
+          await settingsChanges.cancel();
+        };
+      });
 }

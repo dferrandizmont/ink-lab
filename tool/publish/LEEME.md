@@ -88,7 +88,7 @@ Antes de crear Git, se comprueban nombres y contenido del árbol exacto:
   del entorno) no es un valor y se admite, igual que leerla con
   `keyProperties.getProperty("storePassword")`.
 - Correos: no se admite ninguna dirección `@gmail.com` ni el correo del autor del
-  repositorio de origen. Un dominio que solo empieza por `gmail.com` no es una
+  repositorio de origen (única excepción: el correo de un autor ajeno citado en su propia licencia, en `LICENCE_AUTHOR_EMAILS`). Un dominio que solo empieza por `gmail.com` no es una
   dirección de Gmail y sí se admite. Ese correo se lee en tiempo de ejecución con
   `git config user.email` y no está escrito en el código: el exportador se
   adapta a quien firma, sin dejar la dirección escrita en ninguna parte.

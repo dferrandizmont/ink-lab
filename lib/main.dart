@@ -58,11 +58,13 @@ Future<void> _start(ErrorLog errorLog) async {
     final documents = await artworkDocumentsDirectory();
     return Directory('${documents.path}/artworks');
   });
+  // The saved Try on a page draft (its files and the markers it names).
+  final draftStore = PageTryDraftStore();
   final artworkDiary = StoredArtworkDiaryRepository(
     store,
     photos: photoStore,
     // Files the saved page draft is based on are never deleted.
-    draftStore: PageTryDraftStore(),
+    draftStore: draftStore,
   );
   // The photos of the real paper swatches share the diary's private folder.
   final markerExtras = StoredMarkerExtrasRepository(
@@ -80,6 +82,11 @@ Future<void> _start(ErrorLog errorLog) async {
   );
   final aiSettings = StoredAiSettingsRepository(store);
   final ideaFavorites = StoredIdeaFavoritesRepository(store);
+  // The user's own sets and markers: a private JSON file. Its load never
+  // throws (a damaged file is set aside), so the app always starts.
+  final customMarkers = StoredCustomMarkerRepository.files(store);
+  // The charts printed for custom sets (never backed up).
+  final chartPrints = StoredChartPrintRepository(store);
   await Future.wait([
     settings.load(),
     savedPalettes.load(),
@@ -92,6 +99,8 @@ Future<void> _start(ErrorLog errorLog) async {
     blendRecipes.load(),
     aiSettings.load(),
     ideaFavorites.load(),
+    customMarkers.load(),
+    chartPrints.load(),
   ]);
   final secrets = SecureSecretStore();
   // The iOS Keychain outlives the app: drop a key a deleted copy left.
@@ -99,23 +108,39 @@ Future<void> _start(ErrorLog errorLog) async {
     await clearSecretsLeftByEarlierInstall(store: store, secrets: secrets);
   }
   final markers = MarkerRepository(loadAsset: rootBundle.loadString)
-    ..ownColors = OwnColorOverlay(settings: settings, colors: ownColors);
+    ..ownColors = OwnColorOverlay(settings: settings, colors: ownColors)
+    ..customMarkers = customMarkers;
   // Saved palettes and AI requests name their scene: have the catalogue ready.
   await markers.loadScenes();
-  // A marker leaves the wishlist when it joins the collection.
-  WishlistOwnershipSync(
+  // A marker leaves the wishlist when it joins the collection. One instance,
+  // held on the scope, so an Undo or a restore can pause it.
+  final wishlistSync = WishlistOwnershipSync(
     settings: settings,
     wishlist: wishlist,
     markers: markers,
-  ).start();
+  );
+  final customMarkerService = CustomMarkerService(
+    repository: customMarkers,
+    settings: settings,
+    wishlist: wishlist,
+    dried: dried,
+    extras: markerExtras,
+    savedPalettes: savedPalettes,
+    artworkDiary: artworkDiary,
+    blendRecipes: blendRecipes,
+    matchHistory: matchHistory,
+    wishlistSync: wishlistSync,
+    store: store,
+    draftMarkerIds: draftStore.markerIdsInUse,
+  );
+  // An operation the app was killed in the middle of is rolled back, and
+  // photos kept for an Undo that can no longer happen are let go, before the
+  // wishlist sync takes its first baseline and before the UI opens.
+  await customMarkerService.recover();
+  wishlistSync.start();
   // The "Idea of the day" home-screen widget (Android): keep its data current
   // and open the idea it was tapped on. Both do nothing elsewhere.
-  IdeaWidgetSync(
-    settings: settings,
-    markers: markers,
-    ownColors: ownColors,
-    dried: dried,
-  ).start();
+  IdeaWidgetSync(settings: settings, markers: markers, dried: dried).start();
   unawaited(listenToIdeaWidgetLinks());
   runApp(
     AppScope(
@@ -132,6 +157,10 @@ Future<void> _start(ErrorLog errorLog) async {
       ideaFavorites: ideaFavorites,
       secrets: secrets,
       markers: markers,
+      customMarkerRepository: customMarkers,
+      customMarkerService: customMarkerService,
+      chartPrints: chartPrints,
+      wishlistSync: wishlistSync,
       errorLog: errorLog,
       reviewPrompt: ReviewPrompt(
         settings: settings,

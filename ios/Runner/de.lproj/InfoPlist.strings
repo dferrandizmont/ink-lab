@@ -1,3 +1,4 @@
 /* German permission texts; the English originals are in Info.plist. */
 "NSCameraUsageDescription" = "Ink Lab nutzt die Kamera, um Farben mit deinen Markern abzugleichen, Malvorlagen zu fotografieren, auf denen du sie ausprobierst, und Fotos deiner Werke zum Tagebuch hinzuzufügen. Die Fotos bleiben auf deinem Gerät und werden nie hochgeladen.";
+"NSPhotoLibraryAddUsageDescription" = "Ink Lab speichert die QR-Karten und Übersichten, die du erstellst, in deinen Fotos, nur wenn du das Speichern wählst. Sonst wird nichts zu deiner Mediathek hinzugefügt und nichts hochgeladen.";
 "NSPhotoLibraryUsageDescription" = "Mit Ink Lab kannst du Fotos auswählen, um ihre Farben mit deinen Markern abzugleichen, deine Marker auf einer Malvorlage auszuprobieren und deine Werke zum Tagebuch hinzuzufügen. Die Fotos bleiben auf deinem Gerät und werden nie hochgeladen.";

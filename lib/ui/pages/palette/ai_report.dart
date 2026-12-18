@@ -20,6 +20,17 @@ final class AiReportItem {
     required this.reason,
   });
 
+  /// Builds a report row without retaining any custom marker details.
+  factory AiReportItem.marker({
+    required bool isCustom,
+    required String code,
+    required String role,
+    required String reason,
+    required String customLabel,
+  }) => isCustom
+      ? AiReportItem(code: customLabel, role: '', reason: '')
+      : AiReportItem(code: code, role: role, reason: reason);
+
   final String code;
   final String role;
   final String reason;

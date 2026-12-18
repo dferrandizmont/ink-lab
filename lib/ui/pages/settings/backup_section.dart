@@ -182,13 +182,38 @@ class _BackupSectionState extends State<BackupSection> {
   }
 
   /// Whether there is something worth a backup: diary entries, saved
-  /// palettes, or the notes and photos of the user's markers.
+  /// palettes, the notes and photos of the user's markers, or custom sets.
   bool get _hasData =>
       scope.artworkDiary.entries.isNotEmpty ||
       scope.blendRecipes.recipes.isNotEmpty ||
       scope.savedPalettes.exportByBrand().isNotEmpty ||
       scope.markerExtras.photoNames.isNotEmpty ||
-      scope.markerExtras.notes.isNotEmpty;
+      scope.markerExtras.notes.isNotEmpty ||
+      _hasCustomSets;
+
+  /// Whether the user has custom sets on this device.
+  bool get _hasCustomSets =>
+      !(scope.customMarkerRepository?.snapshot.isEmpty ?? true);
+
+  /// The question before a restore: [body], and for a backup made before
+  /// custom markers, that the user's own stay (spec §5.7.5): their sets,
+  /// and what still refers to them when no set is left.
+  static String _confirmBody(
+    AppLocalizations l10n,
+    String body,
+    BackupSummary summary,
+  ) => summary.legacy ? '$body\n\n${l10n.backupKeepsCustom}' : body;
+
+  /// [done], and how many references to deleted custom markers the restore
+  /// left out.
+  static String _withDropped(
+    AppLocalizations l10n,
+    String done,
+    BackupSummary summary,
+  ) => summary.droppedReferences == 0
+      ? done
+      : '$done${done.endsWith('.') ? '' : '.'} '
+            '${l10n.backupDroppedRefs(summary.droppedReferences)}';
 
   BackupArchiveService get _archiveService => BackupArchiveService(
     backup: _service,
@@ -218,6 +243,8 @@ class _BackupSectionState extends State<BackupSection> {
       }
     } on BackupArchiveException catch (error) {
       message = backupArchiveMessage(l10n, error);
+    } on BackupExportException {
+      message = l10n.backupExportFailed;
     } catch (_) {
       message = l10n.settingsBackupFileSaveFailed;
     }
@@ -266,30 +293,35 @@ class _BackupSectionState extends State<BackupSection> {
           reason: BackupArchiveReason.notAnArchive,
         );
       }
+      // The whole archive is read and checked before the question, so the
+      // question can say what the restore does and a refused archive is
+      // refused before it is asked.
+      final BackupSummary summary = await _archiveService.inspectArchive(bytes);
       if (!mounted) return;
       setState(() => _work = null);
       final bool confirmed = await confirmAction(
         context,
         title: l10n.settingsImportConfirmTitle,
-        body: l10n.settingsRestoreConfirmBody,
+        body: _confirmBody(l10n, l10n.settingsRestoreConfirmBody, summary),
         confirmLabel: l10n.settingsImportConfirm,
       );
       if (!confirmed || !mounted) return;
       scope.reviewPrompt?.markQuiet();
       setState(() => _work = _FileWork.restoring);
-      final int omittedPhotos = await _archiveService.importArchive(bytes);
-      done = omittedPhotos == 0
-          ? l10n.settingsBackupFileRestored
-          : '${l10n.settingsBackupImported}. '
-                '${l10n.settingsBackupPhotosOmitted(omittedPhotos)}';
+      final (:omittedPhotos, summary: restored) = await _archiveService
+          .importArchiveWithReport(bytes);
+      done = _withDropped(
+        l10n,
+        omittedPhotos == 0
+            ? l10n.settingsBackupFileRestored
+            : '${l10n.settingsBackupImported}. '
+                  '${l10n.settingsBackupPhotosOmitted(omittedPhotos)}',
+        restored,
+      );
     } on BackupArchiveException catch (error) {
       problem = backupArchiveMessage(l10n, error);
     } on BackupFormatException catch (error) {
-      problem = l10n.settingsImportFailed(
-        error.field == null
-            ? error.message
-            : '${error.message} (${error.field})',
-      );
+      problem = _formatProblem(l10n, error);
     } catch (_) {
       problem = l10n.settingsBackupFileReadFailed;
     } finally {
@@ -316,11 +348,32 @@ class _BackupSectionState extends State<BackupSection> {
     ideaFavorites: scope.ideaFavorites,
     recipes: scope.blendRecipes,
     markerExtras: scope.markerExtras,
+    customMarkers: scope.customMarkerRepository,
+    customService: scope.customMarkerService,
+    wishlistSync: scope.wishlistSync,
   );
+
+  /// The message for a backup document that was refused.
+  static String _formatProblem(
+    AppLocalizations l10n,
+    BackupFormatException error,
+  ) => error is BackupInconsistentException
+      ? l10n.backupInconsistent
+      : l10n.settingsImportFailed(
+          error.field == null
+              ? error.message
+              : '${error.message} (${error.field})',
+        );
 
   Future<void> _export(BuildContext context) async {
     final NoticeTarget target = NoticeTarget(context);
-    final String json = _service.exportJson(pretty: true);
+    final String json;
+    try {
+      json = _service.exportJson(pretty: true);
+    } on BackupExportException {
+      showMessage(context, context.l10n.backupExportFailed);
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: json));
     if (!context.mounted || !target.isCurrent) return;
     showMessage(context, context.l10n.settingsBackupExported);
@@ -341,27 +394,34 @@ class _BackupSectionState extends State<BackupSection> {
       return;
     }
 
+    // The whole document is read and checked before the question.
+    final BackupSummary summary;
+    try {
+      summary = _service.validateJson(text);
+    } on BackupFormatException catch (error) {
+      showMessage(context, _formatProblem(context.l10n, error));
+      return;
+    }
+
     final bool confirmed = await confirmAction(
       context,
       title: context.l10n.settingsImportConfirmTitle,
-      body: context.l10n.settingsImportConfirmBody,
+      body: _confirmBody(
+        context.l10n,
+        context.l10n.settingsImportConfirmBody,
+        summary,
+      ),
       confirmLabel: context.l10n.settingsImportConfirm,
     );
     if (!confirmed || !context.mounted) return;
     scope.reviewPrompt?.markQuiet();
 
+    final BackupSummary restored;
     try {
-      await _service.importJson(text);
+      restored = await _service.importJson(text);
     } on BackupFormatException catch (error) {
       if (!context.mounted || !target.isCurrent) return;
-      showMessage(
-        context,
-        context.l10n.settingsImportFailed(
-          error.field == null
-              ? error.message
-              : '${error.message} (${error.field})',
-        ),
-      );
+      showMessage(context, _formatProblem(context.l10n, error));
       return;
     } catch (error) {
       if (!context.mounted || !target.isCurrent) return;
@@ -369,7 +429,10 @@ class _BackupSectionState extends State<BackupSection> {
       return;
     }
     if (!context.mounted || !target.isCurrent) return;
-    showMessage(context, context.l10n.settingsBackupImported);
+    showMessage(
+      context,
+      _withDropped(context.l10n, context.l10n.settingsBackupImported, restored),
+    );
   }
 
   /// Checks the pasted document before anything is replaced.
@@ -384,9 +447,11 @@ class _BackupSectionState extends State<BackupSection> {
       return context.l10n.settingsImportInvalidJson;
     }
     if (decoded is! Map) return context.l10n.settingsImportInvalidDocument;
-    final Object? version = decoded[BackupService.versionField];
+    // A document without a version is a version 1 document.
+    final Object? version =
+        decoded[BackupService.versionField] ?? BackupService.legacyVersion;
     if (version is! int) return context.l10n.settingsImportInvalidDocument;
-    if (version < 1 || version > BackupService.currentVersion) {
+    if (version < 1 || version > BackupService.readableVersion) {
       return context.l10n.settingsImportUnsupportedVersion(version);
     }
     return null;
@@ -457,6 +522,7 @@ String backupArchiveMessage(
     BackupArchiveReason.unsupportedFormat => l10n.settingsBackupFileUnsupported,
     BackupArchiveReason.notAPhoto => l10n.settingsBackupFileNotAPhoto,
     BackupArchiveReason.writeFailed => l10n.settingsBackupFileWriteFailed,
+    BackupArchiveReason.inconsistent => l10n.backupInconsistent,
     null => l10n.settingsImportFailed(
       error.field == null ? error.message : '${error.message} (${error.field})',
     ),

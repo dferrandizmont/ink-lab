@@ -33,7 +33,7 @@ void main() {
   final baseline = loadBaseline();
 
   group('shared data quality', () {
-    for (final brand in MarkerBrand.values) {
+    for (final brand in MarkerBrand.bundled) {
       final colors = loadBrand(brand);
       test('${brand.label}: codes are unique (case-insensitive)', () {
         final codes = colors.map((c) => c.newCode.toUpperCase()).toList();

@@ -14,7 +14,6 @@ import '../l10n/l10n.dart';
 import 'app_settings_repository.dart';
 import 'app_settings_state.dart';
 import 'color_id_set_repository.dart';
-import 'own_color_repository.dart';
 
 /// Writes the widget's JSON where the Android widget reads it, and asks the
 /// home screen to redraw. Tests inject a recorder.
@@ -120,7 +119,6 @@ class IdeaWidgetSync with WidgetsBindingObserver {
   IdeaWidgetSync({
     required this.settings,
     required this.markers,
-    required this.ownColors,
     required this.dried,
     IdeaWidgetWriter? writer,
     bool? enabled,
@@ -131,8 +129,10 @@ class IdeaWidgetSync with WidgetsBindingObserver {
        deviceLocales = deviceLocales ?? _platformLocales;
 
   final AppSettingsRepository settings;
+
+  /// Its [MarkerRepository.catalogChanges] cover own colours, "Use my
+  /// colours" and custom markers.
   final MarkerRepository markers;
-  final OwnColorRepository ownColors;
   final DriedMarkerRepository dried;
 
   /// Where the JSON goes.
@@ -173,7 +173,7 @@ class IdeaWidgetSync with WidgetsBindingObserver {
     // Each of these emits its current value first, which is the start-up sync.
     _subscriptions
       ..add(settings.changes.listen((_) => _schedule()))
-      ..add(ownColors.changes.listen((_) => _schedule()))
+      ..add(markers.catalogChanges.listen((_) => _schedule()))
       ..add(dried.changes.listen((_) => _schedule()));
     if (observeLifecycle) {
       try {
@@ -225,7 +225,8 @@ class IdeaWidgetSync with WidgetsBindingObserver {
     try {
       do {
         _again = false;
-        await _write();
+        // A catalogue or settings change while it read: written again.
+        if (!await _write()) _again = true;
       } while (_again);
     } catch (_) {
       // The widget keeps its last data; the app does not care.
@@ -234,7 +235,11 @@ class IdeaWidgetSync with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _write() async {
+  /// Writes the JSON, or answers `false` without writing when the catalogue
+  /// or the settings changed while the catalogue was read (stale data).
+  Future<bool> _write() async {
+    final int revision = markers.catalogRevision;
+    final AppSettingsState state = settings.state;
     final MarkerBrand brand = settings.brand;
     final AppSettings collection = settings.settings;
     List<MarkerColor> catalog;
@@ -246,6 +251,10 @@ class IdeaWidgetSync with WidgetsBindingObserver {
       );
     } catch (_) {
       catalog = const <MarkerColor>[];
+    }
+    if (markers.catalogRevision != revision ||
+        !identical(settings.state, state)) {
+      return false;
     }
     final List<MarkerColor> candidates = paletteCandidateColors(
       colors: catalog,
@@ -262,5 +271,6 @@ class IdeaWidgetSync with WidgetsBindingObserver {
         candidates: candidates,
       ),
     );
+    return true;
   }
 }

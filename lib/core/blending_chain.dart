@@ -302,10 +302,16 @@ BlendingChainResult buildBlendingChains(
 
 /// Whether [color] is the colourless blender (it has no colour of its own and
 /// never belongs in a chain).
+///
+/// A marker that says it explicitly ([MarkerColor.blender], custom markers)
+/// is believed: a coloured custom `0` is a colour, and a custom blender with
+/// any code is a blender. The bundled brands leave it `null` and are
+/// recognised by the code `0` or a name with "blender".
 bool isColourlessBlender(MarkerColor color) =>
-    color.newCode == '0' ||
-    color.newName.toLowerCase().contains('blender') ||
-    color.oldName.toLowerCase().contains('blender');
+    color.blender ??
+    (color.newCode == '0' ||
+        color.newName.toLowerCase().contains('blender') ||
+        color.oldName.toLowerCase().contains('blender'));
 
 /// The first marker of [colors] that is a real colour, never the colourless
 /// blender (an example of a marker code must be one a person would look for),

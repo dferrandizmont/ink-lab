@@ -22,6 +22,7 @@ final class MarkerColor with JsonValue {
     required List<String> sets,
     List<String> lines = const [],
     this.catalogHex,
+    this.blender,
   }) : sets = List.unmodifiable(sets),
        lines = List.unmodifiable(lines);
 
@@ -33,6 +34,15 @@ final class MarkerColor with JsonValue {
   ///
   /// It is runtime state: it is never written to JSON.
   final String? catalogHex;
+
+  /// Whether this marker is the colourless blender, when its catalogue says
+  /// so explicitly: custom markers carry the person's own choice. `null` for
+  /// the bundled brands, whose blender is recognised by its code and name
+  /// (see `isColourlessBlender`).
+  ///
+  /// Written to JSON only when non-null, so bundled payloads keep their shape
+  /// and value equality includes it.
+  final bool? blender;
 
   /// Whether [hex] is the user's own colour rather than the catalogue's.
   bool get hasOwnColor => catalogHex != null;
@@ -72,6 +82,7 @@ final class MarkerColor with JsonValue {
     List<String>? sets,
     List<String>? lines,
     String? catalogHex,
+    bool? blender,
   }) => MarkerColor(
     brandId: brandId ?? this.brandId,
     newCode: newCode ?? this.newCode,
@@ -82,6 +93,7 @@ final class MarkerColor with JsonValue {
     sets: sets ?? this.sets,
     lines: lines ?? this.lines,
     catalogHex: catalogHex ?? this.catalogHex,
+    blender: blender ?? this.blender,
   );
 
   /// This colour with the user's [ownHex] as its colour; the catalogue's hex
@@ -97,6 +109,7 @@ final class MarkerColor with JsonValue {
     hex: json['hex'] as String,
     sets: (json['sets'] as List).cast<String>(),
     lines: jsonDefault<List<dynamic>>(json, 'lines', const []).cast<String>(),
+    blender: json['blender'] as bool?,
   );
   @override
   Map<String, dynamic> toJson() => {
@@ -109,5 +122,6 @@ final class MarkerColor with JsonValue {
     'sets': sets,
     // Omitted when empty so line-less payloads keep their original shape.
     if (lines.isNotEmpty) 'lines': lines,
+    if (blender != null) 'blender': blender,
   };
 }

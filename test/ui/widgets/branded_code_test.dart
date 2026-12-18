@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/palette_advisor.dart';
+import 'package:ink_lab/ui/widgets/brand_label.dart';
 import 'package:ink_lab/ui/pages/palette/palette_paint_order.dart';
 import 'package:ink_lab/ui/pages/palette/palette_suggestion_row.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
@@ -51,20 +52,43 @@ void main() {
 
   test('every brand has a short name of at most eleven characters', () {
     final Set<String> seen = <String>{};
+    final l10n = lookupAppLocalizations(const Locale('en'));
     for (final MarkerBrand brand in MarkerBrand.values) {
-      expect(brand.shortLabel, isNotEmpty, reason: brand.id);
+      final short = brandShortLabel(l10n, brand);
+      final label = brandLabel(l10n, brand);
+      expect(short, isNotEmpty, reason: brand.id);
       expect(
-        brand.shortLabel.length,
+        short.length,
         lessThanOrEqualTo(11),
-        reason: '${brand.id}: ${brand.shortLabel}',
+        reason: '${brand.id}: $short',
       );
-      expect(seen.add(brand.shortLabel), isTrue, reason: brand.shortLabel);
+      expect(seen.add(short), isTrue, reason: short);
       // A brand whose name is short enough keeps it.
-      if (brand.label.length <= 11) expect(brand.shortLabel, brand.label);
+      if (label.length <= 11) expect(short, label);
     }
   });
 
   group('BrandedCode', () {
+    testWidgets('a custom marker uses the localized short brand', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: Scaffold(
+            body: BrandedCode(
+              marker: _marker(MarkerBrand.custom, 'C1'),
+              mixed: true,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Propios'), findsOneWidget);
+      expect(find.text('Custom'), findsNothing);
+    });
+
     testWidgets('one brand: the bare code in the code type, nothing else', (
       tester,
     ) async {

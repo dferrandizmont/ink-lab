@@ -40,6 +40,14 @@ This project is built with the [Flutter SDK](https://flutter.dev/) and uses the
 packages listed in [`pubspec.yaml`](pubspec.yaml). Those dependencies remain
 under their own licenses; see `LICENSE` files inside the packages for details.
 
+The QR codes of shared custom sets use `flutter_zxing` (MIT), whose build hook
+compiles native code into the app: zxing-cpp (Apache-2.0), the Zint backend
+(BSD-3-Clause, Robin Stuart and contributors), Zueci (BSD-3-Clause, gitlost)
+and stb_image (MIT or public domain). Their full notices ship in
+[`assets/licenses/`](assets/licenses/) and appear on the app's licences page.
+`third_party/camera_stub/` is an empty stand-in for the `camera` package
+(see its README); it contains no third-party code.
+
 ## Images
 
 The one third-party photograph bundled with the app, the example of the empty

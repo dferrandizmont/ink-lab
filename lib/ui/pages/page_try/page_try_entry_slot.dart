@@ -45,6 +45,7 @@ class PageTryEntrySlot extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           duration: InkMotion.undoSnack,
+          persist: false,
           content: Text(t.pageTryEntryHiddenNotice(settingsPath(t))),
           action: SnackBarAction(
             label: t.pageTryUndo,

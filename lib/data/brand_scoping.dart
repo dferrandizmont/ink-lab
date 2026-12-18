@@ -19,7 +19,9 @@ String? scopedColorId(String raw) {
   if (separator == 0 || separator == value.length - 1) return null;
   final code = value.substring(separator + 1).trim().toUpperCase();
   if (code.isEmpty || code.contains(':')) return null;
-  final brand = MarkerBrand.fromId(value.substring(0, separator));
+  // A brand this build does not offer (custom markers while they are off)
+  // reads as unknown: Ohuhu, as before.
+  final brand = MarkerBrand.fromAvailableId(value.substring(0, separator));
   return '${brand.id}:$code';
 }
 

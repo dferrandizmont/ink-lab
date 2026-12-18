@@ -12,7 +12,8 @@ Set<String> scopedCodesForBrand(Set<String> rawValues, String brandId) {
     final separator = value.indexOf(':');
     if (separator <= 0 || separator == value.length - 1) {
       if (brand == MarkerBrand.ohuhuOahu) result.add(value.toUpperCase());
-    } else if (MarkerBrand.fromId(value.substring(0, separator)) == brand) {
+    } else if (MarkerBrand.fromAvailableId(value.substring(0, separator)) ==
+        brand) {
       final code = value.substring(separator + 1).trim().toUpperCase();
       if (code.isNotEmpty) result.add(code);
     }
@@ -368,8 +369,12 @@ bool hasMixedBrands(Iterable<MarkerColor> colors) {
 
 /// The code of [color] as a list shows it: alone in a single-brand list, with
 /// its brand in front (`Ohuhu BV04`, `DecoTime 91`) when the list is [mixed].
-String markerCodeLabel(MarkerColor color, {required bool mixed}) => mixed
-    ? '${MarkerBrand.fromId(color.brandId).label} ${color.newCode}'
+String markerCodeLabel(
+  MarkerColor color, {
+  required bool mixed,
+  String Function(MarkerBrand)? brandLabel,
+}) => mixed
+    ? '${brandLabel?.call(MarkerBrand.fromId(color.brandId)) ?? MarkerBrand.fromId(color.brandId).label} ${color.newCode}'
     : color.newCode;
 
 List<MarkerColor> _sorted(Iterable<MarkerColor> colors) {

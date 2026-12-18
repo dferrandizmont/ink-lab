@@ -17,13 +17,18 @@ extension _PaletteTextFlow on _PalettePageState {
     // The header names the brand of the markers, or every brand of a mixed
     // palette ("Ohuhu + DecoTime").
     final String header = context.l10n.paletteTextHeader(
-      paletteBrandsLabel(colors, fallback: _brand),
+      paletteBrandsLabel(
+        colors,
+        fallback: _brand,
+        brandLabel: (brand) => brandLabel(context.l10n, brand),
+      ),
       _shareTitle,
     );
     final String text = paletteShareText(
       header: header,
       brand: _brand,
       colors: colors,
+      brandLabel: (brand) => brandLabel(context.l10n, brand),
     );
     await _runShare(() => _share.shareText(text, subject: header));
   }
@@ -72,11 +77,14 @@ extension _PaletteTextFlow on _PalettePageState {
       },
     );
     if (found.isEmpty) return t.paletteImportNothing;
+    String nameOf(String id) {
+      final brand = MarkerBrand.availableById[id];
+      return brand == null ? PaletteText.echo(id) : brandLabel(t, brand);
+    }
+
     final String? lineBrand = found.brandId;
     if (lineBrand != null && !_importsBrand(lineBrand)) {
-      return t.paletteImportOtherBrand(
-        MarkerBrand.byId[lineBrand]?.label ?? PaletteText.echo(lineBrand),
-      );
+      return t.paletteImportOtherBrand(nameOf(lineBrand));
     }
     final String brandId = lineBrand ?? _brand.id;
     // A version 2 item is a colour id already (`decotime:91`).
@@ -97,7 +105,11 @@ extension _PaletteTextFlow on _PalettePageState {
       }
       final MarkerColor? own = byId['$brandId:$code'.toUpperCase()];
       if (own != null || found.compact || !_scopeMixed) return own;
-      return resolveBaseColor(code, _available);
+      return resolveBaseColor(
+        code,
+        _available,
+        brandLabel: (brand) => brandLabel(t, brand),
+      );
     }
 
     // A code that was not loaded, as the notice names it: cut to a few
@@ -106,11 +118,11 @@ extension _PaletteTextFlow on _PalettePageState {
     String named(String code) {
       final int colon = scopedItems ? code.indexOf(':') : -1;
       final MarkerBrand? brand = colon > 0
-          ? MarkerBrand.byId[code.substring(0, colon)]
+          ? MarkerBrand.availableById[code.substring(0, colon)]
           : null;
       return brand == null
           ? PaletteText.echo(code)
-          : '${brand.label} ${PaletteText.echo(code.substring(colon + 1))}';
+          : '${brandLabel(t, brand)} ${PaletteText.echo(code.substring(colon + 1))}';
     }
 
     final List<MarkerColor> known = <MarkerColor>[];
@@ -132,12 +144,7 @@ extension _PaletteTextFlow on _PalettePageState {
       // another brand, as a version 1 line of that brand would be.
       if (ofOtherBrands == found.codes.length) {
         return t.paletteImportOtherBrand(
-          otherBrands
-              .map(
-                (String id) =>
-                    MarkerBrand.byId[id]?.label ?? PaletteText.echo(id),
-              )
-              .join(' + '),
+          otherBrands.map((String id) => nameOf(id)).join(' + '),
         );
       }
       // The brand the codes were read as. With one brand in use it is that
@@ -155,11 +162,7 @@ extension _PaletteTextFlow on _PalettePageState {
             }
           : <String>{?lineBrand};
       if (readAs.length != 1) return t.paletteImportNoneKnownMixed(unknownText);
-      return t.paletteImportNoneKnown(
-        MarkerBrand.byId[readAs.single]?.label ??
-            PaletteText.echo(readAs.single),
-        unknownText,
-      );
+      return t.paletteImportNoneKnown(nameOf(readAs.single), unknownText);
     }
     // What the notice says adds up: the markers loaded, then the codes that
     // were not (unknown, or of a brand that is not in use) or were counted

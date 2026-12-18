@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'ai/ai.dart' as ai;
 import 'core/error_log.dart' show ErrorLog;
+import 'core/custom_marker_source.dart';
 import 'core/marker_repository.dart';
 import 'core/models.dart' show AppSettings;
 import 'core/palette_advisor.dart' as core;
@@ -30,6 +31,10 @@ class AppScope extends InheritedWidget {
     required super.child,
     this.errorLog,
     this.reviewPrompt,
+    this.customMarkerRepository,
+    this.customMarkerService,
+    this.chartPrints,
+    this.wishlistSync,
     super.key,
   });
 
@@ -73,6 +78,24 @@ class AppScope extends InheritedWidget {
   /// no store (most tests).
   final ReviewPrompt? reviewPrompt;
 
+  /// The stored custom sets and markers (also the custom source of
+  /// [markers]), or `null` where there is none (most tests).
+  final CustomMarkerRepository? customMarkerRepository;
+
+  /// Every change to custom markers that reaches other stores (create,
+  /// colour, rename, delete and Undo), or `null` with no
+  /// [customMarkerRepository].
+  final CustomMarkerService? customMarkerService;
+
+  /// The charts this phone printed, to read a photographed page back
+  /// (spec §7.2), or `null` where there is none (most tests).
+  final ChartPrintRepository? chartPrints;
+
+  /// Takes a marker off the wishlist when it joins the collection. The one
+  /// instance, so an Undo or a backup restore can pause it
+  /// ([WishlistOwnershipSync.runSuppressed]).
+  final WishlistOwnershipSync? wishlistSync;
+
   /// Builds a scope over in-memory stores (tests and previews).
   ///
   /// [aiSettings], [secrets], [aiService] and [settingsState] can be
@@ -80,7 +103,10 @@ class AppScope extends InheritedWidget {
   /// or start from a fresh install; [artworkDiary] lets a test watch the
   /// photo files; [storeReviewer] turns on the review prompt over a fake
   /// store (there is none by default). [reviewClock] and [reviewAppVersion]
-  /// make review eligibility deterministic.
+  /// make review eligibility deterministic. [customMarkers], when given,
+  /// becomes the source of the custom markers of [markers]; when it is a
+  /// [CustomMarkerRepository], the scope also gets a [CustomMarkerService]
+  /// over its in-memory stores.
   static AppScope inMemory({
     required MarkerRepository markers,
     required Widget child,
@@ -96,6 +122,7 @@ class AppScope extends InheritedWidget {
     StoreReviewer? storeReviewer,
     DateTime Function()? reviewClock,
     String reviewAppVersion = '1.0.0',
+    CustomMarkerSource? customMarkers,
   }) {
     final store = InMemoryKeyValueStore();
     final resolvedAiSettings = aiSettings ?? StoredAiSettingsRepository(store);
@@ -108,6 +135,7 @@ class AppScope extends InheritedWidget {
     final ownColors = StoredOwnColorRepository(store);
     final wishlist = StoredWishlistRepository(store);
     final dried = StoredDriedMarkerRepository(store);
+    final matchHistory = StoredColorMatchHistoryRepository(store);
     final diary =
         artworkDiary ??
         StoredArtworkDiaryRepository(
@@ -115,12 +143,26 @@ class AppScope extends InheritedWidget {
           photos: InMemoryArtworkPhotoStore(),
           storage: InMemoryArtworkDiaryStorage(),
         );
+    final markerExtras = StoredMarkerExtrasRepository(
+      store,
+      dried: dried,
+      photos: diary.photoStore,
+    );
+    final recipes =
+        blendRecipes ??
+        StoredBlendRecipeRepository(
+          storage: InMemoryArtworkDiaryStorage(),
+          photos: diary.photoStore,
+        );
     markers.ownColors = OwnColorOverlay(settings: settings, colors: ownColors);
-    WishlistOwnershipSync(
+    if (customMarkers != null) markers.customMarkers = customMarkers;
+    final wishlistSync = WishlistOwnershipSync(
       settings: settings,
       wishlist: wishlist,
       markers: markers,
-    ).start();
+    )..start();
+    final CustomMarkerRepository? customRepository =
+        customMarkers is CustomMarkerRepository ? customMarkers : null;
     return AppScope(
       key: key,
       errorLog: errorLog,
@@ -139,26 +181,35 @@ class AppScope extends InheritedWidget {
             ),
       settings: settings,
       savedPalettes: savedPalettes,
-      matchHistory: StoredColorMatchHistoryRepository(store),
+      matchHistory: matchHistory,
       ownColors: ownColors,
       wishlist: wishlist,
       dried: dried,
-      markerExtras: StoredMarkerExtrasRepository(
-        store,
-        dried: dried,
-        photos: diary.photoStore,
-      ),
+      markerExtras: markerExtras,
       artworkDiary: diary,
-      blendRecipes:
-          blendRecipes ??
-          StoredBlendRecipeRepository(
-            storage: InMemoryArtworkDiaryStorage(),
-            photos: diary.photoStore,
-          ),
+      blendRecipes: recipes,
       aiSettings: resolvedAiSettings,
       ideaFavorites: StoredIdeaFavoritesRepository(store),
       secrets: resolvedSecrets,
       markers: markers,
+      customMarkerRepository: customRepository,
+      customMarkerService: customRepository == null
+          ? null
+          : CustomMarkerService(
+              repository: customRepository,
+              settings: settings,
+              wishlist: wishlist,
+              dried: dried,
+              extras: markerExtras,
+              savedPalettes: savedPalettes,
+              artworkDiary: diary,
+              blendRecipes: recipes,
+              matchHistory: matchHistory,
+              wishlistSync: wishlistSync,
+              store: store,
+            ),
+      chartPrints: StoredChartPrintRepository(store),
+      wishlistSync: wishlistSync,
       aiService:
           aiService ??
           ai.AiService(
@@ -197,6 +248,10 @@ class AppScope extends InheritedWidget {
     aiService: aiService,
     errorLog: errorLog,
     reviewPrompt: reviewPrompt,
+    customMarkerRepository: customMarkerRepository,
+    customMarkerService: customMarkerService,
+    chartPrints: chartPrints,
+    wishlistSync: wishlistSync,
     child: child,
   );
 

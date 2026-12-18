@@ -22,6 +22,7 @@ import '../match/image_picker_service.dart';
 import '../palette/palette_vision.dart' show colorVisionLabel;
 import '../settings/dialogs.dart';
 import '../tools/collection_snapshot.dart';
+import 'crop_rotate_bar.dart';
 import 'page_try_canvas.dart';
 import 'page_try_colors.dart';
 import 'page_try_crop.dart';
@@ -1592,27 +1593,12 @@ class _CropStage extends StatelessWidget {
           ),
           const SizedBox(height: InkSpacing.s8),
           // Wraps, rather than squeezing the label, at large text.
-          Wrap(
-            spacing: InkSpacing.s8,
-            runSpacing: InkSpacing.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              InkIconButton(
-                key: const ValueKey<String>('page-try-turn-left'),
-                icon: InkIcons.rotateCcw,
-                tooltip: t.pageTryRotateLeft,
-                outlined: true,
-                scale: pageTryControlScale(context),
-                onPressed: () => session.setCrop(session.crop.turned(-1)),
-              ),
-              InkIconButton(
-                key: const ValueKey<String>('page-try-turn-right'),
-                icon: InkIcons.rotateCw,
-                tooltip: t.pageTryRotateRight,
-                outlined: true,
-                scale: pageTryControlScale(context),
-                onPressed: () => session.setCrop(session.crop.turned(1)),
-              ),
+          CropRotateBar(
+            leftKey: const ValueKey<String>('page-try-turn-left'),
+            rightKey: const ValueKey<String>('page-try-turn-right'),
+            onTurnLeft: () => session.setCrop(session.crop.turned(-1)),
+            onTurnRight: () => session.setCrop(session.crop.turned(1)),
+            trailing: <Widget>[
               InkButton.secondary(
                 key: const ValueKey<String>('page-try-crop-reset'),
                 label: t.pageTryCropReset,

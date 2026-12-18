@@ -270,7 +270,7 @@ extension _PaletteResultSection on _PalettePageState {
   List<String>? _stripBrands(List<MarkerColor> markers) => _mixed
       ? <String>[
           for (final MarkerColor c in markers)
-            MarkerBrand.fromId(c.brandId).shortLabel,
+            brandShortLabel(context.l10n, MarkerBrand.fromId(c.brandId)),
         ]
       : null;
 

@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -79,7 +81,10 @@ class PageTryColorDock extends StatelessWidget {
                 TextSpan(
                   children: <InlineSpan>[
                     TextSpan(
-                      text: MarkerBrand.fromId(marker.brandId).shortLabel,
+                      text: brandShortLabel(
+                        context.l10n,
+                        MarkerBrand.fromId(marker.brandId),
+                      ),
                       style: AppTypography.data.copyWith(color: ink.fg2),
                     ),
                     TextSpan(
@@ -563,11 +568,13 @@ class _ColourSheetState extends State<_ColourSheet> {
     final bool mine = _source == PageTrySource.mine;
     return <({MarkerBrand brand, int count})>[
       for (final MarkerBrand brand in MarkerBrand.values)
-        if ((mine
-                ? collection.mineOf(brand).length
-                : collection.rangeOf(brand).length)
-            case final int count when count > 0)
-          (brand: brand, count: count),
+        // Custom markers are never a whole range.
+        if (mine || !brand.isCustom)
+          if ((mine
+                  ? collection.mineOf(brand).length
+                  : collection.rangeOf(brand).length)
+              case final int count when count > 0)
+            (brand: brand, count: count),
     ];
   }
 
@@ -580,8 +587,14 @@ class _ColourSheetState extends State<_ColourSheet> {
       brand,
       mine ? collection.mineOf(brand) : collection.rangeOf(brand),
       onlySets: mine ? collection.ownedSetIds : null,
+      customCatalog: widget.scope.markers.customCatalog,
     );
   }
+
+  /// Whether the groups of [brand] are called sets (Ohuhu's retail sets, the
+  /// user's own sets) and not ranges.
+  bool _namesSets(MarkerBrand? brand) =>
+      brand != null && (brand.hasRetailSets || brand.isCustom);
 
   String _groupLabel(AppLocalizations t, PageTryGroup group) =>
       group.set != null
@@ -609,7 +622,7 @@ class _ColourSheetState extends State<_ColourSheet> {
             for (final ({MarkerBrand brand, int count}) o in options)
               PageTryChoice<MarkerBrand?>(
                 value: o.brand,
-                label: o.brand.label,
+                label: brandLabel(t, o.brand),
                 detail: t.collectionMarkers(o.count),
               ),
           ],
@@ -625,12 +638,12 @@ class _ColourSheetState extends State<_ColourSheet> {
     final List<PageTryGroup> groups = _groups();
     final PageTryChoice<String?>? picked = await showPageTryChoice<String?>(
       context: context,
-      title: brand.hasRetailSets ? t.pageTrySetField : t.pageTryLineField,
+      title: _namesSets(brand) ? t.pageTrySetField : t.pageTryLineField,
       selected: _filter.group,
       options: <PageTryChoice<String?>>[
         PageTryChoice<String?>(
           value: null,
-          label: brand.hasRetailSets ? t.pageTryAllSets : t.pageTryAllRanges,
+          label: _namesSets(brand) ? t.pageTryAllSets : t.pageTryAllRanges,
         ),
         for (final PageTryGroup group in groups)
           PageTryChoice<String?>(
@@ -676,7 +689,7 @@ class _ColourSheetState extends State<_ColourSheet> {
             detail: t.paletteSavedSubtitle(
               p.mixed
                   ? t.pageTryMixedBrands
-                  : p.brandOf(p.colorCodes.first).label,
+                  : brandLabel(t, p.brandOf(p.colorCodes.first)),
               p.paletteSize,
             ),
             strip: <String>[
@@ -863,7 +876,9 @@ class _ColourSheetState extends State<_ColourSheet> {
                       : _FieldSpec(
                           key: const ValueKey<String>('page-try-brand-field'),
                           label: t.pageTryBrandField,
-                          value: brand?.label ?? t.pageTryAllMyBrands,
+                          value: brand == null
+                              ? t.pageTryAllMyBrands
+                              : brandLabel(t, brand),
                           onTap: _chooseBrand,
                         ),
                   second: source == PageTrySource.palette
@@ -875,11 +890,11 @@ class _ColourSheetState extends State<_ColourSheet> {
                         )
                       : _FieldSpec(
                           key: const ValueKey<String>('page-try-group-field'),
-                          label: brand?.hasRetailSets ?? false
+                          label: _namesSets(brand)
                               ? t.pageTrySetField
                               : t.pageTryLineField,
                           value: _filter.group == null || !hasGroups
-                              ? (brand?.hasRetailSets ?? false
+                              ? (_namesSets(brand)
                                     ? t.pageTryAllSets
                                     : t.pageTryAllRanges)
                               : _groupLabel(
@@ -1077,7 +1092,11 @@ class _MarkerCell extends StatelessWidget {
       button: true,
       selected: selected,
       label: context.l10n.pageTryRecentSlot(
-        markerCodeLabel(marker, mixed: mixed),
+        markerCodeLabel(
+          marker,
+          mixed: mixed,
+          brandLabel: (brand) => brandLabel(context.l10n, brand),
+        ),
         marker.displayName(names),
       ),
       child: InkWell(
@@ -1107,7 +1126,11 @@ class _MarkerCell extends StatelessWidget {
               const SizedBox(height: InkSpacing.s4),
               ExcludeSemantics(
                 child: Text(
-                  markerCodeLabel(marker, mixed: mixed),
+                  markerCodeLabel(
+                    marker,
+                    mixed: mixed,
+                    brandLabel: (brand) => brandLabel(context.l10n, brand),
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: adaptive ? null : 2,
                   overflow: adaptive ? null : TextOverflow.ellipsis,

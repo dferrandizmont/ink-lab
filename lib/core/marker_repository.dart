@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'json_value.dart';
 import 'collection_selection.dart';
+import 'custom_marker_source.dart';
+import 'model/custom_marker.dart';
 import 'models.dart';
 import 'own_colors.dart';
 import 'scene_catalog.dart';
@@ -105,30 +107,121 @@ final class MarkerRepository {
   /// The composition root sets it once. With it, [loadColors] is the single
   /// point where own colours replace the catalogue ones, so every screen
   /// (Match, Palette, Ideas, Swatches) sees the same effective colours.
+  /// Setting it drops the subscription to the old source and listens to the
+  /// new one, so [catalogChanges] follows it.
   OwnColorSource? get ownColors => _ownColors;
   set ownColors(OwnColorSource? source) {
+    unawaited(_ownSubscription?.cancel());
     _ownColors = source;
+    // Work started for the old source never fills the caches of the new one,
+    // even at the same revision.
+    _ownBinding++;
     _effectiveFutures.clear();
     _effectiveValues.clear();
+    _ownSubscription = source?.changes.listen((_) => _sourceChanged());
+    _seenRevisions = null;
+    _sourceChanged();
   }
 
   OwnColorSource? _ownColors;
+  StreamSubscription<void>? _ownSubscription;
 
-  /// Changes whenever the colours [loadColors] returns would change.
-  int get colorRevision => ownColors?.revision ?? 0;
+  /// Which [ownColors] source the effective caches belong to.
+  int _ownBinding = 0;
+
+  /// Where the user's custom markers come from (the catalogue of
+  /// [MarkerBrand.custom]), if the app has them. Without one the brand has no
+  /// colours. Setting it works as [ownColors] does.
+  CustomMarkerSource? get customMarkers => _customMarkers;
+  set customMarkers(CustomMarkerSource? source) {
+    unawaited(_customSubscription?.cancel());
+    _customMarkers = source;
+    _customColors = null;
+    _customSubscription = source?.changes.listen((_) => _sourceChanged());
+    _seenRevisions = null;
+    _sourceChanged();
+  }
+
+  CustomMarkerSource? _customMarkers;
+  StreamSubscription<void>? _customSubscription;
+
+  /// The custom catalogue in force now: sets and markers with or without
+  /// colour. Empty without a [customMarkers] source.
+  CustomCatalog get customCatalog =>
+      _customMarkers?.snapshot ?? CustomCatalog.empty;
+
+  int _catalogRevision = 0;
+  int _notifiedRevision = 0;
+  (int, int)? _seenRevisions = (0, 0);
+  final StreamController<void> _catalogChanges =
+      StreamController<void>.broadcast();
+
+  /// Changes whenever the colours [loadColors] returns may have changed: an
+  /// own colour, the "Use my colours" switch, a custom marker or set, or a
+  /// new source. A counter that only grows (never a sum of the sources'
+  /// revisions, because the own-colour revision goes down when "Use my
+  /// colours" is switched off), so a value is never seen twice.
+  int get catalogRevision {
+    final (int, int) revisions = (
+      _ownColors?.revision ?? 0,
+      _customMarkers?.snapshot.revision ?? 0,
+    );
+    if (revisions != _seenRevisions) {
+      _seenRevisions = revisions;
+      _catalogRevision++;
+    }
+    return _catalogRevision;
+  }
+
+  /// The same as [catalogRevision].
+  int get colorRevision => catalogRevision;
+
+  /// Fires after [catalogRevision] moved (never before, so a listener reads
+  /// the new revision), and once to every new listener. Listen to it instead
+  /// of the sources: it covers own colours, the switch and custom markers.
+  ///
+  /// Always the same stream object (it can be listened to any number of
+  /// times), so a `StreamBuilder` does not resubscribe on every build.
+  late final Stream<void> catalogChanges = Stream<void>.multi((
+    MultiStreamController<void> controller,
+  ) {
+    controller.add(null);
+    final StreamSubscription<void> subscription = _catalogChanges.stream.listen(
+      (_) => controller.addSync(null),
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = subscription.cancel;
+  });
+
+  void _sourceChanged() {
+    final int revision = catalogRevision;
+    if (revision == _notifiedRevision) return;
+    _notifiedRevision = revision;
+    _catalogChanges.add(null);
+  }
 
   final _loaded = <MarkerBrand, List<MarkerColor>>{};
   final _effectiveFutures =
       <MarkerBrand, ({int revision, Future<List<MarkerColor>> future})>{};
   final _effectiveValues =
       <MarkerBrand, ({int revision, List<MarkerColor> value})>{};
+  ({int revision, List<MarkerColor> value, Future<List<MarkerColor>> future})?
+  _customColors;
+  late final Future<List<MarkerColor>> _noCustomColors =
+      Future<List<MarkerColor>>.value(const <MarkerColor>[]);
 
   /// The colours of [brand]: the catalogue's, with the user's own colours
-  /// in place of the ones they set (see [ownColors]).
+  /// in place of the ones they set (see [ownColors]). For
+  /// [MarkerBrand.custom], the custom markers that have a colour (see
+  /// [customMarkers]).
   ///
-  /// The same future comes back until the own colours change, so a
+  /// The same future comes back until the colours change, so a
   /// `FutureBuilder` does not restart on every rebuild.
   Future<List<MarkerColor>> loadColors(MarkerBrand brand) {
+    if (brand.isCustom) {
+      return _customMarkers == null ? _noCustomColors : _custom().future;
+    }
     final Future<List<MarkerColor>> catalogue = _cache.putIfAbsent(
       brand,
       () => _load(brand),
@@ -139,11 +232,27 @@ final class MarkerRepository {
     final int revision = source.revision;
     final cached = _effectiveFutures[brand];
     if (cached != null && cached.revision == revision) return cached.future;
+    final int binding = _ownBinding;
     final Future<List<MarkerColor>> future = catalogue.then(
-      (List<MarkerColor> all) => _applied(brand, revision, all, own),
+      (List<MarkerColor> all) => _applied(brand, binding, revision, all, own),
     );
     _effectiveFutures[brand] = (revision: revision, future: future);
     return future;
+  }
+
+  /// The coloured custom markers of the current snapshot, with one future
+  /// per custom revision.
+  ({int revision, List<MarkerColor> value, Future<List<MarkerColor>> future})
+  _custom() {
+    final CustomCatalog catalog = customCatalog;
+    final cached = _customColors;
+    if (cached != null && cached.revision == catalog.revision) return cached;
+    final List<MarkerColor> value = catalog.toMarkerColors();
+    return _customColors = (
+      revision: catalog.revision,
+      value: value,
+      future: Future<List<MarkerColor>>.value(value),
+    );
   }
 
   /// The colours of [brand] and, with [BrandScope.mixedBrands] ("Mix my
@@ -185,29 +294,45 @@ final class MarkerRepository {
   /// The colours of [brand] when they are already in memory, else `null`.
   ///
   /// Same colours as [loadColors], without waiting: a screen can start from
-  /// them instead of blinking when an own colour is saved.
+  /// them instead of blinking when an own colour is saved. The custom
+  /// markers are always in memory.
   List<MarkerColor>? peekColors(MarkerBrand brand) {
+    if (brand.isCustom) {
+      return _customMarkers == null ? const <MarkerColor>[] : _custom().value;
+    }
     final List<MarkerColor>? all = _loaded[brand];
     final OwnColorSource? source = ownColors;
     final Map<String, String> own = source?.activeOwnColors ?? const {};
     if (all == null || source == null || own.isEmpty) return all;
-    return _applied(brand, source.revision, all, own);
+    return _applied(brand, _ownBinding, source.revision, all, own);
   }
 
+  /// [all] with [own] applied, cached per source binding and revision. A
+  /// result for a source that was replaced meanwhile is returned to its
+  /// caller but never cached.
   List<MarkerColor> _applied(
     MarkerBrand brand,
+    int binding,
     int revision,
     List<MarkerColor> all,
     Map<String, String> own,
   ) {
     final cached = _effectiveValues[brand];
-    if (cached != null && cached.revision == revision) return cached.value;
+    if (binding == _ownBinding &&
+        cached != null &&
+        cached.revision == revision) {
+      return cached.value;
+    }
     final List<MarkerColor> value = applyOwnColors(all, own);
-    _effectiveValues[brand] = (revision: revision, value: value);
+    if (binding == _ownBinding) {
+      _effectiveValues[brand] = (revision: revision, value: value);
+    }
     return value;
   }
 
   Future<List<MarkerColor>> _load(MarkerBrand brand) async {
+    // No asset: the custom catalogue comes from [customMarkers].
+    if (brand.isCustom) return const <MarkerColor>[];
     try {
       final List<MarkerColor> parsed = parseColors(
         await Future<String>.sync(() => loadAsset(brand.assetPath)),

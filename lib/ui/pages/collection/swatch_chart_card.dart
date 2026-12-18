@@ -1,4 +1,7 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
+
 import '../settings/dialogs.dart';
 
 import '../../../core/models.dart';
@@ -60,7 +63,7 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
       context,
     );
     final SwatchChartSpec spec = SwatchChartSpec(
-      brand: widget.brand.label,
+      brand: brandLabel(context.l10n, widget.brand),
       title: l10n.chartImageTitle,
       pageLabel: (int page, int count) => l10n.chartImagePage(page, count),
       showCatalogueColour: _showColour,

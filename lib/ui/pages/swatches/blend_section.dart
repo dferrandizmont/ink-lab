@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/gradient_preview.dart';
@@ -264,7 +266,10 @@ class _BlendPickerState extends State<_BlendPicker> {
             c.newName.toLowerCase().contains(q) ||
             c.oldName.toLowerCase().contains(q) ||
             c.hex.toLowerCase().contains(q.replaceFirst('#', '')) ||
-            MarkerBrand.fromId(c.brandId).label.toLowerCase().contains(q))
+            brandLabel(
+              context.l10n,
+              MarkerBrand.fromId(c.brandId),
+            ).toLowerCase().contains(q))
           c,
     ];
   }

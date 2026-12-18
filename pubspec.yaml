@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.7.5+43
+version: 1.8.0+44
 
 environment:
   sdk: ^3.13.5
@@ -80,6 +80,21 @@ dependencies:
   # Keeps the screen awake while Easel mode is open (no Flutter or
   # dependency-free way exists). Released on pause, back and dispose.
   wakelock_plus: ^1.8.2
+
+  # QR codes of a shared custom set (cards to post, images to import):
+  # zxing-cpp over FFI, compiled from source by the package's build hook (MIT,
+  # zxing-cpp Apache-2.0, Zint and Zueci BSD-3-Clause). Reads and writes on the
+  # device; no network. Pinned: native code, and the `camera` override below
+  # depends on what this exact version imports.
+  flutter_zxing: 4.2.0
+
+# flutter_zxing depends on the `camera` plugin for a live scanner Ink Lab never
+# opens (only package:flutter_zxing/core.dart is imported). An empty pure-Dart
+# stand-in keeps CameraX and camera_avfoundation, their permissions and the
+# iOS microphone code out of the app. See third_party/camera_stub/README.md.
+dependency_overrides:
+  camera:
+    path: third_party/camera_stub
 
 dev_dependencies:
   integration_test:
@@ -183,6 +198,13 @@ flutter:
     - assets/fonts/LICENSE-OFL.md
     - assets/fonts/OFL-Archivo.txt
     - assets/fonts/OFL-JetBrainsMono.txt
+    # Licence texts of the native code flutter_zxing's build hook compiles
+    # into the app: zxing-cpp, the Zint backend, Zueci and stb_image (the
+    # package's own MIT licence reaches the licences page by itself).
+    - assets/licenses/zxing-cpp-LICENSE.txt
+    - assets/licenses/zint-LICENSE.txt
+    - assets/licenses/zueci-LICENSE.txt
+    - assets/licenses/stb-LICENSE.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

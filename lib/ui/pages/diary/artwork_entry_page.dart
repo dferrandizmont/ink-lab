@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -175,6 +175,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   bool _continuing = false;
 
   AppScope? _scope;
+  StreamSubscription<void>? _catalogChanges;
   late bool _photosReady = (widget.entry?.photos ?? const <String>[]).isEmpty;
   bool _picking = false;
   bool _saving = false;
@@ -231,10 +232,17 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     if (identical(scope, _scope)) return;
     _scope = scope;
     if (!_photosReady) _loadPhotos(scope);
+    // New colours (own colours, custom markers): the markers of the entry
+    // are drawn again with them.
+    unawaited(_catalogChanges?.cancel());
+    _catalogChanges = scope.markers.catalogChanges.listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_catalogChanges?.cancel());
     _title
       ..removeListener(_onTitleChanged)
       ..dispose();

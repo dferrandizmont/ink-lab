@@ -63,6 +63,10 @@ test:
   the collection into plain numbers (entries per month, finished against in
   progress, the most used markers and palettes, the owned markers never used
   yet). Pure functions over lists, with no storage;
+- **chart reading**: `chart_reading/` decodes printed chart manifests and reads
+  colours from photographed swatches on the device;
+- **set sharing**: `set_sharing/` validates and encodes sets as text, JSON and
+  QR payloads; the UI handles files, images and the system share sheet;
 - **validation**: whether a suggested colour exists in the active collection
   and in the markers the user owns.
 
@@ -77,6 +81,10 @@ platform channel. Anything that needs one of those belongs to a layer above.
   unambiguous across brands);
 - **repositories**: read-only access to markers, per brand, with an in-memory
   cache;
+- **custom markers**: `CustomMarkerRepository` stores the custom catalogue and
+  publishes a new revision and `changes` after a successful write.
+  `CustomMarkerService` serialises operations across stores and keeps a recovery
+  journal: failed or interrupted operations roll back, including at startup;
 - **local persistence**: preferences and user state (active brand, owned
   markers, favourites, saved palettes, wishlist, dried-out markers, the artwork
   diary, the favourite ideas, AI settings) in the platform's private
@@ -98,7 +106,11 @@ platform channel. Anything that needs one of those belongs to a layer above.
   text. It never contains the API key or any other secret, which live behind a
   separate secret store (Android Keystore / iOS Keychain). The whole
   document is read and checked before anything is written, so a document that
-  is refused leaves the data the user has exactly as it was.
+  is refused leaves the data the user has exactly as it was. Backup document v2
+  carries custom sets and markers; v1 remains readable, and a legacy backup
+  without custom data preserves the device’s custom catalogue. Older builds
+  cannot read v2. Sideloading an older build over 1.8.0 data is unsupported: it
+  can interpret the `custom` brand as Ohuhu.
 - **backup archive**: `backup_archive.dart` puts that same document and the
   photos of the artwork diary in a ZIP file (`manifest.json`, `backup.json`
   and `photos/<name>`), so a copy of the data can be kept in a file and not
@@ -202,6 +214,9 @@ user picks a base colour
   `classic`/`illustrator`/`triblend`, Arrtx `OROS`/`ALP`) and stored in
   `MarkerColor.lines`; they never change a colour id. A catalogue whose colour has
   no published name uses its code as the name.
+- The `custom` brand holds user-created sets and markers, with stable
+  `custom:<code>` ids, alongside the fifteen bundled brands. Custom colours
+  never enter online AI requests.
 - Manual calibration of extracted colours lives with the generator, so a
   regeneration never silently reverts a correction.
 - A stable, brand-scoped colour id (`<brandId>:<code>`) is used for

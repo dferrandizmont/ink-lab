@@ -43,6 +43,22 @@ void main() {
     expect(body, endsWith('Anything to add:\n'));
   });
 
+  test('a custom suggestion is represented by a generic localized item', () {
+    final AiReportItem item = AiReportItem.marker(
+      isCustom: true,
+      code: 'ZQX9',
+      role: 'Zzyzx Fixture is a highlight',
+      reason: 'Use #0a1b2c for Zzyzx Fixture',
+      customLabel: 'Custom markers',
+    );
+    final String body = _body(items: [item]);
+
+    expect(body, contains('- Custom markers |  |'));
+    expect(body, isNot(contains('ZQX9')));
+    expect(body, isNot(contains('Zzyzx Fixture')));
+    expect(body.toLowerCase(), isNot(contains('0a1b2c')));
+  });
+
   test('long fields are truncated', () {
     final String body = _body(
       items: <AiReportItem>[

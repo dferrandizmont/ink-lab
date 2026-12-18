@@ -74,11 +74,15 @@ Future<Uint8List> renderSwatchChartPage(
 
 /// Paints [page] of the chart on [canvas]: white paper, a header, the labelled
 /// empty boxes and a small footer.
+///
+/// [footer] is where the footer text goes; the readable chart narrows it to
+/// leave the page code strip free.
 void paintSwatchChartPage(
   Canvas canvas,
   SwatchChartSpec spec,
-  SwatchChartPage page,
-) {
+  SwatchChartPage page, {
+  LayoutRect? footer,
+}) {
   const InkColors ink = InkColors.light;
   final SwatchChartLayout layout = spec.layout;
   canvas.drawRect(
@@ -150,6 +154,6 @@ void paintSwatchChartPage(
     canvas,
     shareFooterText,
     sizedStyle(AppTypography.capsStyle, 28, ink.fg2),
-    page.footer,
+    footer ?? page.footer,
   );
 }

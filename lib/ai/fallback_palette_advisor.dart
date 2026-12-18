@@ -13,9 +13,9 @@ import 'palette_advisor.dart';
 
 /// Runs an AI [primary] advisor and never leaves the caller without an answer.
 ///
-/// If the primary advisor fails, is disabled or throws, the local [local]
-/// engine's result is returned instead, tagged with a short note. The local
-/// engine is pure and synchronous, so this always completes.
+/// If the primary advisor skips the request for privacy, the local [local]
+/// engine handles the full collection. Failures also use the local engine
+/// and include an availability note.
 final class FallbackPaletteAdvisor implements PaletteAdvisor {
   FallbackPaletteAdvisor({required this.primary, required this.local});
 
@@ -68,6 +68,7 @@ final class FallbackPaletteAdvisor implements PaletteAdvisor {
       modelUsed: advice.modelUsed,
       usedFallback: advice.usedFallback,
       aiCount: advice.aiCount,
+      privacyNotice: advice.privacyNotice,
     );
   }
 
@@ -75,9 +76,13 @@ final class FallbackPaletteAdvisor implements PaletteAdvisor {
     core.PaletteAdvisorRequest request,
     PaletteAdvice? primaryFailure,
   ) {
-    final note = primaryFailure is PaletteAdviceFailure
-        ? 'AI unavailable (${primaryFailure.message}) Showing local suggestions.'
-        : 'AI unavailable. Showing local suggestions.';
+    final note = switch (primaryFailure) {
+      PaletteAdviceSkippedForPrivacy() => null,
+      PaletteAdviceFailure(:final message) =>
+        'AI unavailable ($message) Showing local suggestions.',
+      _ => 'AI unavailable. Showing local suggestions.',
+    };
+    final privacyNotice = primaryFailure?.privacyNotice;
 
     final advice = local.advise(request);
     switch (advice) {
@@ -91,11 +96,16 @@ final class FallbackPaletteAdvisor implements PaletteAdvisor {
                 role: suggestion.role,
               ),
           ],
-          tips: [note],
+          tips: [?note],
           usedFallback: true,
+          privacyNotice: privacyNotice,
         );
       case core.PaletteAdviceFailure(:final reason):
-        return PaletteAdviceFailure(_mapCoreReason(reason), message: note);
+        return PaletteAdviceFailure(
+          _mapCoreReason(reason),
+          message: note,
+          privacyNotice: privacyNotice,
+        );
     }
   }
 }

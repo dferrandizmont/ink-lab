@@ -72,7 +72,7 @@ enum _IdeasView { ideas, diary }
 class _IdeasPageState extends State<IdeasPage> {
   AppScope? _scope;
   StreamSubscription<AppSettingsState>? _settingsSubscription;
-  StreamSubscription<Map<String, String>>? _ownColorsSubscription;
+  StreamSubscription<void>? _catalogSubscription;
   StreamSubscription<Set<String>>? _driedSubscription;
   StreamSubscription<Set<String>>? _favoritesSubscription;
   StreamSubscription<List<String>>? _recentSubscription;
@@ -117,10 +117,11 @@ class _IdeasPageState extends State<IdeasPage> {
     _settingsSubscription?.cancel();
     _collectionSignature = _signatureOf(scope.settings.state);
     _settingsSubscription = scope.settings.changes.listen(_onSettingsChanged);
-    // The colours of the markers changed (an own colour was set or reset).
-    _ownColorsSubscription?.cancel();
+    // The colours of the markers changed: an own colour set or reset, "Use my
+    // colours" switched, or a custom marker changed.
+    _catalogSubscription?.cancel();
     _driedSubscription?.cancel();
-    _ownColorsSubscription = scope.ownColors.changes.listen(
+    _catalogSubscription = scope.markers.catalogChanges.listen(
       (_) => _onSettingsChanged(scope.settings.state),
     );
     // A marker was marked as dried out, or usable again.
@@ -150,7 +151,7 @@ class _IdeasPageState extends State<IdeasPage> {
   void dispose() {
     ideaDeepLink.removeListener(_openIdeaFromLink);
     _settingsSubscription?.cancel();
-    _ownColorsSubscription?.cancel();
+    _catalogSubscription?.cancel();
     _driedSubscription?.cancel();
     _favoritesSubscription?.cancel();
     _recentSubscription?.cancel();

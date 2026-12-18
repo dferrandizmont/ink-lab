@@ -31,6 +31,17 @@ abstract interface class ArtworkPhotoStore {
   Future<void> restore(String name, Uint8List bytes);
 }
 
+/// A photo store that can tell a missing file from one it could not read.
+///
+/// [read] answers `null` for both; the custom-marker reference inventory
+/// must not take an unreadable editable page for a missing one (a code
+/// would be unlocked while a page still names it).
+abstract interface class StrictPhotoReader {
+  /// The bytes of [name], `null` only when there is no such file. Any other
+  /// failure throws.
+  Future<Uint8List?> readOrThrow(String name);
+}
+
 enum ArtworkPhotoOwner { diary, recipes, swatches }
 
 /// All repositories that share a photo store register their live references.
@@ -256,7 +267,8 @@ String _newPhotoName(Uint8List bytes, Random random) {
 ///
 /// The app wires it to `artworks/` inside the private documents directory;
 /// tests give it a temporary folder. The folder is created on the first save.
-final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
+final class DirectoryArtworkPhotoStore
+    implements ArtworkPhotoStore, StrictPhotoReader {
   DirectoryArtworkPhotoStore(this._directory, {Random? random})
     : _random = random ?? Random.secure(),
       _isPageStore = false;
@@ -299,6 +311,16 @@ final class DirectoryArtworkPhotoStore implements ArtworkPhotoStore {
       if (!await file.exists()) return null;
       return await file.readAsBytes();
     } on FileSystemException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Uint8List?> readOrThrow(String name) async {
+    if (!isSafePhotoName(name)) return null;
+    try {
+      return await (await _file(name)).readAsBytes();
+    } on PathNotFoundException {
       return null;
     }
   }
@@ -359,7 +381,8 @@ Future<Future<void> Function()?> captureAttachmentRollback(
 
 /// [ArtworkPhotoStore] in memory, for tests and previews. It keeps the exact
 /// bytes provided by fixtures, including when saving or restoring a photo.
-final class InMemoryArtworkPhotoStore implements ArtworkPhotoStore {
+final class InMemoryArtworkPhotoStore
+    implements ArtworkPhotoStore, StrictPhotoReader {
   InMemoryArtworkPhotoStore({Random? random}) : _random = random ?? Random();
 
   final Random _random;
@@ -381,6 +404,9 @@ final class InMemoryArtworkPhotoStore implements ArtworkPhotoStore {
   @override
   Future<Uint8List?> read(String name) async =>
       isSafePhotoName(name) ? _files[name] : null;
+
+  @override
+  Future<Uint8List?> readOrThrow(String name) => read(name);
 
   @override
   Future<void> delete(String name) async {

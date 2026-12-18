@@ -198,8 +198,8 @@ void main() {
       topOnly: <String>{'summary'},
       segments: <StabilitySegment>[
         for (final MarkerBrand brand in <MarkerBrand>[
-          ...MarkerBrand.values,
-          MarkerBrand.values.first,
+          ...MarkerBrand.pickable,
+          MarkerBrand.pickable.first,
         ])
           (name: brand.id, activate: () => scope.settings.setBrand(brand)),
       ],

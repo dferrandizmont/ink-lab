@@ -1,3 +1,6 @@
+import '../../../l10n/l10n.dart';
+import '../../widgets/brand_label.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -234,7 +237,10 @@ MarkerGridLayout markerGridLayout({
   );
   final Map<String, String> brandLabels = <String, String>{
     for (final String id in inputs.longestOfBrand.keys)
-      id: MarkerBrand.fromId(id).label,
+      id: brandLabel(
+        lookupAppLocalizations(text.locale ?? const Locale('en')),
+        MarkerBrand.fromId(id),
+      ),
   };
   final Set<String> words = <String>{
     if (inputs.widest.isNotEmpty) inputs.widest,

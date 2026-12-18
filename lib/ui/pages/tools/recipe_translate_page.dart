@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -26,7 +28,7 @@ String recipeTranslationText(
   List<RecipeLine> lines,
 ) {
   String candidate(TranslationCandidate c, {bool flagNotOwned = false}) {
-    final String brand = MarkerBrand.fromId(c.color.brandId).label;
+    final String brand = brandLabel(l10n, MarkerBrand.fromId(c.color.brandId));
     final String quality = l10n.matchQualityLabel(c.deltaE);
     return '${c.color.newCode} ($brand) · '
         '${l10n.commonQualityLine(c.deltaE, quality)}'
@@ -36,7 +38,7 @@ String recipeTranslationText(
   return <String>[
     for (final RecipeLine line in lines)
       if (line.unknown)
-        '${line.code} → ${l10n.toolsTranslateUnknown(source.label)}'
+        '${line.code} → ${l10n.toolsTranslateUnknown(brandLabel(l10n, source))}'
       else
         <String>[
           '${line.code} →',
@@ -211,7 +213,7 @@ class _RecipeTranslatePageState extends State<RecipeTranslatePage> {
               InkListRow(
                 key: const ValueKey<String>('recipe-brand'),
                 label: l10n.toolsTranslateBrand,
-                value: brand.label,
+                value: brandLabel(l10n, brand),
                 chevron: true,
                 onTap: () => _pickBrand(loaded),
               ),
@@ -317,7 +319,9 @@ class _LineCard extends StatelessWidget {
                       ),
                       Text(
                         marker?.newName ??
-                            l10n.toolsTranslateUnknown(source.label),
+                            l10n.toolsTranslateUnknown(
+                              brandLabel(l10n, source),
+                            ),
                         style: AppTypography.secondary.copyWith(color: ink.fg2),
                       ),
                     ],
@@ -389,7 +393,10 @@ class _CandidateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final MarkerColor color = candidate.color;
-    final String brand = MarkerBrand.fromId(color.brandId).label;
+    final String brand = brandLabel(
+      context.l10n,
+      MarkerBrand.fromId(color.brandId),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[

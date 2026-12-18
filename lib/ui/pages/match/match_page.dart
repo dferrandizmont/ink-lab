@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -84,7 +86,7 @@ class _MatchPageState extends State<MatchPage> {
 
   AppScope? _scope;
   StreamSubscription<AppSettingsState>? _settingsSubscription;
-  StreamSubscription<Map<String, String>>? _ownColorsSubscription;
+  StreamSubscription<void>? _catalogSubscription;
   StreamSubscription<Set<String>>? _driedSubscription;
   Stream<List<ColorMatchPick>>? _historyChanges;
   String _collectionSignature = '';
@@ -162,10 +164,11 @@ class _MatchPageState extends State<MatchPage> {
     _settingsSubscription?.cancel();
     _collectionSignature = _signatureOf(scope.settings.state);
     _settingsSubscription = scope.settings.changes.listen(_onSettingsChanged);
-    // The colours of the markers changed (an own colour was set or reset).
-    _ownColorsSubscription?.cancel();
+    // The colours of the markers changed: an own colour set or reset, "Use my
+    // colours" switched, or a custom marker changed.
+    _catalogSubscription?.cancel();
     _driedSubscription?.cancel();
-    _ownColorsSubscription = scope.ownColors.changes.listen(
+    _catalogSubscription = scope.markers.catalogChanges.listen(
       (_) => _onSettingsChanged(scope.settings.state),
     );
     // A marker was marked as dried out, or usable again.
@@ -179,7 +182,7 @@ class _MatchPageState extends State<MatchPage> {
   @override
   void dispose() {
     _settingsSubscription?.cancel();
-    _ownColorsSubscription?.cancel();
+    _catalogSubscription?.cancel();
     _singleScroll.dispose();
     _photoSideScroll.dispose();
     _resultSideScroll.dispose();
@@ -693,7 +696,9 @@ class _MatchPageState extends State<MatchPage> {
             ? context.l10n.matchSubtitleEmpty
             : context.l10n.matchSubtitle(_available.length),
       ),
-      if (_available.isEmpty) _buildWholeRangeNotice(),
+      // Custom markers have no whole range to point at: with none owned,
+      // Match uses every one that has a colour.
+      if (_available.isEmpty && !_brand.isCustom) _buildWholeRangeNotice(),
       if (_picking)
         _StatusLine(
           icon: InkIcons.info,
@@ -822,7 +827,9 @@ class _MatchPageState extends State<MatchPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              context.l10n.matchWholeRangeBody(_brand.label),
+              context.l10n.matchWholeRangeBody(
+                brandLabel(context.l10n, _brand),
+              ),
               style: AppTypography.secondary.copyWith(color: ink.fg),
             ),
             const SizedBox(height: InkSpacing.group),
@@ -845,7 +852,7 @@ class _MatchPageState extends State<MatchPage> {
       top: InkSpacing.section,
       child: InkDisclosure(
         key: const ValueKey<String>('match-range'),
-        title: context.l10n.matchBestOfRange(_brand.label),
+        title: context.l10n.matchBestOfRange(brandLabel(context.l10n, _brand)),
         subtitle:
             '${match.color.newCode} · '
             '${context.l10n.commonDeltaE(match.deltaE)}',

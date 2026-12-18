@@ -57,6 +57,18 @@ extension _PaletteAiFlow on _PalettePageState {
       if (!mounted || version != _aiVersion) return;
       _setState(() {
         _aiLoading = false;
+        final privacyNotice = advice.privacyNotice;
+        _notice = switch (privacyNotice) {
+          ai.PalettePrivacyNotice.customNotSent => const _PaletteNotice(
+            _PaletteNoticeKind.customNotSent,
+          ),
+          ai.PalettePrivacyNotice.customLocal => const _PaletteNotice(
+            _PaletteNoticeKind.customLocal,
+          ),
+          null => _notice,
+        };
+        final privateLocal =
+            privacyNotice == ai.PalettePrivacyNotice.customLocal;
         switch (advice) {
           case ai.PaletteAdviceSuccess(
             :final suggestions,
@@ -73,6 +85,9 @@ extension _PaletteAiFlow on _PalettePageState {
               _aiProvider = _scope?.aiSettings.value.provider;
               _aiCount = aiCount;
               _aiTotal = suggestions.length;
+            } else if (privateLocal) {
+              _failure = null;
+              _suggestions = _mergeLocked(suggestions);
             } else {
               _aiUsed = false;
               _aiError = tips.isNotEmpty ? tips.first : aiFellBackNote;
@@ -80,8 +95,12 @@ extension _PaletteAiFlow on _PalettePageState {
             }
           case ai.PaletteAdviceFailure(:final reason, :final message):
             _aiUsed = false;
-            _aiError = message.isNotEmpty ? message : reason.userMessage;
+            if (!privateLocal) {
+              _aiError = message.isNotEmpty ? message : reason.userMessage;
+            }
             _keepLocalResult(request, null);
+          case ai.PaletteAdviceSkippedForPrivacy():
+            _applyLocalAdvice(request);
         }
       });
     } catch (_) {
@@ -127,22 +146,36 @@ extension _PaletteAiFlow on _PalettePageState {
     final MarkerColor? base = _stripBase;
     final AiProvider provider = _aiProvider ?? scope.aiSettings.value.provider;
     final String subject = AiReport.subject(reason);
+    final List<SharedPaletteColor> bundledColors = _sharedColors()
+        .where(
+          (SharedPaletteColor item) =>
+              !MarkerBrand.fromId(item.color.brandId).isCustom,
+        )
+        .toList();
     final String body = AiReport.body(
       appVersion: app_version.appVersion,
       provider: provider == AiProvider.onDevice ? 'on-device' : 'OpenRouter',
       model: _aiModel,
-      // Every brand of the result ("Ohuhu + DecoTime"), not only the active
-      // one.
-      brand: paletteBrandsLabel(_sharedColors(), fallback: _brand),
+      // The report names only bundled brands, even when local custom markers
+      // were merged into the displayed result.
+      brand: bundledColors.isEmpty
+          ? MarkerBrand.bundled.first.label
+          : paletteBrandsLabel(
+              bundledColors,
+              fallback: _brand.isCustom ? MarkerBrand.bundled.first : _brand,
+              brandLabel: (brand) => brandLabel(context.l10n, brand),
+            ),
       context: _useScenario ? _scenario.id : _mode.name,
       // With "Mix my brands" a code says its brand ("DecoTime 91").
       baseCode: base == null ? '-' : _codeLabel(base),
       items: <AiReportItem>[
         for (final PaletteSuggestion suggestion in _suggestions)
-          AiReportItem(
+          AiReportItem.marker(
+            isCustom: MarkerBrand.fromId(suggestion.color.brandId).isCustom,
             code: _codeLabel(suggestion.color),
             role: _roleFor(suggestion),
             reason: suggestion.reason,
+            customLabel: context.l10n.brandCustom,
           ),
       ],
     );

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
@@ -307,11 +308,24 @@ void main() {
       await openB08(tester, _env(1280, 800));
       expect(paneDetail(), findsOneWidget);
 
+      // Portrait: the same marker goes on in a sheet.
       await rotate(tester, const Size(800, 1280));
       expect(_key('swatches-detail-pane'), findsNothing);
-      expect(find.byType(InkSheet), findsNothing);
+      expect(find.byType(InkSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(InkSheet),
+          matching: find.byType(SwatchDetailSheet),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(InkSheet), matching: find.text('B08')),
+        findsWidgets,
+      );
 
       await rotate(tester, const Size(1280, 800));
+      expect(find.byType(InkSheet), findsNothing);
       expect(paneDetail(), findsOneWidget);
       expect(
         find.descendant(of: paneDetail(), matching: find.text('B08')),
@@ -369,16 +383,51 @@ void main() {
       expect(_key('swatches-detail-pane-empty'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // And back to one pane: nothing opens on its own, the marker is kept
-      // for the next time the page is wide.
+      // And back to one pane: the pane becomes a sheet again.
       await rotate(tester, const Size(800, 1280));
-      expect(find.byType(InkSheet), findsNothing);
+      expect(find.byType(InkSheet), findsOneWidget);
+      expect(_key('swatches-detail-pane'), findsNothing);
       await rotate(tester, const Size(1280, 800));
       expect(paneDetail(), findsOneWidget);
     });
 
-    testWidgets('a page that narrows while the detail is still opening does '
-        'not end with a sheet over one column', (WidgetTester tester) async {
+    testWidgets('a notice of the sheet survives the turn into the pane', (
+      WidgetTester tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (MethodCall call) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await openB08(tester, _env(800, 1280));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(InkSheet),
+          matching: find.text('#82DCFA'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(_env(800, 1280).t.swatchesHexCopied), findsOneWidget);
+
+      // Turned before the notice is over: it is still there in the pane.
+      await rotate(tester, const Size(1280, 800));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(InkSheet), findsNothing);
+      expect(paneDetail(), findsOneWidget);
+      expect(find.text(_env(800, 1280).t.swatchesHexCopied), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('a page that narrows while the detail is still opening ends '
+        'with one sheet, not a pane over one column', (
+      WidgetTester tester,
+    ) async {
       await openB08(tester, _env(1280, 800));
       await tester.tap(_key('detail-pane-close'));
       await tester.pumpAndSettle();
@@ -386,10 +435,11 @@ void main() {
       // Narrow before the opening has finished.
       tester.view.physicalSize = const Size(800, 1280);
       await tester.pumpAndSettle();
-      expect(find.byType(InkSheet), findsNothing);
       expect(_key('swatches-detail-pane'), findsNothing);
-      // The marker is kept for the way back to two panes.
+      expect(find.byType(InkSheet), findsOneWidget);
+      // And the marker goes back to the pane on the way back.
       await rotate(tester, const Size(1280, 800));
+      expect(find.byType(InkSheet), findsNothing);
       expect(paneDetail(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

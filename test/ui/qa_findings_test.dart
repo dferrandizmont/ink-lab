@@ -85,6 +85,7 @@ class _DelayedShareSink extends FakeShareSink {
     String text, {
     required String name,
     String? subject,
+    String mimeType = 'text/plain',
   }) async {
     started.complete();
     await completion.future;

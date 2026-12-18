@@ -105,14 +105,14 @@ final class SystemBackupFileIo implements BackupFileIo {
       name: file.name,
       length: await file.length(),
       read: file.readAsBytes,
-      discard: () => _deletePickedCopy(file.path),
+      discard: () => deletePickedCopy(file.path),
     );
   }
 
   /// The Android picker copies the chosen file into the app's cache, in a
   /// folder of its own, and never deletes it. Only a copy inside the
   /// temporary folder is removed, never the user's original.
-  static Future<void> _deletePickedCopy(String path) async {
+  static Future<void> deletePickedCopy(String path) async {
     if (path.isEmpty) return;
     try {
       final Directory temp = await getTemporaryDirectory();

@@ -1,6 +1,14 @@
 part of 'palette_page.dart';
 
-enum _PaletteNoticeKind { loaded, imported, draft, idea, diary }
+enum _PaletteNoticeKind {
+  loaded,
+  imported,
+  draft,
+  idea,
+  diary,
+  customNotSent,
+  customLocal,
+}
 
 /// Keep operation data so notices, including undo snapshots, follow the locale.
 final class _PaletteNotice {
@@ -27,5 +35,7 @@ final class _PaletteNotice {
     _PaletteNoticeKind.draft => t.paletteDraftApplied(count),
     _PaletteNoticeKind.idea => t.paletteIdeaApplied(name, count),
     _PaletteNoticeKind.diary => t.diaryAddedNotice,
+    _PaletteNoticeKind.customNotSent => t.paletteCustomNotSent,
+    _PaletteNoticeKind.customLocal => t.paletteCustomLocal,
   };
 }

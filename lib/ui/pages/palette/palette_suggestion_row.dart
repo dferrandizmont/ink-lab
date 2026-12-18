@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/collection_selection.dart';
@@ -202,7 +204,11 @@ class _SuggestionRowState extends State<PaletteSuggestionRow> {
         suggestion.reason == role ||
         suggestion.reason == PaletteReasons.loaded ||
         suggestion.reason == PaletteReasons.photo;
-    final String code = markerCodeLabel(color, mixed: widget.mixed);
+    final String code = markerCodeLabel(
+      color,
+      mixed: widget.mixed,
+      brandLabel: (brand) => brandLabel(context.l10n, brand),
+    );
     final String name = widget.note == null
         ? color.newName
         : '${color.newName} · ${widget.note}';

@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models.dart';
@@ -113,7 +115,7 @@ class _DiaryMarkerPickerSheetState extends State<DiaryMarkerPickerSheet> {
                       excludeSemantics: true,
                       label: widget.showBrand
                           ? '${marker.newCode}, ${marker.newName}, '
-                                '${MarkerBrand.fromId(marker.brandId).label}'
+                                '${brandLabel(context.l10n, MarkerBrand.fromId(marker.brandId))}'
                           : '${marker.newCode}, ${marker.newName}',
                       child: InkWell(
                         key: ValueKey<String>('diary-marker-${marker.newCode}'),
@@ -146,7 +148,7 @@ class _DiaryMarkerPickerSheetState extends State<DiaryMarkerPickerSheet> {
                                   child: Text(
                                     widget.showBrand
                                         ? '${marker.newName} · '
-                                              '${MarkerBrand.fromId(marker.brandId).label}'
+                                              '${brandLabel(context.l10n, MarkerBrand.fromId(marker.brandId))}'
                                         : marker.newName,
                                     style: AppTypography.secondary.copyWith(
                                       color: ink.fg2,
@@ -299,7 +301,7 @@ class DiaryPalettePickerSheet extends StatelessWidget {
                   key: ValueKey<String>('diary-palette-${palette.id}'),
                   title: palette.name,
                   subtitle:
-                      '${MarkerBrand.fromId(palette.brandId).label} · '
+                      '${brandLabel(context.l10n, MarkerBrand.fromId(palette.brandId))} · '
                       '${context.l10n.commonColorCount(palette.colorCodes.length)}',
                   strip: DiaryPaletteStrip(palette: palette),
                   on: selectedId == palette.id,

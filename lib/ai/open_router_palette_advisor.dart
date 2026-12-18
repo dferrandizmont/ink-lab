@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:ink_lab/core/code_keys.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/collection_utils.dart';
 import 'package:ink_lab/core/color_utils.dart';
@@ -13,14 +14,16 @@ import 'package:ink_lab/data/ai_settings.dart';
 import 'open_router_client.dart';
 import 'palette_advisor.dart';
 
+export 'package:ink_lab/core/code_keys.dart' show normalizeCodeForMatch;
+
 /// Bring-your-own-key advisor.
 ///
 /// It never stores, caches or logs the API key: the key is fetched per call
 /// from the injected [apiKey] provider and only placed in the `Authorization`
 /// header of an HTTPS request. Prompts and responses are never logged.
 ///
-/// Every code the model returns is validated against the active collection
-/// (brand, active sets and owned markers). Invalid codes are dropped; if a
+/// Every code the model returns is validated against the bundled markers in
+/// the active collection. Invalid codes are dropped; if a
 /// model yields no valid code the next configured model is tried. When
 /// `autoFallback` is on, the configured fallback models are tried in order.
 final class OpenRouterPaletteAdvisor implements PaletteAdvisor {
@@ -66,31 +69,44 @@ final class OpenRouterPaletteAdvisor implements PaletteAdvisor {
       activeSetIds: request.activeSetIds,
       ownedMarkerCodes: request.ownedMarkerCodes,
     );
-    if (candidates.isEmpty) {
-      return PaletteAdviceFailure(PaletteFailureReason.noAvailableColors);
+    final safeRequest = remoteSafeRequest(request, candidates);
+    if (safeRequest == null) {
+      return const PaletteAdviceSkippedForPrivacy();
     }
+    final safeCandidates = safeRequest.availableColors;
+    final privacyNotice = safeCandidates.length < candidates.length
+        ? PalettePrivacyNotice.customNotSent
+        : null;
 
     // The base must be one of the user's own markers, like in the local
     // engine: a base out of the collection is refused, never sent to the
     // model and never painted as the user's.
-    final MarkerColor? base = request.baseColor;
+    final MarkerColor? base = safeRequest.baseColor;
     if (base != null &&
-        !candidates.any((MarkerColor c) => c.colorId == base.colorId)) {
+        !safeCandidates.any((MarkerColor c) => c.colorId == base.colorId)) {
       // A marker the user owns but that ran dry has its own reason: it is not
       // out of the collection, it just does not paint.
       return PaletteAdviceFailure(
         request.driedColorIds.contains(base.colorId)
             ? PaletteFailureReason.baseDried
             : PaletteFailureReason.invalidBaseColor,
+        privacyNotice: privacyNotice,
       );
     }
 
     final models = _attemptedModels(settings);
     if (models.isEmpty) {
-      return PaletteAdviceFailure(PaletteFailureReason.noModelSelected);
+      return PaletteAdviceFailure(
+        PaletteFailureReason.noModelSelected,
+        privacyNotice: privacyNotice,
+      );
     }
 
-    final prepared = preparePaletteWire(request, candidates, maxTextCandidates);
+    final prepared = preparePaletteWire(
+      safeRequest,
+      safeCandidates,
+      maxTextCandidates,
+    );
     final baseCode = prepared.baseCode;
     final byCode = prepared.byCode;
     final systemPrompt = buildPaletteSystemPrompt(prepared.wire);
@@ -113,8 +129,8 @@ final class OpenRouterPaletteAdvisor implements PaletteAdvisor {
           parsed.items,
           byCode,
           baseCode,
-          request.paletteSize,
-          baseColor: request.baseColor,
+          safeRequest.paletteSize,
+          baseColor: base,
         );
         if (!hasEnoughPaletteSuggestions(suggestions)) {
           lastReason = PaletteFailureReason.noValidSuggestions;
@@ -125,13 +141,14 @@ final class OpenRouterPaletteAdvisor implements PaletteAdvisor {
           tips: sanitizeTips(parsed.tips),
           modelUsed: model,
           usedFallback: index > 0,
+          privacyNotice: privacyNotice,
         );
       } catch (error) {
         lastReason = _mapError(error);
       }
     }
 
-    return PaletteAdviceFailure(lastReason);
+    return PaletteAdviceFailure(lastReason, privacyNotice: privacyNotice);
   }
 
   List<String> _attemptedModels(AiSettings settings) =>
@@ -162,6 +179,45 @@ final class OpenRouterPaletteAdvisor implements PaletteAdvisor {
     }
     return PaletteFailureReason.unknown;
   }
+}
+
+final _bundledBrandsById = <String, MarkerBrand>{
+  for (final brand in MarkerBrand.bundled) brand.id: brand,
+};
+
+/// Builds the request for the online wire and code lookup from the eligible
+/// collection alone. The local and on-device advisors use the original request.
+PaletteAdvisorRequest? remoteSafeRequest(
+  PaletteAdvisorRequest request,
+  List<MarkerColor> candidates,
+) {
+  final base = request.baseColor;
+  if (base != null && !_bundledBrandsById.containsKey(base.brandId)) {
+    return null;
+  }
+
+  final bundled = [
+    for (final color in candidates)
+      if (_bundledBrandsById.containsKey(color.brandId)) color,
+  ];
+  if (bundled.isEmpty) return null;
+  // The base is sent separately and cannot fill a companion slot.
+  if (bundled.length < candidates.length &&
+      bundled.every((color) => color.colorId == base?.colorId)) {
+    return null;
+  }
+
+  return PaletteAdvisorRequest(
+    scenario: request.scenario,
+    baseColor: base,
+    availableColors: bundled,
+    paletteSize: request.paletteSize,
+    mode: request.mode,
+    brand: _bundledBrandsById[bundled.first.brandId]!,
+    scope: hasMixedBrands(bundled)
+        ? BrandScope.mixedBrands
+        : BrandScope.singleBrand,
+  );
 }
 
 /// What every advisor needs after the candidates are known: the wire request
@@ -620,23 +676,6 @@ List<MarkerColor> capPaletteCandidates(
     add(color);
   }
   return picked;
-}
-
-/// Normalizes a marker code so that different spellings ("05", "5", "B315")
-/// compare equal. Ported from the Kotlin `normalizeCodeForMatch`.
-String normalizeCodeForMatch(String raw) {
-  final value = _stripTrailingDots(raw.trim().toUpperCase());
-  if (value.isEmpty) return '';
-  if (value == '0.5') return value;
-  if (RegExp(r'^\d{1,3}$').hasMatch(value)) {
-    if (value == '0') return value;
-    final numeric = int.tryParse(value);
-    if (numeric == null) return value;
-    return numeric >= 1 && numeric <= 99
-        ? numeric.toString().padLeft(2, '0')
-        : numeric.toString();
-  }
-  return value;
 }
 
 final RegExp _markerCodePattern = RegExp(

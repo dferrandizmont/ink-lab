@@ -1,3 +1,4 @@
 /* Portuguese permission texts; the English originals are in Info.plist. */
 "NSCameraUsageDescription" = "O Ink Lab usa a câmara para encontrar as cores nos teus marcadores, fotografar páginas para colorir onde os experimentar e adicionar fotos das tuas obras ao diário. As fotos ficam no teu dispositivo e nunca são enviadas.";
+"NSPhotoLibraryAddUsageDescription" = "O Ink Lab guarda nas tuas fotos os cartões QR e as tabelas que crias, só quando escolhes guardá-los. Nada mais é adicionado à tua fototeca e nada é enviado.";
 "NSPhotoLibraryUsageDescription" = "O Ink Lab permite-te escolher fotos para encontrar as suas cores nos teus marcadores, experimentá-los numa página para colorir e adicionar as tuas obras ao diário. As fotos ficam no teu dispositivo e nunca são enviadas.";

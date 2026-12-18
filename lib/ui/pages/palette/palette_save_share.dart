@@ -132,6 +132,7 @@ extension _PaletteSaveShare on _PalettePageState {
       title: _shareTitle,
       brand: _brand,
       colors: _sharedColors(),
+      brandLabel: (brand) => brandLabel(context.l10n, brand),
     );
     await _runShare(() => sharePaletteCard(_share, data));
   }
@@ -172,7 +173,8 @@ extension _PaletteSaveShare on _PalettePageState {
     SavedPalette palette,
   ) async {
     if (_sharing) return;
-    final String baseRole = context.l10n.roleLabel(PaletteRoles.base);
+    final AppLocalizations l10n = context.l10n;
+    final String baseRole = l10n.roleLabel(PaletteRoles.base);
     await _runShare(() async {
       final List<MarkerColor> catalog = await _withBrands(
         _catalog,
@@ -182,6 +184,7 @@ extension _PaletteSaveShare on _PalettePageState {
         palette: palette,
         catalog: catalog,
         baseRole: baseRole,
+        brandLabel: (brand) => brandLabel(l10n, brand),
       );
       // None of its codes are in the catalogue any more: nothing to draw.
       if (data.entries.isEmpty) throw StateError('empty palette');
@@ -289,7 +292,11 @@ extension _PaletteSaveShare on _PalettePageState {
       _catalog = catalog;
       _baseInput = base == null
           ? palette.baseCode
-          : markerCodeLabel(base, mixed: branded);
+          : markerCodeLabel(
+              base,
+              mixed: branded,
+              brandLabel: (brand) => brandLabel(context.l10n, brand),
+            );
       _mode = palette.mode;
       _paletteSize = (suggestions.length + 1).clamp(3, 5);
       _useScenario = false;

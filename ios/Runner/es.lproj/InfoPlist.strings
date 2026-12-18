@@ -1,3 +1,4 @@
 /* Spanish permission texts; the English originals are in Info.plist. */
 "NSCameraUsageDescription" = "Ink Lab usa la cámara para buscar colores en tus rotuladores, fotografiar páginas para colorear en las que probarlos y añadir fotos de tus obras al diario. Las fotos se quedan en tu dispositivo y nunca se suben.";
+"NSPhotoLibraryAddUsageDescription" = "Ink Lab guarda en tus fotos las tarjetas QR y las cartas que creas, solo cuando eliges guardarlas. No se añade nada más a tu fototeca y no se sube nada.";
 "NSPhotoLibraryUsageDescription" = "Ink Lab te permite elegir fotos para buscar sus colores en tus rotuladores, probarlos en una página para colorear y añadir tus obras al diario. Las fotos se quedan en tu dispositivo y nunca se suben.";

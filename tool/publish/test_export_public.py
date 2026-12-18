@@ -40,6 +40,15 @@ class ScannerTest(unittest.TestCase):
                     exporter.scan_file('lib/a.dart', value)
         exporter.scan_file('lib/a.dart', b'yo@example.com')
 
+    def test_licence_author_email_only_in_its_licence(self):
+        author = b'rstuart114@' + b'gmail.com'
+        exporter.scan_file('assets/licenses/zint-LICENSE.txt', b'Robin Stuart <' + author + b'>')
+        for name in ['lib/a.dart', 'assets/licenses/other-LICENSE.txt']:
+            with self.assertRaises(ValueError):
+                exporter.scan_file(name, author)
+        with self.assertRaises(ValueError):
+            exporter.scan_file('assets/licenses/zint-LICENSE.txt', author + b' yo@' + b'gmail.com')
+
     def test_gmail_domain_boundary(self):
         # A domain that only begins with "gmail.com" is not a Gmail mailbox.
         exporter.scan_file('lib/a.dart', b'person@' + b'gmail.com.example.org')

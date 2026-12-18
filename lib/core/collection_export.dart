@@ -22,12 +22,16 @@ const String collectionCsvHeader = 'brand,code,name,hex,ink';
 String collectionCsv(
   Iterable<MarkerColor> owned, {
   Set<String> driedIds = const <String>{},
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final StringBuffer out = StringBuffer(collectionCsvHeader)..write('\n');
   for (final MarkerColor marker in _inOrder(owned)) {
     out
       ..writeAll(<String>[
-        _csvField(MarkerBrand.fromId(marker.brandId).label),
+        _csvField(
+          brandLabel?.call(MarkerBrand.fromId(marker.brandId)) ??
+              MarkerBrand.fromId(marker.brandId).label,
+        ),
         _csvField(marker.newCode),
         _csvField(marker.newName),
         _csvField(_hex(marker.hex)),
@@ -41,14 +45,17 @@ String collectionCsv(
 /// The markers [owned] as a short list grouped by brand, one line per brand:
 /// `Copic (3): B00, B01, E00`. Brands in the app's order, codes in natural
 /// order.
-String collectionTextList(Iterable<MarkerColor> owned) {
+String collectionTextList(
+  Iterable<MarkerColor> owned, {
+  String Function(MarkerBrand)? brandLabel,
+}) {
   final Map<String, List<MarkerColor>> byBrand = <String, List<MarkerColor>>{};
   for (final MarkerColor marker in _inOrder(owned)) {
     byBrand.putIfAbsent(marker.brandId, () => <MarkerColor>[]).add(marker);
   }
   return <String>[
     for (final MapEntry<String, List<MarkerColor>> entry in byBrand.entries)
-      '${MarkerBrand.fromId(entry.key).label} (${entry.value.length}): '
+      '${brandLabel?.call(MarkerBrand.fromId(entry.key)) ?? MarkerBrand.fromId(entry.key).label} (${entry.value.length}): '
           '${entry.value.map((MarkerColor m) => m.newCode).join(', ')}',
   ].join('\n');
 }
@@ -117,6 +124,14 @@ List<MarkerColor> _inOrder(Iterable<MarkerColor> markers) {
 String _hex(String hex) =>
     '#${(hex.startsWith('#') ? hex.substring(1) : hex).toUpperCase()}';
 
-String _csvField(String value) => value.contains(RegExp(r'[",\n\r]'))
-    ? '"${value.replaceAll('"', '""')}"'
-    : value;
+/// [value] as one CSV cell. A cell a spreadsheet would read as a formula
+/// (it starts with `=`, `+`, `-`, `@` or a tab: custom marker names are the
+/// user's text) gets a leading `'`, so it stays text.
+String _csvField(String value) {
+  final String text = value.startsWith(RegExp('[=+\\-@\t]'))
+      ? "'$value"
+      : value;
+  return text.contains(RegExp(r'[",\n\r]'))
+      ? '"${text.replaceAll('"', '""')}"'
+      : text;
+}

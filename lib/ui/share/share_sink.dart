@@ -25,12 +25,13 @@ abstract interface class ShareSink {
   /// a note; completes when it closes.
   Future<void> shareText(String text, {String? subject});
 
-  /// Opens the share sheet with [text] as a plain-text file called [name];
-  /// completes when it closes.
+  /// Opens the share sheet with [text] as a text file called [name] of media
+  /// type [mimeType]; completes when it closes.
   Future<void> shareTextFile(
     String text, {
     required String name,
     String? subject,
+    String mimeType = 'text/plain',
   });
 }
 
@@ -78,13 +79,14 @@ final class SystemShareSink implements ShareSink {
     String text, {
     required String name,
     String? subject,
+    String mimeType = 'text/plain',
   }) async {
     await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[
           XFile.fromData(
             Uint8List.fromList(utf8.encode(text)),
-            mimeType: 'text/plain',
+            mimeType: mimeType,
             name: name,
           ),
         ],

@@ -62,15 +62,12 @@ Future<PagePixels> renderPageTryCrop(
   if (!listEquals(crop.corners, PageTryCrop.fullPhoto)) {
     // Map the turned coordinates back to the source so there is only one
     // resampling pass. rawRgba is premultiplied and composites onto white.
-    final quad = [
-      for (final p in crop.corners)
-        switch (crop.quarterTurns) {
-          1 => math.Point(p.dy * (width - 1), (1 - p.dx) * (height - 1)),
-          2 => math.Point((1 - p.dx) * (width - 1), (1 - p.dy) * (height - 1)),
-          3 => math.Point((1 - p.dy) * (width - 1), p.dx * (height - 1)),
-          _ => math.Point(p.dx * (width - 1), p.dy * (height - 1)),
-        },
-    ];
+    final quad = cropToSourceQuad(
+      [for (final p in crop.corners) math.Point(p.dx, p.dy)],
+      crop.quarterTurns,
+      width,
+      height,
+    );
     final rgba = await _readRgba(photo);
     if (kIsWeb) return _warpOpaque(rgba, width, height, quad, maxSide);
     return compute(_warpTransferred, (

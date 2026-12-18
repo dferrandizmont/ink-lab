@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,6 +19,7 @@ import '../collection/collection_pickers.dart';
 import '../collection/collection_summary.dart';
 import '../collection/collection_summary_card.dart';
 import '../collection/loose_markers_page.dart';
+import '../custom/custom_sets_sheet.dart' show newCustomSetRequest;
 import '../settings/dialogs.dart';
 import 'markers_preview_card.dart';
 
@@ -80,7 +83,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
     _ready = true;
     _scope = AppScope.of(context);
     final AppSettingsState state = _scope.settings.state;
-    _brand = state.brand;
+    // Custom markers have no steps here: a collection of them is built in
+    // "New set" ("My brand isn't here"), so the setup starts from a bundled
+    // brand even when the active one is custom.
+    _brand = state.brand.isCustom ? MarkerBrand.ohuhuOahu : state.brand;
     _sets = <String>{...state.settings.ownedSetIds};
     _series = <MarkerLine>{...state.settings.ownedSeries};
     _extras = <String>{...state.settings.extraMarkerIds};
@@ -97,9 +103,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   /// or step this version does not know is ignored (and forgotten).
   void _restore(OnboardingDraft? draft) {
     if (draft == null) return;
-    final MarkerBrand? brand = MarkerBrand.byId[draft.brandId.trim()];
+    final MarkerBrand? brand = MarkerBrand.availableById[draft.brandId.trim()];
     final Set<MarkerLine> series = <MarkerLine>{};
-    bool known = brand != null;
+    bool known = brand != null && !brand.isCustom;
     for (final String id in draft.seriesIds) {
       final MarkerLine? line = MarkerLine.fromId(id);
       if (line == null) {
@@ -204,6 +210,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
     await settings.setOnboardingCompleted(true);
     await settings.setOnboardingDraft(null);
     widget.onDone?.call();
+  }
+
+  /// "My brand isn't here": ends the setup with the custom brand and asks the
+  /// app for "New set". The collection is never replaced, not even when the
+  /// setup was opened again from Settings (spec Q4).
+  Future<void> _brandMissing() async {
+    final AppSettingsRepository settings = _scope.settings;
+    _finished = true;
+    await settings.setBrand(MarkerBrand.custom);
+    await settings.setOnboardingCompleted(true);
+    await settings.setOnboardingDraft(null);
+    // Asked after the setup has left (first run: the app takes its place;
+    // repeat: the page pops), so "New set" opens over the app.
+    widget.onDone?.call();
+    newCustomSetRequest.value = true;
   }
 
   @override
@@ -398,6 +419,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           // brands), not one tall card per brand.
           BrandList(
             selected: _brand,
+            onBrandMissing: _brandMissing,
             rowKey: (MarkerBrand brand) =>
                 ValueKey<String>(onboardingBrandCardKey(brand)),
             onSelected: (MarkerBrand brand) => _update(() => _brand = brand),
@@ -444,7 +466,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ];
       case _Step.markers:
         return <Widget>[
-          title(context.l10n.onboardingMarkersTitle(_brand.label)),
+          title(
+            context.l10n.onboardingMarkersTitle(
+              brandLabel(context.l10n, _brand),
+            ),
+          ),
           body(context.l10n.individualMarkersHint(_brand)),
           if (_brand == MarkerBrand.decoTime) ...<Widget>[
             body(context.l10n.collectionDecoSizesHint),
@@ -477,6 +503,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       settings: _chosen(),
                     ),
                     s.data ?? const <MarkerColor>[],
+                    custom: _scope.markers.customCatalog,
                   );
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -490,9 +517,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         body(
                           _brand.hasRetailSets
                               ? context.l10n.onboardingDoneWholeRange(
-                                  _brand.label,
+                                  brandLabel(context.l10n, _brand),
                                 )
-                              : context.l10n.onboardingNoMarkers(_brand.label),
+                              : context.l10n.onboardingNoMarkers(
+                                  brandLabel(context.l10n, _brand),
+                                ),
                         ),
                     ],
                   );

@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
@@ -141,9 +143,16 @@ class _BasePickerSheetState extends State<PaletteBasePickerSheet> {
         c.oldName.toLowerCase().contains(text);
     if (has(q)) return true;
     if (_mixed) {
-      return markerCodeLabel(c, mixed: true).toLowerCase().contains(q);
+      return markerCodeLabel(
+        c,
+        mixed: true,
+        brandLabel: (brand) => brandLabel(context.l10n, brand),
+      ).toLowerCase().contains(q);
     }
-    final String brand = MarkerBrand.fromId(c.brandId).label.toLowerCase();
+    final String brand = brandLabel(
+      context.l10n,
+      MarkerBrand.fromId(c.brandId),
+    ).toLowerCase();
     if (!q.startsWith(brand)) return false;
     final String rest = q.substring(brand.length).trim();
     return rest.isEmpty || has(rest);
@@ -289,7 +298,10 @@ class _BasePickerSheetState extends State<PaletteBasePickerSheet> {
                                     : InkSpacing.block,
                               ),
                               InkGroupHead(
-                                MarkerBrand.fromId(marker.brandId).label,
+                                brandLabel(
+                                  context.l10n,
+                                  MarkerBrand.fromId(marker.brandId),
+                                ),
                                 key: ValueKey<String>(
                                   'palette-picker-brand-${marker.brandId}',
                                 ),

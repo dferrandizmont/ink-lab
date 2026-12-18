@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'brand_label.dart';
+
 import 'package:flutter/material.dart';
 
+import '../../app_scope.dart';
+import '../../core/model/custom_marker.dart';
 import '../../core/models.dart';
 import '../../l10n/l10n.dart';
 import '../icons/ink_icons.dart';
@@ -25,18 +31,25 @@ const List<MarkerBrand> popularBrands = <MarkerBrand>[
   MarkerBrand.prismacolor,
 ];
 
-/// Every brand that is not in [popularBrands], alphabetical by name (case,
-/// accents and punctuation ignored: "Graph'it" sorts as "graphit"). A new
-/// brand lands here on its own; add it to [popularBrands] only once it is one
-/// of the brands most people own.
-List<MarkerBrand> get moreBrands {
+/// Every brand a person can pick ([MarkerBrand.pickable]) that is not in
+/// [popularBrands], alphabetical by name (case, accents and punctuation
+/// ignored: "Graph'it" sorts as "graphit"). A new brand lands here on its
+/// own; add it to [popularBrands] only once it is one of the brands most
+/// people own. Custom markers are left out while they are switched off.
+List<MarkerBrand> get moreBrands => _moreBrands();
+
+List<MarkerBrand> _moreBrands([AppLocalizations? l10n]) {
   final List<MarkerBrand> rest =
       <MarkerBrand>[
-        for (final MarkerBrand brand in MarkerBrand.values)
-          if (!popularBrands.contains(brand)) brand,
+        for (final MarkerBrand brand in MarkerBrand.pickable)
+          // Custom markers have their own group, "Not in the list?".
+          if (!popularBrands.contains(brand) && !brand.isCustom) brand,
       ]..sort(
         (MarkerBrand a, MarkerBrand b) =>
-            brandSearchKey(a.label).compareTo(brandSearchKey(b.label)),
+            brandSearchKey(l10n == null ? a.label : brandLabel(l10n, a))
+                .compareTo(
+                  brandSearchKey(l10n == null ? b.label : brandLabel(l10n, b)),
+                ),
       );
   return rest;
 }
@@ -87,9 +100,15 @@ String brandSearchKey(String text) {
 
 /// Whether [brand]'s name contains [query], a partial word included
 /// ("promar", "zig", "touch"); an empty [query] matches every brand.
-bool brandMatchesQuery(MarkerBrand brand, String query) {
+bool brandMatchesQuery(
+  MarkerBrand brand,
+  String query, {
+  AppLocalizations? l10n,
+}) {
   final String key = brandSearchKey(query);
-  return key.isEmpty || brandSearchKey(brand.label).contains(key);
+  return key.isEmpty ||
+      brandSearchKey(l10n == null ? brand.label : brandLabel(l10n, brand))
+          .contains(key);
 }
 
 /// Key of the search field.
@@ -106,6 +125,9 @@ const Key brandGroupPopularKey = ValueKey<String>('brand-group-popular');
 
 /// Key of the "More brands" group head.
 const Key brandGroupMoreKey = ValueKey<String>('brand-group-more');
+
+/// Key of the "Not in the list?" group head (custom markers).
+const Key brandGroupCustomKey = ValueKey<String>('brand-group-custom');
 
 /// Every brand of the app, found by name: a search field, then the brands
 /// the user owns markers of ("Your brands", when there are any), the
@@ -131,6 +153,7 @@ class BrandList extends StatefulWidget {
     this.scrollable = false,
     this.listKey,
     this.owned = const <MarkerBrand, OwnedBrandCount>{},
+    this.onBrandMissing,
   });
 
   /// The chosen brand.
@@ -155,12 +178,19 @@ class BrandList extends StatefulWidget {
   /// first-run setup, where nothing is owned yet.
   final Map<MarkerBrand, OwnedBrandCount> owned;
 
+  /// First-run setup only: the last row, "My brand isn't here", is an action
+  /// instead of a choice (it ends the setup and opens "New set"). The row is
+  /// ticked never; without this callback the row is the custom-markers brand
+  /// choice of the brand picker.
+  final VoidCallback? onBrandMissing;
+
   @override
   State<BrandList> createState() => _BrandListState();
 }
 
 class _BrandListState extends State<BrandList> {
   final TextEditingController _search = TextEditingController();
+  final GlobalKey _customKey = GlobalKey();
   String _query = '';
 
   @override
@@ -171,8 +201,52 @@ class _BrandListState extends State<BrandList> {
 
   List<MarkerBrand> _matching(List<MarkerBrand> brands) => <MarkerBrand>[
     for (final MarkerBrand brand in brands)
-      if (brandMatchesQuery(brand, _query)) brand,
+      if (brandMatchesQuery(brand, _query, l10n: context.l10n)) brand,
   ];
+
+  /// A search that leaves no brand leaves only "My brand isn't here": with
+  /// the keyboard up (a short page) it can sit half under the foot of the
+  /// list, so the page's own list scrolls to show it whole.
+  void _onQueryChanged(String value) {
+    setState(() => _query = value);
+    if (value.trim().isEmpty || widget.scrollable) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? custom = _customKey.currentContext;
+      if (!mounted || custom == null || !custom.mounted) return;
+      if (_matching(_ownedList).isNotEmpty ||
+          _matching(_popularList).isNotEmpty ||
+          _matching(_moreList).isNotEmpty) {
+        return;
+      }
+      // To the end, not just into view: the room kept under the last row
+      // (the fade over the foot of the list) is part of showing it whole.
+      final ScrollableState? scrollable = Scrollable.maybeOf(custom);
+      final RenderObject? row = custom.findRenderObject();
+      final RenderObject? viewport = scrollable?.context.findRenderObject();
+      if (scrollable == null ||
+          row is! RenderBox ||
+          viewport is! RenderBox ||
+          !row.attached ||
+          !viewport.attached) {
+        return;
+      }
+      // Only when the row is really cut off: a list that already shows it
+      // stays where it is (nothing moves while the search filters).
+      final double rowBottom = row.localToGlobal(Offset(0, row.size.height)).dy;
+      final double viewportBottom = viewport
+          .localToGlobal(Offset(0, viewport.size.height))
+          .dy;
+      if (rowBottom <= viewportBottom) return;
+      final ScrollPosition position = scrollable.position;
+      unawaited(
+        position.animateTo(
+          position.maxScrollExtent,
+          duration: InkMotion.crossFade,
+          curve: Curves.easeOut,
+        ),
+      );
+    });
+  }
 
   void _submit(String _) {
     final List<MarkerBrand> found = <MarkerBrand>[
@@ -184,12 +258,15 @@ class _BrandListState extends State<BrandList> {
   }
 
   /// The owned brands, in the app's order: the popular ranking, then the rest
-  /// alphabetically.
+  /// alphabetically, then the custom markers.
   List<MarkerBrand> get _ownedList => <MarkerBrand>[
     for (final MarkerBrand brand in popularBrands)
       if (widget.owned.containsKey(brand)) brand,
-    for (final MarkerBrand brand in moreBrands)
+    for (final MarkerBrand brand in _moreBrands(context.l10n))
       if (widget.owned.containsKey(brand)) brand,
+    if (MarkerBrand.offersCustom &&
+        widget.owned.containsKey(MarkerBrand.custom))
+      MarkerBrand.custom,
   ];
 
   List<MarkerBrand> get _popularList => <MarkerBrand>[
@@ -198,7 +275,7 @@ class _BrandListState extends State<BrandList> {
   ];
 
   List<MarkerBrand> get _moreList => <MarkerBrand>[
-    for (final MarkerBrand brand in moreBrands)
+    for (final MarkerBrand brand in _moreBrands(context.l10n))
       if (!widget.owned.containsKey(brand)) brand,
   ];
 
@@ -217,7 +294,7 @@ class _BrandListState extends State<BrandList> {
             for (final MarkerBrand brand in brands)
               _BrandRow(
                 key: widget.rowKey(brand),
-                label: brand.label,
+                label: brandLabel(l10n, brand),
                 line:
                     widget.owned[brand]?.line(l10n) ??
                     l10n.onboardingBrandLine(brand),
@@ -230,12 +307,64 @@ class _BrandListState extends State<BrandList> {
     );
   }
 
+  /// The "Not in the list?" group: one row, the custom markers, with what
+  /// the user has made so far ("2 sets · 143 markers") or an invitation.
+  Widget _customGroup() {
+    final AppLocalizations l10n = context.l10n;
+    final CustomCatalog catalog =
+        context
+            .getInheritedWidgetOfExactType<AppScope>()
+            ?.markers
+            .customCatalog ??
+        CustomCatalog.empty;
+    final VoidCallback? missing = widget.onBrandMissing;
+    final String line = missing != null
+        ? l10n.onboardingBrandMissingHint
+        : catalog.sets.isEmpty
+        ? l10n.customBrandCreateHint
+        : l10n.customBrandSummary(
+            l10n.customSetsCount(catalog.sets.length),
+            l10n.collectionMarkers(catalog.markers.length),
+          );
+    return Column(
+      key: _customKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        InkGroupHead(l10n.customBrandNotListed, key: brandGroupCustomKey),
+        InkListCard(
+          children: <Widget>[
+            _BrandRow(
+              key: widget.rowKey(MarkerBrand.custom),
+              label: missing != null
+                  ? l10n.onboardingBrandMissing
+                  : brandLabel(l10n, MarkerBrand.custom),
+              line: line,
+              selected:
+                  missing == null && MarkerBrand.custom == widget.selected,
+              action: missing != null,
+              onTap: missing ?? () => widget.onSelected(MarkerBrand.custom),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   List<Widget> _rows() {
     final AppLocalizations l10n = context.l10n;
     final InkColors ink = InkColors.of(context);
     final List<MarkerBrand> yours = _matching(_ownedList);
     final List<MarkerBrand> popular = _matching(_popularList);
     final List<MarkerBrand> more = _matching(_moreList);
+    // "Not in the list?": the way to your own markers, always there, also
+    // while searching (and then the only group a search can leave).
+    // Once the user has markers of their own, custom has its row in "Your
+    // brands" and the group is not repeated.
+    final Widget? custom =
+        MarkerBrand.offersCustom &&
+            !widget.owned.containsKey(MarkerBrand.custom)
+        ? _customGroup()
+        : null;
     if (yours.isEmpty && popular.isEmpty && more.isEmpty) {
       // One line, where the first group head would be: it never moves.
       return <Widget>[
@@ -247,6 +376,10 @@ class _BrandListState extends State<BrandList> {
             style: AppTypography.secondary.copyWith(color: ink.fg2),
           ),
         ),
+        if (custom != null) ...<Widget>[
+          const SizedBox(height: InkSpacing.block),
+          custom,
+        ],
       ];
     }
     final List<Widget> groups = <Widget>[
@@ -268,6 +401,7 @@ class _BrandListState extends State<BrandList> {
           title: l10n.brandGroupMore,
           brands: more,
         ),
+      ?custom,
     ];
     return <Widget>[
       for (int i = 0; i < groups.length; i++) ...<Widget>[
@@ -285,7 +419,7 @@ class _BrandListState extends State<BrandList> {
       controller: _search,
       hintText: l10n.brandSearchHint,
       semanticLabel: l10n.brandSearchHint,
-      onChanged: (String value) => setState(() => _query = value),
+      onChanged: _onQueryChanged,
       onSubmitted: _submit,
     );
     const Widget gap = SizedBox(height: InkSpacing.block);
@@ -321,6 +455,7 @@ class _BrandRow extends StatelessWidget {
     required this.line,
     required this.selected,
     required this.onTap,
+    this.action = false,
   });
 
   final String label;
@@ -328,12 +463,16 @@ class _BrandRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// An action row ("My brand isn't here"): it ends in a chevron, is not a
+  /// choice of a mutually exclusive group and is never ticked.
+  final bool action;
+
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
+      inMutuallyExclusiveGroup: !action,
+      checked: action ? null : selected,
       button: true,
       excludeSemantics: true,
       label: '$label, $line',
@@ -354,8 +493,11 @@ class _BrandRow extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           label,
-                          maxLines: 1,
-                          softWrap: false,
+                          // A brand's name is one word or two; the action
+                          // row is a sentence, which may take two lines in a
+                          // long language at a large text size.
+                          maxLines: action ? 2 : 1,
+                          softWrap: action,
                           style: AppTypography.body.copyWith(color: ink.fg),
                         ),
                         Text(
@@ -370,7 +512,17 @@ class _BrandRow extends StatelessWidget {
                   const SizedBox(width: InkSpacing.s12),
                   SizedBox.square(
                     dimension: InkGeometry.mediumIcon,
-                    child: selected
+                    child: action
+                        // The size of the chevron of the other navigation
+                        // rows, centred in the slot of the tick.
+                        ? Center(
+                            child: InkIcon(
+                              InkIcons.chevronRight,
+                              size: InkGeometry.smallIcon,
+                              color: ink.fg2,
+                            ),
+                          )
+                        : selected
                         ? InkIcon(
                             InkIcons.check,
                             size: InkGeometry.mediumIcon,

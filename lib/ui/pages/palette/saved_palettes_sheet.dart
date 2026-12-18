@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -206,6 +208,7 @@ class SavedPalettesSheet extends StatelessWidget {
         palette: palette,
         catalog: await colors,
         baseRole: t.roleLabel(PaletteRoles.base),
+        brandLabel: (brand) => brandLabel(t, brand),
       );
       // None of its codes are in the catalogue any more: nothing to draw.
       if (data.entries.isEmpty) throw StateError('empty palette');
@@ -516,7 +519,7 @@ class SavedPalettesSheet extends StatelessWidget {
             brandLabels: branded
                 ? <String>[
                     for (final String code in palette.colorCodes)
-                      palette.brandOf(code).shortLabel,
+                      brandShortLabel(context.l10n, palette.brandOf(code)),
                   ]
                 : null,
             colorHeight: 32,

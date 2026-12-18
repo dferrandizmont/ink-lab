@@ -162,7 +162,7 @@ final class AppSettingsState with JsonValue {
 
   factory AppSettingsState.fromJson(Map<String, dynamic> json) =>
       AppSettingsState(
-        brand: MarkerBrand.fromId(_string(json['brand'])),
+        brand: MarkerBrand.fromAvailableId(_string(json['brand'])),
         scope: _enum(BrandScope.values, json['scope'], BrandScope.singleBrand),
         settings: _settingsFromJson(json),
         favorites: scopedColorIds(_strings(json['favorites']) ?? const {}),

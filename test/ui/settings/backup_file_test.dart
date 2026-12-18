@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/app_version.dart';
 import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/core/model/custom_marker.dart' show customBrandId;
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
@@ -33,8 +34,13 @@ ArtworkEntry _entry(String id, List<String> photos) => ArtworkEntry(
   createdAtEpochMs: 1,
 );
 
-/// A backup archive with one diary entry and its photo.
-Uint8List _archive({String photo = 'new.jpg', Uint8List? photoBytes}) {
+/// A backup archive with [document] (a version 1 document with one diary
+/// entry by default) and one photo.
+Uint8List _archive({
+  String photo = 'new.jpg',
+  Uint8List? photoBytes,
+  Map<String, Object?>? document,
+}) {
   final Archive archive = Archive()
     ..addFile(
       ArchiveFile.string(
@@ -50,18 +56,21 @@ Uint8List _archive({String photo = 'new.jpg', Uint8List? photoBytes}) {
     ..addFile(
       ArchiveFile.string(
         'backup.json',
-        jsonEncode(<String, Object>{
-          'version': 1,
-          'artworkDiary': <Object>[
-            <String, Object>{
-              'id': 'from-file',
-              'title': 'From the file',
-              'date': '2026-10-30',
-              'photos': <String>[photo],
-              'createdAtEpochMs': 1,
-            },
-          ],
-        }),
+        jsonEncode(
+          document ??
+              <String, Object>{
+                'version': 1,
+                'artworkDiary': <Object>[
+                  <String, Object>{
+                    'id': 'from-file',
+                    'title': 'From the file',
+                    'date': '2026-10-30',
+                    'photos': <String>[photo],
+                    'createdAtEpochMs': 1,
+                  },
+                ],
+              },
+        ),
       ),
     )
     ..addFile(ArchiveFile.bytes('photos/$photo', photoBytes ?? _jpeg));
@@ -80,6 +89,7 @@ Future<_Env> _pump(
   Locale locale = const Locale('en'),
   double width = 390,
   double textScale = 1.0,
+  CustomMarkerRepository? customMarkers,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1.0;
@@ -95,6 +105,7 @@ Future<_Env> _pump(
       photos: photos,
       storage: InMemoryArtworkDiaryStorage(),
     ),
+    customMarkers: customMarkers,
     child: MaterialApp(
       locale: locale,
       localizationsDelegates: testLocalizationsDelegates,
@@ -290,34 +301,50 @@ void main() {
     expect(_key('settings-backup-file-progress'), findsNothing);
   });
 
-  testWidgets(
-    'restoring asks first, then brings the data and the photos back',
-    (WidgetTester tester) async {
-      final _Env env = await _pump(tester);
-      // A photo the file does not have: it goes with the replaced entry.
-      env.photos.put('old.jpg', _jpeg);
-      await env.scope.artworkDiary.save(_entry('old', <String>['old.jpg']));
-      env.io.pick = pickOf(_archive());
+  // The file of these tests is a backup from before custom markers: with
+  // them on (1.8.0) the confirmation says they stay; with them off (the 1.7
+  // build) it is the plain text.
+  for (final bool custom in <bool>[true, false]) {
+    testWidgets(
+      'restoring asks first, then brings the data and the photos back '
+      '(custom markers ${custom ? 'on' : 'off'})',
+      (WidgetTester tester) async {
+        MarkerBrand.debugOfferCustom = custom;
+        addTearDown(() => MarkerBrand.debugOfferCustom = null);
+        final _Env env = await _pump(tester);
+        // A photo the file does not have: it goes with the replaced entry.
+        env.photos.put('old.jpg', _jpeg);
+        await env.scope.artworkDiary.save(_entry('old', <String>['old.jpg']));
+        env.io.pick = pickOf(_archive());
 
-      await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+        await tester.tap(_key('settings-backup-file-restore'));
+        await tester.pumpAndSettle();
 
-      // The confirmation says the photos come back and the others go.
-      expect(find.text(l10n.settingsImportConfirmTitle), findsOneWidget);
-      expect(find.text(l10n.settingsRestoreConfirmBody), findsOneWidget);
-      expect(l10n.settingsRestoreConfirmBody, contains('photos'));
-      expect(env.scope.artworkDiary.entries.single.id, 'old');
+        // The confirmation says the photos come back and the others go.
+        expect(find.text(l10n.settingsImportConfirmTitle), findsOneWidget);
+        expect(
+          find.text(
+            custom
+                ? '${l10n.settingsRestoreConfirmBody}\n\n'
+                      '${l10n.backupKeepsCustom}'
+                : l10n.settingsRestoreConfirmBody,
+          ),
+          findsOneWidget,
+        );
+        expect(l10n.settingsRestoreConfirmBody, contains('photos'));
+        expect(env.scope.artworkDiary.entries.single.id, 'old');
 
-      await tester.tap(_inDialog(l10n.settingsImportConfirm));
-      await tester.pumpAndSettle();
+        await tester.tap(_inDialog(l10n.settingsImportConfirm));
+        await tester.pumpAndSettle();
 
-      expect(env.scope.artworkDiary.entries.single.id, 'from-file');
-      expect(await env.photos.read('new.jpg'), _jpeg);
-      expect(await env.photos.read('old.jpg'), isNull);
-      expect(find.text(l10n.settingsBackupFileRestored), findsOneWidget);
-      expect(_key('settings-backup-file-progress'), findsNothing);
-    },
-  );
+        expect(env.scope.artworkDiary.entries.single.id, 'from-file');
+        expect(await env.photos.read('new.jpg'), _jpeg);
+        expect(await env.photos.read('old.jpg'), isNull);
+        expect(find.text(l10n.settingsBackupFileRestored), findsOneWidget);
+        expect(_key('settings-backup-file-progress'), findsNothing);
+      },
+    );
+  }
 
   testWidgets(
     'a cancelled share sheet and a restore do not count as a backup, a '
@@ -454,9 +481,10 @@ void main() {
 
     await tester.tap(_key('settings-backup-file-restore'));
     await tester.pumpAndSettle();
-    await tester.tap(_inDialog(l10n.settingsImportConfirm));
-    await tester.pumpAndSettle();
 
+    // The whole archive is checked before the question: no question for an
+    // archive that would be refused.
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(l10n.settingsBackupFileNotAPhoto), findsOneWidget);
     expect(env.scope.artworkDiary.entries.single.id, 'old');
     expect(await env.photos.read('old.jpg'), _jpeg);
@@ -533,4 +561,202 @@ void main() {
       }
     },
   );
+
+  group('custom markers (spec §5.7.5)', () {
+    const Map<String, Object?> section = <String, Object?>{
+      'version': 1,
+      'sets': <Object?>[
+        <String, Object?>{
+          'id': 's12345678',
+          'name': 'Box',
+          'createdAt': 1,
+          'codes': <String>['ZQX9'],
+        },
+      ],
+      'markers': <Object?>[
+        <String, Object?>{
+          'uid': 'z9y8x7w6v5u4t',
+          'code': 'ZQX9',
+          'name': 'Zzyzx Fixture',
+          'hex': '0a1b2c',
+          'source': 'typed',
+          'updatedAt': 1,
+        },
+      ],
+    };
+
+    Future<_Env> pumpWithSet(WidgetTester tester) async {
+      MarkerBrand.debugOfferCustom = true;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      final StoredCustomMarkerRepository custom = StoredCustomMarkerRepository(
+        InMemoryKeyValueStore(),
+      );
+      await custom.restore(Map<String, dynamic>.of(section));
+      return _pump(tester, customMarkers: custom);
+    }
+
+    testWidgets('a backup made before them says the sets stay', (
+      WidgetTester tester,
+    ) async {
+      final _Env env = await pumpWithSet(tester);
+      env.io.pick = pickOf(_archive());
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '${l10n.settingsRestoreConfirmBody}\n\n${l10n.backupKeepsCustom}',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(_inDialog(l10n.settingsImportConfirm));
+      await tester.pumpAndSettle();
+      expect(env.scope.artworkDiary.entries.single.id, 'from-file');
+      expect(env.scope.customMarkerRepository!.snapshot.markers.keys, <String>[
+        'ZQX9',
+      ]);
+    });
+
+    testWidgets('a backup made before them says so with no set left too', (
+      WidgetTester tester,
+    ) async {
+      MarkerBrand.debugOfferCustom = true;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      final _Env env = await _pump(
+        tester,
+        customMarkers: StoredCustomMarkerRepository(InMemoryKeyValueStore()),
+      );
+      env.io.pick = pickOf(_archive());
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '${l10n.settingsRestoreConfirmBody}\n\n${l10n.backupKeepsCustom}',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(_inDialog(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('an unreadable editable page is refused before any question', (
+      WidgetTester tester,
+    ) async {
+      final _Env env = await pumpWithSet(tester);
+      final Archive archive = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            'manifest.json',
+            jsonEncode(<String, Object>{
+              'format': 'ink-lab-backup',
+              'version': 2,
+              'appVersion': appVersion,
+              'photos': 1,
+              'pages': 1,
+            }),
+          ),
+        )
+        ..addFile(
+          ArchiveFile.string(
+            'backup.json',
+            jsonEncode(<String, Object>{
+              'version': 1,
+              'artworkDiary': <Object>[
+                <String, Object>{
+                  'id': 'from-file',
+                  'title': 'From the file',
+                  'date': '2026-10-30',
+                  'photos': <String>['new.jpg'],
+                  'paintedPhoto': 'new.jpg',
+                  'createdAtEpochMs': 1,
+                },
+              ],
+            }),
+          ),
+        )
+        ..addFile(ArchiveFile.bytes('photos/new.jpg', _jpeg))
+        ..addFile(ArchiveFile.bytes('pages/new.jpg', <int>[1, 2, 3]));
+      env.io.pick = pickOf(ZipEncoder().encodeBytes(archive));
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pump();
+      // The page is decoded in an isolate: real time for it.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 2)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(l10n.settingsBackupFileUnsupported), findsOneWidget);
+    });
+
+    testWidgets('a backup with them does not add the line', (
+      WidgetTester tester,
+    ) async {
+      final _Env env = await pumpWithSet(tester);
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 2,
+            'customMarkers': section,
+            'artworkDiary': <Object?>[],
+          },
+        ),
+      );
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsRestoreConfirmBody), findsOneWidget);
+      await tester.tap(_inDialog(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('an inconsistent backup is refused before any question', (
+      WidgetTester tester,
+    ) async {
+      final _Env env = await pumpWithSet(tester);
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 1,
+            'wishlist': <String>['$customBrandId:ZQX9'],
+          },
+        ),
+      );
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(l10n.backupInconsistent), findsOneWidget);
+    });
+
+    testWidgets('the references left out are reported after the restore', (
+      WidgetTester tester,
+    ) async {
+      final _Env env = await pumpWithSet(tester);
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 2,
+            'customMarkers': section,
+            'wishlist': <String>['$customBrandId:GONE', 'ohuhu_oahu:R5'],
+            'refillNotes': <String, String>{'$customBrandId:GONE': 'x'},
+          },
+        ),
+      );
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog(l10n.settingsImportConfirm));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '${l10n.settingsBackupFileRestored}. ${l10n.backupDroppedRefs(2)}',
+        ),
+        findsOneWidget,
+      );
+      expect(env.scope.wishlist.ids, <String>{'ohuhu_oahu:R5'});
+    });
+  });
 }

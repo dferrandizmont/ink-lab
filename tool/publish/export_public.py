@@ -33,6 +33,12 @@ PERSONAL = re.compile(rb'[A-Z]:[/\\]Users|/' + b'Users/|' + b'df' + b'err(?!andi
 # followed by another domain label.
 GMAIL = re.compile(
     rb'[A-Za-z0-9._%+\-]+@gmail\.com(?![A-Za-z0-9\-])(?!\.[A-Za-z0-9\-])', re.I)
+# Third-party licence notices quote their authors' addresses; only these exact
+# ones, and only inside assets/licenses/, are let through. Any other Gmail
+# address (the owner's included) is still rejected.
+LICENCE_AUTHOR_EMAILS = {
+    'assets/licenses/zint-LICENSE.txt': [b'rstuart114@' + b'gmail.com'],
+}
 SECRETS = re.compile(
     rb'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|'
     rb'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|'
@@ -177,7 +183,10 @@ def scan_bytes(name, data):
     # Report the path and type only: never print the matching secret or line.
     if PERSONAL.search(data):
         raise ValueError(f'Ruta o identificador personal: {name}')
-    if GMAIL.search(data):
+    checked = data
+    for allowed in LICENCE_AUTHOR_EMAILS.get(name, ()):
+        checked = checked.replace(allowed, b'')
+    if GMAIL.search(checked):
         raise ValueError(f'Correo de Gmail no permitido: {name}')
     if private_email_in(data):
         raise ValueError(f'Correo del autor del repositorio no permitido: {name}')

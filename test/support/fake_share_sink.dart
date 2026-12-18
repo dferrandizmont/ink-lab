@@ -34,14 +34,19 @@ class FakeShareSink implements ShareSink {
   final List<({String name, String text})> sharedTexts =
       <({String name, String text})>[];
 
+  /// The media type of each [shareTextFile] call, in the same order.
+  final List<String> sharedMimeTypes = <String>[];
+
   @override
   Future<void> shareTextFile(
     String text, {
     required String name,
     String? subject,
+    String mimeType = 'text/plain',
   }) async {
     if (fail) throw StateError('no share sheet');
     sharedTexts.add((name: name, text: text));
+    sharedMimeTypes.add(mimeType);
     subjects.add(subject);
   }
 }

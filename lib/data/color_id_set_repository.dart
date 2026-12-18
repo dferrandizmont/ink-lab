@@ -44,6 +44,15 @@ abstract class ColorIdSetRepository {
 
   /// Replaces the whole set, as a backup restore does.
   Future<void> restore(Iterable<String> ids);
+
+  /// Adds [add] and takes out [remove] in one write, applied to the set as it
+  /// is when the write runs (after the writes queued before it), and answers
+  /// what really changed. The set is written even when nothing changes, so a
+  /// rollback also repairs what is on disk.
+  Future<({Set<String> added, Set<String> removed})> update({
+    Iterable<String> add = const <String>[],
+    Iterable<String> remove = const <String>[],
+  });
 }
 
 /// The markers the user wants to buy.
@@ -69,6 +78,16 @@ class StoredColorIdSetRepository implements ColorIdSetRepository {
 
   Set<String> _ids = const {};
   int _revision = 0;
+
+  /// Every write runs after the ones before it and reads the set as they
+  /// left it, so two overlapping changes never lose one another.
+  Future<void> _writes = Future<void>.value();
+
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final Future<T> result = _writes.then((_) => action());
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   @override
   Set<String> get ids => _ids;
@@ -103,29 +122,51 @@ class StoredColorIdSetRepository implements ColorIdSetRepository {
   }
 
   @override
-  Future<void> add(String colorId) {
+  Future<void> add(String colorId) => _serial(() async {
     final String? scoped = scopedColorId(colorId);
-    if (scoped == null || _ids.contains(scoped)) return Future<void>.value();
-    return _persist(<String>{..._ids, scoped});
-  }
+    if (scoped == null || _ids.contains(scoped)) return;
+    await _persist(<String>{..._ids, scoped});
+  });
 
   @override
-  Future<void> remove(String colorId) {
+  Future<void> remove(String colorId) => _serial(() async {
     final String? scoped = scopedColorId(colorId);
-    if (scoped == null || !_ids.contains(scoped)) return Future<void>.value();
-    return _persist(<String>{..._ids}..remove(scoped));
-  }
+    if (scoped == null || !_ids.contains(scoped)) return;
+    await _persist(<String>{..._ids}..remove(scoped));
+  });
 
   @override
-  Future<void> toggle(String colorId) =>
-      contains(colorId) ? remove(colorId) : add(colorId);
+  Future<void> toggle(String colorId) => _serial(() async {
+    final String? scoped = scopedColorId(colorId);
+    if (scoped == null) return;
+    await _persist(
+      _ids.contains(scoped)
+          ? (<String>{..._ids}..remove(scoped))
+          : <String>{..._ids, scoped},
+    );
+  });
 
   @override
-  Future<void> clear() =>
-      _ids.isEmpty ? Future<void>.value() : _persist(const {});
+  Future<void> clear() => _serial(() async {
+    if (_ids.isNotEmpty) await _persist(const {});
+  });
 
   @override
-  Future<void> restore(Iterable<String> ids) => _persist(ids);
+  Future<void> restore(Iterable<String> ids) => _serial(() => _persist(ids));
+
+  @override
+  Future<({Set<String> added, Set<String> removed})> update({
+    Iterable<String> add = const <String>[],
+    Iterable<String> remove = const <String>[],
+  }) => _serial(() async {
+    final Set<String> adding = scopedColorIds(add);
+    final Set<String> removing = scopedColorIds(remove);
+    final Set<String> before = _ids;
+    final Set<String> next = <String>{...before, ...adding}
+      ..removeAll(removing);
+    await _persist(next);
+    return (added: _ids.difference(before), removed: before.difference(_ids));
+  });
 
   Future<void> _persist(Iterable<String> next) async {
     final Set<String> sorted = _normalize(next);

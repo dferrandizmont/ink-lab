@@ -55,7 +55,7 @@ String _firstCode(MarkerBrand brand) {
 void main() {
   // Every brand that is collected marker by marker (DecoTime has its own
   // family step, covered in collection_test): pick its first catalogue colour.
-  for (final brand in MarkerBrand.values.where(
+  for (final brand in MarkerBrand.bundled.where(
     (b) => !b.hasRetailSets && b != MarkerBrand.decoTime,
   )) {
     final code = _firstCode(brand);

@@ -110,6 +110,7 @@ class PageTryCropView extends StatefulWidget {
     required this.onChanged,
     required this.semanticLabel,
     this.onDragStarted,
+    this.onDragEnded,
   });
 
   final ui.Image photo;
@@ -117,6 +118,9 @@ class PageTryCropView extends StatefulWidget {
   final ValueChanged<PageTryCrop> onChanged;
   final String semanticLabel;
   final VoidCallback? onDragStarted;
+
+  /// Called when the finger lets go of a corner.
+  final VoidCallback? onDragEnded;
 
   @override
   State<PageTryCropView> createState() => _PageTryCropViewState();
@@ -169,6 +173,7 @@ class _PageTryCropViewState extends State<PageTryCropView> {
       _pointer = null;
       _active = null;
     });
+    widget.onDragEnded?.call();
   }
 
   void _moveTo(int index, Offset target) {

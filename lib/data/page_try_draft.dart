@@ -355,6 +355,38 @@ final class PageTryDraft {
     return photo;
   }
 
+  /// Every marker id a draft or editable diary page names anywhere in its
+  /// marker data: the assignments, the grouped undo and redo history and the
+  /// baseline, with the automatic `~` prefix taken off. Only the metadata is
+  /// read (the painted snapshot is not decoded), so it is cheap enough to scan
+  /// every page for the custom-marker reference inventory. Throws a
+  /// [FormatException] for bytes that are not a draft.
+  static Set<String> markerIdsIn(Uint8List bytes) {
+    final (_, _, metadata) = _readEnvelope(bytes, allowIpd2: true);
+    final Set<String> ids = <String>{};
+    void walk(Object? value) {
+      switch (value) {
+        case final String id when id.isNotEmpty:
+          final String bare = markerId(id);
+          if (bare.isNotEmpty) ids.add(bare);
+        case final List<Object?> list:
+          list.forEach(walk);
+        case final Map<String, Object?> map:
+          map.values.forEach(walk);
+      }
+    }
+
+    for (final String field in const <String>[
+      'markers',
+      'undo',
+      'redo',
+      'baselineDiff',
+    ]) {
+      walk(metadata[field]);
+    }
+    return ids;
+  }
+
   static (int, int, Map<String, Object?>) _readEnvelope(
     Uint8List bytes, {
     bool allowIpd2 = false,
@@ -708,6 +740,21 @@ final class PageTryDraftStore {
     } catch (_) {
       return null;
     }
+  }
+
+  /// The marker ids the stored draft names anywhere (assignments, history,
+  /// baseline; see [PageTryDraft.markerIdsIn]), the temporary copy of a
+  /// write included. A missing file names none. A file that exists but
+  /// cannot be read or parsed throws: the custom code lock must not take it
+  /// for a missing one, so it fails closed.
+  Future<Set<String>> markerIdsInUse() async {
+    final Set<String> ids = <String>{};
+    final File file = await _file();
+    for (final File candidate in [File('${file.path}.tmp'), file]) {
+      final Uint8List? bytes = await _readBytes(candidate);
+      if (bytes != null) ids.addAll(PageTryDraft.markerIdsIn(bytes));
+    }
+    return ids;
   }
 
   static Future<Uint8List?> _readBytes(File file) async {

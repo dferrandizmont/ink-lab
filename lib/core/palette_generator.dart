@@ -106,8 +106,16 @@ final class PaletteGenerator implements PaletteAdvisor {
 ///
 /// Spaces inside [input] are ignored when nothing matches as typed, so `PM 23`
 /// finds Prismacolor's `PM23`.
-MarkerColor? resolveBaseColor(String input, List<MarkerColor> colors) {
-  final branded = resolveBrandedBaseColor(input, colors);
+MarkerColor? resolveBaseColor(
+  String input,
+  List<MarkerColor> colors, {
+  String Function(MarkerBrand)? brandLabel,
+}) {
+  final branded = resolveBrandedBaseColor(
+    input,
+    colors,
+    brandLabel: brandLabel,
+  );
   if (branded != null) return branded;
   final matches = baseCodeMatches(input, colors);
   return matches.isEmpty || hasMixedBrands(matches) ? null : matches.first;
@@ -116,12 +124,16 @@ MarkerColor? resolveBaseColor(String input, List<MarkerColor> colors) {
 /// The marker of [colors] that [input] names together with its brand: a
 /// colour id (`decotime:91`) or the label a mixed list shows (`DecoTime 91`),
 /// in any letter case. `null` when [input] names no brand, or no such marker.
-MarkerColor? resolveBrandedBaseColor(String input, List<MarkerColor> colors) {
+MarkerColor? resolveBrandedBaseColor(
+  String input,
+  List<MarkerColor> colors, {
+  String Function(MarkerBrand)? brandLabel,
+}) {
   final normalized = input.trim().toUpperCase();
   for (final brand in MarkerBrand.values) {
     for (final prefix in <String>[
       '${brand.id.toUpperCase()}:',
-      '${brand.label.toUpperCase()} ',
+      '${(brandLabel?.call(brand) ?? brand.label).toUpperCase()} ',
     ]) {
       if (!normalized.startsWith(prefix)) continue;
       final code = normalized.substring(prefix.length).trim();

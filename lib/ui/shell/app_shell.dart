@@ -13,6 +13,8 @@ import '../../core/palette_advisor.dart' show PaletteSuggestion;
 import '../../l10n/l10n.dart';
 import '../icons/ink_icons.dart';
 import '../pages/collection/collection_page.dart';
+import '../pages/custom/custom_sets_sheet.dart'
+    show newCustomSetRequest, openNewCustomSet;
 import '../pages/ideas/idea_deep_link.dart';
 import '../pages/ideas/ideas_page.dart';
 import '../pages/match/match_page.dart';
@@ -229,6 +231,23 @@ class _AppShellState extends State<AppShell> with RouteAware {
     if (appShortcutRequest.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _onShortcut());
     }
+    // "My brand isn't here" in the setup asks for "New set" once the setup is
+    // closed: the request may already be waiting when the shell is built.
+    newCustomSetRequest.addListener(_onNewSetRequest);
+    if (newCustomSetRequest.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onNewSetRequest());
+    }
+  }
+
+  /// Opens "New set" over the app, once per request. It waits for the frame
+  /// after the request so a setup page that is closing has left the route.
+  void _onNewSetRequest() {
+    if (!newCustomSetRequest.value || !mounted) return;
+    newCustomSetRequest.value = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(openNewCustomSet(context));
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   /// Opens the tab of the shortcut the user used, over whatever page, sheet or
@@ -311,6 +330,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
     ideaDeepLink.removeListener(_onIdeaDeepLink);
     paletteSavedDraft.removeListener(_onSavedPaletteDraft);
     appShortcutRequest.removeListener(_onShortcut);
+    newCustomSetRequest.removeListener(_onNewSetRequest);
     _brandSubscription?.cancel();
     for (final ScrollController controller in _pageControllers) {
       controller.dispose();

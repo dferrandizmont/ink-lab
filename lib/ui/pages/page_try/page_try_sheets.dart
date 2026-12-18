@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/color_vision.dart';
@@ -65,7 +67,7 @@ Future<List<String>?> showPageTryWishlistSheet(
                     CheckboxListTile(
                       key: ValueKey<String>('page-try-wish-${marker.colorId}'),
                       title: Text(
-                        '${MarkerBrand.fromId(marker.brandId).label} '
+                        '${brandLabel(context.l10n, MarkerBrand.fromId(marker.brandId))} '
                         '${marker.newCode} · ${marker.newName}',
                       ),
                       value: selected.contains(marker.colorId),

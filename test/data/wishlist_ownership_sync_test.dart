@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/custom_marker_source.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
+
+import '../support/custom_markers.dart';
 
 void main() {
   late StoredAppSettingsRepository settings;
@@ -122,5 +125,64 @@ void main() {
     await settings.setExtraMarkerIds({'decotime:01'});
     await Future<void>.delayed(Duration.zero);
     expect(wishlist.ids, {'decotime:01'});
+  });
+
+  group('custom markers', () {
+    late WishlistOwnershipSync customSync;
+    late StoredAppSettingsRepository customSettings;
+    late StoredWishlistRepository customWishlist;
+
+    Future<void> startWith(CustomMarkerSource source) async {
+      MarkerBrand.debugOfferCustom = true;
+      final InMemoryKeyValueStore store = InMemoryKeyValueStore();
+      customSettings = StoredAppSettingsRepository(
+        store,
+        initial: AppSettingsState(onboardingCompleted: true),
+      );
+      await customSettings.load();
+      customWishlist = StoredWishlistRepository(store);
+      await customWishlist.load();
+      await customWishlist.add('custom:A1');
+      final MarkerRepository markers = MarkerRepository(
+        loadAsset: (String path) => File(path).readAsStringSync(),
+      )..customMarkers = source;
+      customSync = WishlistOwnershipSync(
+        settings: customSettings,
+        wishlist: customWishlist,
+        markers: markers,
+      )..start();
+      await customSync.idle;
+    }
+
+    tearDown(() async {
+      MarkerBrand.debugOfferCustom = null;
+      await customSync.dispose();
+    });
+
+    test('a colour arriving alone never takes a wish off', () async {
+      final InMemoryCustomMarkerSource source = InMemoryCustomMarkerSource(
+        customCatalogOf(1, <String, String?>{'A1': null}),
+      );
+      await startWith(source);
+      // Owned already, but without colour it is not in the catalogue.
+      await customSettings.setExtraMarkerIds(<String>{'custom:A1'});
+      await customSync.idle;
+      source.publish(customCatalogOf(2, <String, String?>{'A1': 'e8a0a8'}));
+      await customSync.idle;
+      expect(customWishlist.ids, contains('custom:A1'));
+    });
+
+    test('a pass whose catalogue changed while it read applies nothing', () async {
+      final RacingCustomMarkerSource source = RacingCustomMarkerSource(
+        customCatalogOf(1, <String, String?>{'A1': 'e8a0a8'}),
+      );
+      await startWith(source);
+      // The marker is deleted while the pass that sees it owned reads.
+      source.next = customCatalogOf(2, <String, String?>{});
+      await customSettings.setExtraMarkerIds(<String>{'custom:A1'});
+      await customSync.idle;
+      expect(source.next, isNull, reason: 'the race happened');
+      expect(customWishlist.ids, contains('custom:A1'));
+    });
   });
 }

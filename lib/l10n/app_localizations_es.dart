@@ -5423,7 +5423,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get matchTitle => 'Emparejar';
 
   @override
-  String get matchPrivacyCaption => 'Las fotos se quedan en este móvil.';
+  String get matchPrivacyCaption => 'Las fotos se quedan en este dispositivo.';
 
   @override
   String get matchCameraButton => 'Cámara';
@@ -5860,6 +5860,8 @@ class AppLocalizationsEs extends AppLocalizations {
           '$input no es un código de rotulador de Blick Studio Brush. Prueba con $example.',
       'artistsLoft':
           '$input no es un código de rotulador de Artist\'s Loft. Prueba con $example.',
+      'custom':
+          '$input no es uno de tus rotuladores propios. Prueba con $example.',
       'other':
           '$input no es un código de rotulador de Ink Lab. Prueba con $example.',
     });
@@ -5898,6 +5900,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'marvyLePlume': 'Aún no hay rotuladores Marvy Le Plume en tu colección. Añádelos en Mi colección.',
       'blickBrush': 'Aún no hay rotuladores Blick Studio Brush en tu colección. Añádelos en Mi colección.',
       'artistsLoft': 'Aún no hay rotuladores Artist\'s Loft en tu colección. Añádelos en Mi colección.',
+      'custom': 'Aún no hay rotuladores propios con color en tu colección. Añádelos en Mi colección.',
       'other':
           'Aún no hay rotuladores en tu colección. Añádelos en Mi colección.',
     });
@@ -7921,7 +7924,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other: '$count colores propios',
       one: '1 color propio',
-      zero: 'Aún no tienes colores propios',
+      zero: 'Ningún color guardado aún',
     );
     return '$_temp0';
   }
@@ -9060,4 +9063,1016 @@ class AppLocalizationsEs extends AppLocalizations {
   String pageTryEntryHiddenNotice(String path) {
     return 'Puedes encontrarlo en $path';
   }
+
+  @override
+  String get collectionCustomHint =>
+      'Tus propios rotuladores, set a set. Desmarca los que no tengas.';
+
+  @override
+  String get onboardingCustomLine =>
+      'Tus propios sets, con colores leídos del papel';
+
+  @override
+  String get brandCustom => 'Rotuladores propios';
+
+  @override
+  String get brandCustomShort => 'Propios';
+
+  @override
+  String get paletteCustomNotSent =>
+      'Tus rotuladores propios no se envían a la IA en línea, así que no los sugiere.';
+
+  @override
+  String get paletteCustomLocal =>
+      'Creada en este móvil: tus rotuladores propios no se envían a la IA en línea.';
+
+  @override
+  String get backupKeepsCustom =>
+      'Tus rotuladores propios se conservan porque esta copia es anterior a esa función. Se reemplazarán tu diario, tus recetas y las paletas guardadas con otras marcas.';
+
+  @override
+  String get backupInconsistent =>
+      'Esta copia es incoherente y no se puede restaurar.';
+
+  @override
+  String backupDroppedRefs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se omitieron $count referencias a rotuladores borrados.',
+      one: 'Se omitió 1 referencia a un rotulador borrado.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupExportFailed =>
+      'No se pudo hacer la copia: algunos datos guardados no se pueden escribir en ella.';
+
+  @override
+  String get customBrandNotListed => '¿No está en la lista?';
+
+  @override
+  String get customBrandCreateHint => 'Crea tus propios sets';
+
+  @override
+  String customBrandSummary(String sets, String markers) {
+    return '$sets · $markers';
+  }
+
+  @override
+  String customBrandOwnedWithout(int owned, int total, int none) {
+    return 'Tienes $owned de $total · $none sin color';
+  }
+
+  @override
+  String get customSetsTitle => 'Mis sets';
+
+  @override
+  String customSetsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sets',
+      one: '1 set',
+      zero: 'Sin sets',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get customSetsEmptyTitle => 'Aún no tienes sets';
+
+  @override
+  String get customSetsEmptyBody =>
+      'Un set es una caja de rotuladores que tienes: ponle nombre y añade sus códigos.';
+
+  @override
+  String get customSetNew => 'Nuevo set';
+
+  @override
+  String get customSetImport => 'Importar un set';
+
+  @override
+  String get customSetNameLabel => 'Nombre del set';
+
+  @override
+  String get customSetNameTaken => 'Ya tienes un set con este nombre';
+
+  @override
+  String get customSetCreate => 'Crear';
+
+  @override
+  String customSetMeta(int markers, int coloured) {
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers rotuladores',
+      one: '1 rotulador',
+    );
+    return '$_temp0 · $coloured con color';
+  }
+
+  @override
+  String get customSetRename => 'Renombrar';
+
+  @override
+  String get customSetDelete => 'Borrar set';
+
+  @override
+  String customSetFilterAll(int count) {
+    return 'Todos ($count)';
+  }
+
+  @override
+  String customSetFilterNoColour(int count) {
+    return 'Sin color ($count)';
+  }
+
+  @override
+  String get customNoColour => 'Sin color';
+
+  @override
+  String get customSetEmptyTitle => 'Aún no hay rotuladores';
+
+  @override
+  String get customSetEmptyBody =>
+      'Pega los códigos impresos en la caja, uno por línea.';
+
+  @override
+  String get customSetsDamaged =>
+      'No se pudieron leer tus sets. Se guardaron aparte. Restaura una copia de seguridad para recuperarlos.';
+
+  @override
+  String get customAddMarkers => 'Añadir rotuladores';
+
+  @override
+  String get customAddOne => 'Añadir uno';
+
+  @override
+  String get customPasteList => 'Pegar una lista';
+
+  @override
+  String get customPasteHelp =>
+      'Un rotulador por línea: el código y luego el nombre. También vale un color como #E8A0A8 al final.';
+
+  @override
+  String get customPasteCheck => 'Revisar';
+
+  @override
+  String get importPreviewTitle => 'Antes de añadir';
+
+  @override
+  String importSummary(int newCount, int yoursCount, int failedCount) {
+    return 'Nuevos ($newCount) · Existentes ($yoursCount) · Sin leer ($failedCount)';
+  }
+
+  @override
+  String get importSeeAll => 'Ver todas las líneas';
+
+  @override
+  String get importStatusNew => 'Nuevo';
+
+  @override
+  String get importStatusGetsColour => 'Recibe color';
+
+  @override
+  String get importStatusSame => 'Igual';
+
+  @override
+  String get importStatusDifferent => 'Otro color';
+
+  @override
+  String get importStatusRepeated => 'Repetido';
+
+  @override
+  String get importStatusRenamed => 'Nombre nuevo';
+
+  @override
+  String get importStatusFailed => 'Sin leer';
+
+  @override
+  String get importStatusNoFit => 'No cabe';
+
+  @override
+  String get importReasonCode => 'Sin leer: usa letras, cifras y . - _';
+
+  @override
+  String importReasonTooClose(String code) {
+    return 'Demasiado parecido a $code';
+  }
+
+  @override
+  String get importReasonQuote => 'Sin leer: comillas sin cerrar';
+
+  @override
+  String get importReasonPrefixLong =>
+      'Sin leer: demasiado largo con el prefijo';
+
+  @override
+  String get importReasonNoColour =>
+      'Sin leer: la línea debe acabar con un color';
+
+  @override
+  String get importReasonMergedTitle => 'Sin leer: línea unida al título';
+
+  @override
+  String importSharedNotice(int count, String set) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count códigos ya existen en «$set». Serán los mismos rotuladores en ambos sets.',
+      one:
+          '1 código ya existe en «$set». Será el mismo rotulador en los dos sets.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPrefix => 'Añadir un prefijo';
+
+  @override
+  String get importPrefixLabel => 'Prefijo';
+
+  @override
+  String importUseShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Usar los $count colores compartidos',
+      one: 'Usar el color compartido',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importOwn => 'Tengo estos rotuladores';
+
+  @override
+  String importLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Solo caben los primeros $count en este set.',
+      one: 'Solo cabe el primero en este set.',
+      zero: 'No cabe ningún rotulador más en este set.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Añadir $count rotuladores',
+      one: 'Añadir 1 rotulador',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importNewSet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importar $count rotuladores',
+      one: 'Importar 1 rotulador',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rotuladores añadidos',
+      one: '1 rotulador añadido',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importNothing => 'No se encontró ningún rotulador en este texto.';
+
+  @override
+  String importAddingTo(String set) {
+    return 'Se añadirán a «$set»';
+  }
+
+  @override
+  String get importSetLimit =>
+      'Ya tienes 50 sets. Borra uno para importar otro.';
+
+  @override
+  String get customOperationFailed => 'No ha funcionado. No se cambió nada.';
+
+  @override
+  String get customMarkerNew => 'Nuevo rotulador';
+
+  @override
+  String get customMarkerSave => 'Guardar';
+
+  @override
+  String get customCodeLabel => 'Código';
+
+  @override
+  String get customNameLabel => 'Nombre (opcional)';
+
+  @override
+  String get customColourLabel => 'Color';
+
+  @override
+  String get customBlenderLabel => 'Difuminador incoloro';
+
+  @override
+  String get customSetsLabel => 'Sets';
+
+  @override
+  String get customCodeInvalid =>
+      'Usa letras, cifras y . - _ (hasta 12, sin espacios).';
+
+  @override
+  String customCodeExists(String code, String set) {
+    return '$code ya existe en «$set»';
+  }
+
+  @override
+  String customCodeTooClose(String code, String set) {
+    return 'Demasiado parecido a $code en «$set»';
+  }
+
+  @override
+  String get customUseExisting => 'Usar ese rotulador';
+
+  @override
+  String get customCodeLocked =>
+      'En uso (paletas, diario, favoritos…): para cambiar el código, borra el rotulador y vuelve a añadirlo.';
+
+  @override
+  String customCodeReused(String code) {
+    return '$code se borró antes. Sus paletas y entradas del diario antiguas volverán a mostrarlo.';
+  }
+
+  @override
+  String get customCreateAnyway => 'Crear igualmente';
+
+  @override
+  String get customEditMarker => 'Editar rotulador';
+
+  @override
+  String get customRemoveFromSet => 'Quitar de este set';
+
+  @override
+  String get customDeleteMarker => 'Borrar rotulador';
+
+  @override
+  String customColourTitle(String code) {
+    return 'Color de $code';
+  }
+
+  @override
+  String get customColourHelp =>
+      'Escribe el color en hex o fotografía una muestra pintada y tócala.';
+
+  @override
+  String get customColourUse => 'Usar este color';
+
+  @override
+  String get customClearColour => 'Quitar el color';
+
+  @override
+  String get customSetsNeedOne => 'Elige al menos un set.';
+
+  @override
+  String customDeleteMarkerTitle(String code) {
+    return '¿Borrar $code?';
+  }
+
+  @override
+  String get customDeleteMarkerBody => 'Se quitará de tu colección.';
+
+  @override
+  String customDeleteSetTitle(String set) {
+    return '¿Borrar «$set»?';
+  }
+
+  @override
+  String customDeleteSetBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se quitarán $count rotuladores de tu colección.',
+      one: 'Se quitará 1 rotulador de tu colección.',
+      zero: 'No se quitará ningún rotulador de tu colección.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customDeleteShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count también están en otro set y se quedan.',
+      one: '1 también está en otro set y se queda.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesPalettes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count paletas',
+      one: '1 paleta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entradas del diario',
+      one: '1 entrada del diario',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesRecipes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recetas de degradado',
+      one: '1 receta de degradado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesSentence(String list) {
+    return 'Se usa en $list. Los demás rotuladores se conservan.';
+  }
+
+  @override
+  String customListTwo(String a, String b) {
+    return '$a y $b';
+  }
+
+  @override
+  String customListThree(String a, String b, String c) {
+    return '$a, $b y $c';
+  }
+
+  @override
+  String get customDeleteConfirm => 'Borrar';
+
+  @override
+  String customDeleted(String name) {
+    return '$name borrado';
+  }
+
+  @override
+  String customRemovedFromSet(String code) {
+    return 'Se ha quitado $code de este set';
+  }
+
+  @override
+  String get customGetColours => 'Leer colores';
+
+  @override
+  String get customSetAllColoured => 'Todos los rotuladores tienen color.';
+
+  @override
+  String get importNewer =>
+      'Creado con una versión más reciente de Ink Lab. Actualiza la app.';
+
+  @override
+  String get customErrorLastSet =>
+      'Un rotulador no puede salir de su último set. Usa Borrar rotulador.';
+
+  @override
+  String get customCodeUnchecked =>
+      'No se pudo comprobar dónde se usa este código, así que queda bloqueado. Inténtalo más tarde.';
+
+  @override
+  String get swatchesNoColoursTitle => 'Aún no hay colores';
+
+  @override
+  String get swatchesNoColoursBody =>
+      'Tus rotuladores necesitan un color para aparecer aquí.';
+
+  @override
+  String get swatchesOpenSets => 'Abrir mis sets';
+
+  @override
+  String get customSetShare => 'Compartir set';
+
+  @override
+  String get shareAsText => 'Como texto';
+
+  @override
+  String get shareAsTextHint => 'Para Reddit, Discord o una nota.';
+
+  @override
+  String get shareAsFile => 'Como archivo';
+
+  @override
+  String get shareAsFileHint => 'Lo conserva todo tal cual.';
+
+  @override
+  String shareTextSummary(int markers, int characters) {
+    final intl.NumberFormat charactersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String charactersString = charactersNumberFormat.format(characters);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers rotuladores',
+      one: '1 rotulador',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      characters,
+      locale: localeName,
+      other: '$charactersString caracteres',
+      one: '1 carácter',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get shareTextDiscordNote =>
+      'Discord admite 2.000 caracteres por mensaje.';
+
+  @override
+  String get shareCopy => 'Copiar';
+
+  @override
+  String get shareCopyParts => 'Copiar por partes';
+
+  @override
+  String sharePart(int part, int total) {
+    return 'Parte $part de $total';
+  }
+
+  @override
+  String get sharePartsHint =>
+      'Pega cada parte como un mensaje aparte, en orden.';
+
+  @override
+  String get sharePartCopied => 'Copiada';
+
+  @override
+  String get shareCopied => 'Set copiado';
+
+  @override
+  String get shareSetFailed => 'No se pudo compartir el set.';
+
+  @override
+  String get importEntryHint =>
+      'No se añade nada hasta que hayas visto lo que contiene.';
+
+  @override
+  String get importPasteText => 'Pegar texto';
+
+  @override
+  String get importPasteTextHint =>
+      'Un set publicado como texto, o una lista de códigos.';
+
+  @override
+  String get importOpenFile => 'Abrir un archivo';
+
+  @override
+  String get importOpenFileHint =>
+      'Un archivo de Ink Lab que te han compartido.';
+
+  @override
+  String get importFileInvalid => 'Este archivo no es un set de Ink Lab.';
+
+  @override
+  String importFileField(String field) {
+    return 'Problema en: $field';
+  }
+
+  @override
+  String get importFileTooBig =>
+      'Este archivo es demasiado grande para ser un set de Ink Lab.';
+
+  @override
+  String get customSetPrintChart => 'Imprimir carta';
+
+  @override
+  String get customSetReadChart => 'Leer carta';
+
+  @override
+  String chartReadTitle(String set) {
+    return 'Carta de $set';
+  }
+
+  @override
+  String chartReadWithout(int count) {
+    return 'Sin color ($count)';
+  }
+
+  @override
+  String chartReadAll(int count) {
+    return 'Todos ($count)';
+  }
+
+  @override
+  String get chartReadStepPrint =>
+      'Imprime en papel A4 blanco (en Letter, elige «Ajustar a la página»). Conserva los cuatro cuadrados negros.';
+
+  @override
+  String get chartReadStepPaint =>
+      'Pinta cada casilla de forma uniforme, de borde a borde.';
+
+  @override
+  String get chartReadStepPhoto =>
+      'Deja secar la tinta y fotografía cada página sobre una superficie plana, con luz natural y sin sombras.';
+
+  @override
+  String get chartReadShare => 'Compartir carta';
+
+  @override
+  String get chartReadPage => 'Leer una página';
+
+  @override
+  String get chartReadCornersHint =>
+      'Gira la página hasta que quede derecha y pon cada esquina sobre un cuadrado negro.';
+
+  @override
+  String get chartReadCornersFound =>
+      'Se encontraron los cuadrados negros. Revisa cada esquina y lee la página.';
+
+  @override
+  String get chartReadCheckCorners => 'Revisa las esquinas.';
+
+  @override
+  String get chartReadRead => 'Leer';
+
+  @override
+  String get chartReadReading => 'Leyendo la página…';
+
+  @override
+  String chartReadFound(int page, int total) {
+    return 'Página $page de $total';
+  }
+
+  @override
+  String chartReadOtherSet(String set) {
+    return 'Esta página es de «$set».';
+  }
+
+  @override
+  String get chartReadOtherSetGo => 'Leerla allí';
+
+  @override
+  String get chartReadUnknown =>
+      'Esta carta no se imprimió desde este móvil o es demasiado antigua. Vuelve a imprimirla o elige la página.';
+
+  @override
+  String get chartReadUnreadable =>
+      'No se puede leer esta página. Revisa las esquinas o elige la página.';
+
+  @override
+  String get chartReadMarksNotFound =>
+      'No se encontraron los cuadrados negros. Arrastra cada esquina sobre un cuadrado negro y toca Leer.';
+
+  @override
+  String get chartReadChoosePage => 'Elegir página';
+
+  @override
+  String chartReadPrinted(String date, String pages) {
+    return 'Impresa el $date · $pages';
+  }
+
+  @override
+  String get chartReadConfirmCodes =>
+      'Comprueba que coinciden con las etiquetas de tu página, en este orden.';
+
+  @override
+  String get chartReadAsThisPage => 'Leer como esta página';
+
+  @override
+  String get chartReadChosenByHand => 'Página elegida a mano';
+
+  @override
+  String get chartReadTooDark =>
+      'La foto está demasiado oscura. Vuelve a hacerla con luz de día.';
+
+  @override
+  String get chartReadBlurry =>
+      'La foto está borrosa. Sujeta bien el móvil y vuelve a hacerla.';
+
+  @override
+  String get chartReadTooFar =>
+      'Demasiado lejos. Acércate para que la página llene la foto.';
+
+  @override
+  String get chartReadBright => 'La foto tiene mucha luz.';
+
+  @override
+  String get chartReadStatusReady => 'Lista';
+
+  @override
+  String get chartReadStatusLight => 'Muy clara';
+
+  @override
+  String get chartReadStatusUneven => 'Irregular';
+
+  @override
+  String get chartReadStatusShadow => 'Sombra';
+
+  @override
+  String get chartReadStatusTooBright => 'Mucho brillo';
+
+  @override
+  String get chartReadStatusEmpty => 'Vacía';
+
+  @override
+  String get chartReadStatusOutside => 'Fuera de foto';
+
+  @override
+  String get chartReadStatusGone => 'Ya no está en el set';
+
+  @override
+  String chartReadToCheck(int count) {
+    return 'Por revisar ($count)';
+  }
+
+  @override
+  String chartReadTapBox(String code) {
+    return 'Toca dentro de la casilla de $code.';
+  }
+
+  @override
+  String chartReadSave(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Guardar $count colores',
+      one: 'Guardar 1 color',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartReadReplaceTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colores sustituirán a otros que ya tienes.',
+      one: '1 color sustituirá a uno que ya tienes.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadReplace => 'Sustituir';
+
+  @override
+  String get chartReadKeepMine => 'Mantener los míos';
+
+  @override
+  String chartReadSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colores guardados',
+      one: '1 color guardado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadNextPage => 'Leer otra página';
+
+  @override
+  String get chartReadDiscardTitle => '¿Descartar estos colores?';
+
+  @override
+  String get chartReadDiscard => 'Descartar';
+
+  @override
+  String get chartReadRereadHint =>
+      'Toca dentro de la casilla para volver a leer su color.';
+
+  @override
+  String get chartReadNoPrints =>
+      'Aún no hay ninguna carta impresa guardada en este móvil. Comparte la carta primero.';
+
+  @override
+  String chartReadSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count casillas omitidas: sus rotuladores ya no existen.',
+      one: '1 casilla omitida: su rotulador ya no existe.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadLeaveTitle => 'Tus colores aún no están guardados.';
+
+  @override
+  String chartReadPreviewSemantics(String set) {
+    return 'Vista previa de la página 1 de la carta de $set';
+  }
+
+  @override
+  String get chartReadNowOld => 'Color anterior y nuevo';
+
+  @override
+  String get customMethodChart => 'Imprimir y leer carta';
+
+  @override
+  String get customMethodChartHint =>
+      'La más precisa: pinta una carta y haz una foto por página.';
+
+  @override
+  String get customMethodPhoto => 'Desde una foto';
+
+  @override
+  String get customMethodPhotoHint =>
+      'La carta del fabricante o tus propias muestras: toca cada una.';
+
+  @override
+  String get customMethodOne => 'Uno a uno';
+
+  @override
+  String get customMethodOneHint => 'Escribe un hex o fotografía una muestra.';
+
+  @override
+  String get chartTapTitle => 'Toca cada muestra';
+
+  @override
+  String get chartTapPickBody =>
+      'Haz o elige una foto de la carta del fabricante o de tus propias muestras. Luego toca la muestra de cada rotulador.';
+
+  @override
+  String chartTapNext(String code) {
+    return 'Siguiente: $code';
+  }
+
+  @override
+  String get chartTapSkip => 'Omitir';
+
+  @override
+  String get chartTapChoose => 'Elegir código';
+
+  @override
+  String get chartTapPrintedNote =>
+      'Una carta impresa solo reproduce el color de la tinta de forma aproximada. Es mejor usar tus propias muestras.';
+
+  @override
+  String chartTapHint(String code) {
+    return 'Toca la muestra de $code. Arrastra para ampliarla y levanta el dedo para asignar el color.';
+  }
+
+  @override
+  String get chartTapOutside => 'Toca dentro de la foto, lejos del borde.';
+
+  @override
+  String get chartTapDone =>
+      'Todos los rotuladores de aquí tienen color. Guarda, o elige un código para cambiar uno.';
+
+  @override
+  String chartTapReplaces(String hex) {
+    return 'Sustituye $hex';
+  }
+
+  @override
+  String chartTapLast(String code, String hex) {
+    return '$code ← $hex';
+  }
+
+  @override
+  String get chartTapNoMatch => 'Ningún rotulador coincide.';
+
+  @override
+  String get chartTapAllDone => 'Todo listo';
+
+  @override
+  String get shareAsImage => 'Como imagen';
+
+  @override
+  String get shareAsImageHint =>
+      'Una tarjeta con un código QR para publicar o enviar.';
+
+  @override
+  String shareCard(int card, int total) {
+    return 'Tarjeta $card de $total';
+  }
+
+  @override
+  String get shareLeaveOutNames => 'Quitar los nombres';
+
+  @override
+  String shareLeaveOutNamesHint(int count, int before) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cabe en $count tarjetas en vez de $before',
+      one: 'Cabe en 1 tarjeta en vez de $before',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareNamesLeftOut =>
+      'Sin los nombres, para que quepa en 8 tarjetas.';
+
+  @override
+  String get shareImages => 'Compartir imágenes';
+
+  @override
+  String get shareTooBig =>
+      'Demasiado grande para imágenes. Compártelo como archivo o como texto.';
+
+  @override
+  String get shareCardFooter =>
+      'Impórtalo en Ink Lab: Rotuladores propios › Mis sets › Importar un set';
+
+  @override
+  String get shareCardsMaking => 'Preparando las tarjetas…';
+
+  @override
+  String get importFromImages => 'Desde imágenes';
+
+  @override
+  String get importFromImagesHint =>
+      'Tarjetas con un código QR, varias a la vez.';
+
+  @override
+  String get importTakePhoto => 'Hacer una foto';
+
+  @override
+  String get importTakePhotoHint => 'Una tarjeta que se ve en otra pantalla.';
+
+  @override
+  String importPartsRead(int read, int total) {
+    return 'Partes leídas: $read/$total. Añade las imágenes que faltan.';
+  }
+
+  @override
+  String get importPartsAdd => 'Añadir imágenes';
+
+  @override
+  String get importPartsMixed => 'Estas imágenes son de sets distintos.';
+
+  @override
+  String get importPartsBroken =>
+      'Estas imágenes no van juntas, o una está dañada.';
+
+  @override
+  String get importPartsDropped =>
+      'Demasiadas imágenes a la vez: se ha descartado un set sin terminar.';
+
+  @override
+  String get importNoQr => 'No hay ningún set de Ink Lab en esta imagen.';
+
+  @override
+  String importReading(int current, int total) {
+    return 'Leyendo la imagen $current de $total…';
+  }
+
+  @override
+  String importCardRead(int card) {
+    return 'Tarjeta $card: leída';
+  }
+
+  @override
+  String importCardMissing(int card) {
+    return 'Tarjeta $card: falta';
+  }
+
+  @override
+  String importImagesLimit(int count) {
+    return 'Una importación lee hasta $count imágenes. Vuelve atrás y empieza de nuevo para leer más.';
+  }
+
+  @override
+  String get shareCardPrevious => 'Tarjeta anterior';
+
+  @override
+  String get shareCardNext => 'Tarjeta siguiente';
+
+  @override
+  String get importImageTooBig =>
+      'Esta imagen es demasiado grande para leerla. Usa una captura de pantalla o una copia más pequeña.';
+
+  @override
+  String get onboardingBrandMissing => 'Mi marca no está';
+
+  @override
+  String get onboardingBrandMissingHint => 'Crea tu propio set de rotuladores';
 }

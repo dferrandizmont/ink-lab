@@ -9,10 +9,20 @@ import '../theme/tokens.dart';
 /// One option of an [InkSegmented] control.
 @immutable
 class InkSegment<T> {
-  const InkSegment({required this.value, required this.label, this.semantic});
+  const InkSegment({
+    required this.value,
+    required this.label,
+    this.semantic,
+    this.reserve,
+  });
 
   final T value;
   final String label;
+
+  /// The widest text this segment takes on (a count in the longest language):
+  /// the segment is never narrower than it, so a count changing moves
+  /// nothing.
+  final String? reserve;
 
   /// Spoken label when [label] alone is unclear (e.g. "3 colours").
   final String? semantic;
@@ -81,18 +91,6 @@ class InkSegmented<T> extends StatelessWidget {
     // label may wrap, and the tallest option sets the height for all states.
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextDirection direction = Directionality.of(context);
-    double natural(InkSegment<T> s) {
-      final TextPainter painter = TextPainter(
-        text: TextSpan(text: s.label, style: base),
-        textDirection: direction,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final double width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
     double widthOf(String text) {
       final TextPainter painter = TextPainter(
         text: TextSpan(text: text, style: base),
@@ -103,6 +101,19 @@ class InkSegmented<T> extends StatelessWidget {
       final double width = painter.width;
       painter.dispose();
       return width;
+    }
+
+    double natural(InkSegment<T> s) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: s.label, style: base),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      final String? widest = s.reserve;
+      return widest == null ? width : math.max(width, widthOf(widest));
     }
 
     double longestWord(String label) {
@@ -136,8 +147,10 @@ class InkSegmented<T> extends StatelessWidget {
               key: on ? selectedKey : null,
               duration: duration,
               curve: InkMotion.crossFadeCurve,
-              constraints: const BoxConstraints(
-                minWidth: InkGeometry.target,
+              constraints: BoxConstraints(
+                minWidth: s.reserve == null
+                    ? InkGeometry.target
+                    : widthOf(s.reserve!) + 20,
                 minHeight: InkGeometry.segmentHeight,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

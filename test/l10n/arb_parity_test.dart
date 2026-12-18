@@ -30,6 +30,7 @@ bool _awaitsTranslation(String locale, String key) =>
 /// Brand names, units, codes and words that are the same in every language.
 const Set<String> _sameEverywhere = <String>{
   'pageTrySetField',
+  'chartTapLast',
   'pageTryRecentSlot',
   'toolsHueMagenta',
   'commonQualityLine',
@@ -49,6 +50,8 @@ const Set<String> _sameEverywhere = <String>{
   'settingsLanguagePortuguese',
   'settingsLanguageSpanish',
   'swatchesHex',
+  // "{sets} · {markers}" is only placeholders and a separator.
+  'customBrandSummary',
 };
 
 /// What else a language legitimately spells like English (loanwords, product
@@ -56,6 +59,7 @@ const Set<String> _sameEverywhere = <String>{
 /// English is a missing translation.
 const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
   'es': <String>{
+    'customSetsLabel',
     // "Series" is the same word in Spanish.
     'swatchesLines',
     'ideasDiaDeMuertosTitle',
@@ -75,6 +79,9 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
     'swatchesScopePack',
   },
   'de': <String>{
+    'customCodeLabel',
+    'customNameLabel',
+    'customSetsLabel',
     'ideasDiaDeMuertosTitle',
     'ideasHoliColoursTitle',
     'ideasSeasonWinter',
@@ -110,6 +117,7 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
     'variationPrefixWarm',
   },
   'fr': <String>{
+    'customCodeLabel',
     'ideasDiaDeMuertosTitle',
     'ideasHoliColoursTitle',
     'toolsHueOrange',
@@ -256,17 +264,14 @@ void main() {
     }
   });
 
-  test(
-    'the magnifier help is translated in every language',
-    () {
-      for (final String key in ['pageTryHint', 'pageTryHelpGestures']) {
-        expect(en[key], contains('inspect'));
-        expect(arbs['es']![key], contains('inspeccionar'));
-        for (final String locale in ['de', 'fr', 'it', 'pt']) {
-          expect(arbs[locale]![key], isNot(en[key]), reason: locale);
-          expect(arbs[locale]![key], isNotEmpty, reason: locale);
-        }
+  test('the magnifier help is translated in every language', () {
+    for (final String key in ['pageTryHint', 'pageTryHelpGestures']) {
+      expect(en[key], contains('inspect'));
+      expect(arbs['es']![key], contains('inspeccionar'));
+      for (final String locale in ['de', 'fr', 'it', 'pt']) {
+        expect(arbs[locale]![key], isNot(en[key]), reason: locale);
+        expect(arbs[locale]![key], isNotEmpty, reason: locale);
       }
-    },
-  );
+    }
+  });
 }

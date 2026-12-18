@@ -12,7 +12,7 @@ Map<String, dynamic> wire(Map<String, dynamic> value) =>
     jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
 
 void main() {
-  for (final brand in MarkerBrand.values) {
+  for (final brand in MarkerBrand.bundled) {
     test(
       '${brand.label} real disk catalog parsing and full JSON round trip',
       () async {
@@ -34,6 +34,7 @@ void main() {
           MarkerBrand.marvyLePlume => 144,
           MarkerBrand.blickBrush => 96,
           MarkerBrand.artistsLoft => 56,
+          MarkerBrand.custom => fail('custom markers have no asset'),
         });
         expect(parsed.every((c) => c.brandId == brand.id), isTrue);
         expect(parsed.map((c) => c.colorId).toSet().length, parsed.length);
@@ -69,6 +70,7 @@ void main() {
           MarkerBrand.marvyLePlume => 'OP922',
           MarkerBrand.blickBrush => '063',
           MarkerBrand.artistsLoft => 'W7',
+          MarkerBrand.custom => fail('custom markers have no asset'),
         });
       },
     );
@@ -121,10 +123,12 @@ void main() {
       for (final brand in MarkerBrand.values.skip(1))
         repository.loadColors(brand),
     ]);
-    expect(paths, MarkerBrand.values.map((b) => b.assetPath));
+    // Custom markers have no asset: nothing is read for them.
+    expect(paths, MarkerBrand.bundled.map((b) => b.assetPath));
     expect(identical(result[0], result[1]), isTrue);
     expect(await repository.loadColors(MarkerBrand.decoTime), result[2]);
-    expect(paths.length, MarkerBrand.values.length);
+    expect(paths.length, MarkerBrand.bundled.length);
+    expect(result.last, isEmpty);
     expect(() => result[0].clear(), throwsUnsupportedError);
   });
   test('explicit parser brand chooses format even with misleading keys', () {

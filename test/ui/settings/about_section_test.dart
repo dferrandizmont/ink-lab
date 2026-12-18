@@ -131,13 +131,17 @@ void main() {
       );
       final List<LicenseEntry> entries = await LicenseRegistry.licenses.toList();
 
-      expect(entries.length, before + 3);
+      expect(entries.length, before + 7);
       expect(
         requested,
         containsAll(<String>[
           'assets/fonts/LICENSE-OFL.md',
           'assets/fonts/OFL-Archivo.txt',
           'assets/fonts/OFL-JetBrainsMono.txt',
+          'assets/licenses/zxing-cpp-LICENSE.txt',
+          'assets/licenses/zint-LICENSE.txt',
+          'assets/licenses/zueci-LICENSE.txt',
+          'assets/licenses/stb-LICENSE.txt',
         ]),
       );
       final Iterable<LicenseEntry> fonts = entries.where(

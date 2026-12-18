@@ -86,7 +86,8 @@ List<Map<String, dynamic>> readEntries(String file) {
 void main() {
   final List<String> files = discoverCatalogFiles();
   final Map<String, MarkerBrand> brandByFile = <String, MarkerBrand>{
-    for (final MarkerBrand brand in MarkerBrand.values) brand.assetFile: brand,
+    for (final MarkerBrand brand in MarkerBrand.bundled)
+      brand.assetFile!: brand,
   };
   final String pubspec = File('pubspec.yaml').readAsStringSync();
 

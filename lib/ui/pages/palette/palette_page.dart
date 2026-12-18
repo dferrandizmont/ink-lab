@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -208,7 +210,7 @@ class _PalettePageState extends State<PalettePage> {
   /// or saveable again once the palette is deleted), whatever brand the
   /// palette on screen was saved under.
   StreamSubscription<void>? _savedSubscription;
-  StreamSubscription<Map<String, String>>? _ownColorsSubscription;
+  StreamSubscription<void>? _catalogSubscription;
   StreamSubscription<Set<String>>? _driedSubscription;
   StreamSubscription<AiSettings>? _aiSubscription;
   String _collectionSignature = '';
@@ -283,12 +285,19 @@ class _PalettePageState extends State<PalettePage> {
   }
 
   /// The code of [c] as the page shows it (see [_mixed]).
-  String _codeLabel(MarkerColor c) => markerCodeLabel(c, mixed: _mixed);
+  String _codeLabel(MarkerColor c) => markerCodeLabel(
+    c,
+    mixed: _mixed,
+    brandLabel: (brand) => brandLabel(context.l10n, brand),
+  );
 
   /// What the base field holds for [c]: its code, with the brand when the
   /// code alone would not say which marker it is.
-  String _baseValue(MarkerColor c) =>
-      markerCodeLabel(c, mixed: _scopeMixed || c.brandId != _brand.id);
+  String _baseValue(MarkerColor c) => markerCodeLabel(
+    c,
+    mixed: _scopeMixed || c.brandId != _brand.id,
+    brandLabel: (brand) => brandLabel(context.l10n, brand),
+  );
 
   /// The key part of the row of [c]: the colour id where two brands may
   /// share a code, the bare code otherwise (as before brands could mix).
@@ -478,10 +487,11 @@ class _PalettePageState extends State<PalettePage> {
     _savedSubscription = scope.savedPalettes.changes.listen((_) {
       if (mounted) setState(() {});
     });
-    // The colours of the markers changed (an own colour was set or reset).
-    _ownColorsSubscription?.cancel();
+    // The colours of the markers changed: an own colour set or reset, "Use my
+    // colours" switched, or a custom marker changed.
+    _catalogSubscription?.cancel();
     _driedSubscription?.cancel();
-    _ownColorsSubscription = scope.ownColors.changes.listen(
+    _catalogSubscription = scope.markers.catalogChanges.listen(
       (_) => _onSettingsChanged(scope.settings.state),
     );
     // A marker was marked as dried out, or usable again.
@@ -511,7 +521,7 @@ class _PalettePageState extends State<PalettePage> {
     _toastTimer?.cancel();
     _settingsSubscription?.cancel();
     _savedSubscription?.cancel();
-    _ownColorsSubscription?.cancel();
+    _catalogSubscription?.cancel();
     _driedSubscription?.cancel();
     _aiSubscription?.cancel();
     _photoToken++;
@@ -675,6 +685,9 @@ class _PalettePageState extends State<PalettePage> {
       _available = available;
       _loading = false;
       _ready = true;
+      // A palette that stays (manual, kept, locked) shows its markers as the
+      // catalogue has them now.
+      _rebindTo(catalog);
       if (keep && typedBase != null) {
         // "BV04" would now be read as a marker of the new brand.
         _baseInput = _baseValue(typedBase);
@@ -1490,7 +1503,11 @@ class _PalettePageState extends State<PalettePage> {
   }
 
   MarkerColor? _resolveBase(String input) {
-    final MarkerColor? branded = resolveBrandedBaseColor(input, _catalog);
+    final MarkerColor? branded = resolveBrandedBaseColor(
+      input,
+      _catalog,
+      brandLabel: (brand) => brandLabel(context.l10n, brand),
+    );
     if (branded != null) return branded;
     if (!_scopeMixed) {
       return resolveBaseColor(input, <MarkerColor>[
@@ -1502,14 +1519,23 @@ class _PalettePageState extends State<PalettePage> {
     if (mine.isNotEmpty) return hasMixedBrands(mine) ? null : mine.first;
     // None of the user's: a marker of the range gets its own reason (not in
     // the collection, dried out) instead of "unknown code".
-    return resolveBaseColor(input, _range);
+    return resolveBaseColor(
+      input,
+      _range,
+      brandLabel: (brand) => brandLabel(context.l10n, brand),
+    );
   }
 
   /// Whether the bare code in the base field is one two of the user's brands
   /// share ("Mix my brands"), so it needs its brand.
   bool get _ambiguousBase =>
       _scopeMixed &&
-      resolveBrandedBaseColor(_baseInput, _catalog) == null &&
+      resolveBrandedBaseColor(
+            _baseInput,
+            _catalog,
+            brandLabel: (brand) => brandLabel(context.l10n, brand),
+          ) ==
+          null &&
       hasMixedBrands(baseCodeMatches(_baseInput, _baseChoices));
 
   /// The markers the base may be: the ones the user owns, or the whole range
@@ -1525,6 +1551,48 @@ class _PalettePageState extends State<PalettePage> {
   String get _exampleCode {
     final MarkerColor? example = firstRealColour(_baseChoices);
     return example == null ? 'A1' : _codeLabel(example);
+  }
+
+  /// The palette on screen and its locks with the markers of [catalog]: a
+  /// marker that changed (an own colour, a custom marker recoloured or
+  /// renamed) shows as it is now, and a custom marker that is gone (deleted,
+  /// or left without a colour) leaves the palette and its lock, the others
+  /// keeping their order. Any other marker the catalogue does not hold (a
+  /// brand that could not be read, a marker handed over from Ideas) stays as
+  /// it was: bundled catalogues never lose markers. Call inside `setState`.
+  void _rebindTo(List<MarkerColor> catalog) {
+    final Map<String, MarkerColor> byId = <String, MarkerColor>{
+      for (final MarkerColor c in catalog) c.colorId.toUpperCase(): c,
+    };
+    PaletteSuggestion? rebind(PaletteSuggestion s) {
+      final MarkerColor? now = byId[s.color.colorId.toUpperCase()];
+      if (now == null) {
+        return s.color.brandId == MarkerBrand.custom.id ? null : s;
+      }
+      return now == s.color
+          ? s
+          : PaletteSuggestion(color: now, reason: s.reason, role: s.role);
+    }
+
+    _suggestions = <PaletteSuggestion>[
+      for (final PaletteSuggestion s in _suggestions) ?rebind(s),
+    ];
+    final Set<String> gone = <String>{};
+    for (final String key in _lockedSuggestions.keys.toList()) {
+      final PaletteSuggestion? now = rebind(_lockedSuggestions[key]!);
+      if (now == null) {
+        _lockedSuggestions.remove(key);
+        gone.add(key.toUpperCase());
+      } else {
+        _lockedSuggestions[key] = now;
+      }
+    }
+    if (gone.isNotEmpty) {
+      _lockedCodes = <String>[
+        for (final String code in _lockedCodes)
+          if (!gone.contains(code.toUpperCase())) code,
+      ];
+    }
   }
 
   /// Computes the palette for the current inputs. Anything but Regenerate
@@ -1689,11 +1757,13 @@ class _PalettePageState extends State<PalettePage> {
     if (built.isEmpty) {
       return _scopeMixed
           ? t.paletteChainWholeRangeNoteMixed
-          : t.paletteChainWholeRangeNote(_brand.label);
+          : t.paletteChainWholeRangeNote(brandLabel(t, _brand));
     }
     return built.length > 1
         ? t.paletteChainWholeRangeNoteMixed
-        : t.paletteChainWholeRangeNote(MarkerBrand.fromId(built.single).label);
+        : t.paletteChainWholeRangeNote(
+            brandLabel(t, MarkerBrand.fromId(built.single)),
+          );
   }
 
   /// The request for the current UI state, shared by the local engine and the
@@ -1976,7 +2046,11 @@ class _PalettePageState extends State<PalettePage> {
   /// The colour of a code as the page shows it (bare, or with its brand); a
   /// code that names no marker falls back to the theme's neutral.
   String _hexForCode(String code) =>
-      (resolveBrandedBaseColor(code, _catalog) ??
+      (resolveBrandedBaseColor(
+                code,
+                _catalog,
+                brandLabel: (brand) => brandLabel(context.l10n, brand),
+              ) ??
               resolveBaseColor(code, <MarkerColor>[
                 for (final MarkerColor c in _catalog)
                   if (c.brandId == _brand.id) c,
@@ -2036,7 +2110,10 @@ class _PalettePageState extends State<PalettePage> {
   String Function(AppLocalizations)? _baseOfUnusedBrand(String example) {
     final MarkerColor? base = _baseOfOtherBrand;
     if (base == null) return null;
-    final String brand = MarkerBrand.fromId(base.brandId).label;
+    final String brand = brandLabel(
+      context.l10n,
+      MarkerBrand.fromId(base.brandId),
+    );
     return (AppLocalizations strings) =>
         strings.paletteBaseOtherBrand(base.newCode, brand, example);
   }
@@ -2354,7 +2431,7 @@ class _PalettePageState extends State<PalettePage> {
       icon: InkIcons.grid,
       title: _allMarkersDried
           ? l10n.driedTitle
-          : l10n.missingMarkersTitle(_brand.label),
+          : l10n.missingMarkersTitle(brandLabel(l10n, _brand)),
       message: _allMarkersDried ? l10n.allMarkersDried : null,
       actions: <Widget>[
         InkButton.secondary(

@@ -708,7 +708,7 @@ void main() {
     });
 
     test(
-      'failed Diary import keeps JPEGs for published recipes and swatches',
+      'a failed Diary import puts back every section and its photos',
       () async {
         final Harness source = await harness();
         final page = await editablePageFixture();
@@ -751,13 +751,12 @@ void main() {
           await target.artworkDiary.editablePageStore.read('b.jpg'),
           isNull,
         );
-        expect(target.blendRecipes.recipes.single.photo, 'recipe.jpg');
-        expect(
-          await target.blendRecipes.photoBytes('recipe.jpg'),
-          photoBytes(5),
-        );
-        expect(target.markerExtras.photoNames, {marker: 'sw-imported.jpg'});
-        expect(await target.markerExtras.photoBytes(marker), photoBytes(7));
+        // The sections published before the diary failed are put back as
+        // they were (none), and the photos staged for them go.
+        expect(target.blendRecipes.recipes, isEmpty);
+        expect(await target.photos.read('recipe.jpg'), isNull);
+        expect(target.markerExtras.photoNames, isEmpty);
+        expect(await target.photos.read('sw-imported.jpg'), isNull);
       },
     );
   });

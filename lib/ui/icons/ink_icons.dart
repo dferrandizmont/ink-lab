@@ -82,7 +82,10 @@ enum InkIcons {
   moreHorizontal,
 
   /// Feather eye: the outline with its pupil (palette "Colour vision").
-  eye;
+  eye,
+
+  /// Feather printer: paper tray over a body (print a chart).
+  printer;
 
   static const InkIcons edit_3 = edit3;
   static const InkIcons trash_2 = trash2;
@@ -451,6 +454,22 @@ class InkIconPainter extends CustomPainter {
             ..close(),
         );
         line(4, 22, 4, 15);
+      case InkIcons.printer:
+        draw(poly(<double>[6, 9, 6, 2, 18, 2, 18, 9]));
+        draw(
+          Path()
+            ..moveTo(6, 18)
+            ..lineTo(4, 18)
+            ..arcToPoint(const Offset(2, 16), radius: const Radius.circular(2))
+            ..lineTo(2, 11)
+            ..arcToPoint(const Offset(4, 9), radius: const Radius.circular(2))
+            ..lineTo(20, 9)
+            ..arcToPoint(const Offset(22, 11), radius: const Radius.circular(2))
+            ..lineTo(22, 16)
+            ..arcToPoint(const Offset(20, 18), radius: const Radius.circular(2))
+            ..lineTo(18, 18),
+        );
+        rect(6, 14, 12, 8);
       case InkIcons.share:
         circle(18, 5, 3);
         circle(6, 12, 3);

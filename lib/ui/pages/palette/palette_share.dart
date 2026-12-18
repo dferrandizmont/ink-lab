@@ -13,12 +13,16 @@ typedef SharedPaletteColor = ({MarkerColor color, String? role});
 String paletteBrandsLabel(
   List<SharedPaletteColor> colors, {
   required MarkerBrand fallback,
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final Set<String> labels = <String>{
     for (final SharedPaletteColor item in colors)
-      MarkerBrand.fromId(item.color.brandId).label,
+      brandLabel?.call(MarkerBrand.fromId(item.color.brandId)) ??
+          MarkerBrand.fromId(item.color.brandId).label,
   };
-  return labels.isEmpty ? fallback.label : labels.join(' + ');
+  return labels.isEmpty
+      ? (brandLabel?.call(fallback) ?? fallback.label)
+      : labels.join(' + ');
 }
 
 /// The data of the image for a palette made of [colors], in strip order.
@@ -30,16 +34,21 @@ PaletteCardData paletteCardData({
   required String title,
   required MarkerBrand brand,
   required List<SharedPaletteColor> colors,
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final bool mixed = hasMixedBrands(colors.map((c) => c.color));
   return PaletteCardData(
     title: title,
-    brand: paletteBrandsLabel(colors, fallback: brand),
+    brand: paletteBrandsLabel(colors, fallback: brand, brandLabel: brandLabel),
     entries: <PaletteCardEntry>[
       for (final SharedPaletteColor item in colors)
         PaletteCardEntry(
           role: item.role,
-          code: markerCodeLabel(item.color, mixed: mixed),
+          code: markerCodeLabel(
+            item.color,
+            mixed: mixed,
+            brandLabel: brandLabel,
+          ),
           name: item.color.newName,
           hex: item.color.hex,
         ),
@@ -59,6 +68,7 @@ String paletteShareText({
   required String header,
   required MarkerBrand brand,
   required List<SharedPaletteColor> colors,
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final bool mixed = hasMixedBrands(colors.map((c) => c.color));
   return PaletteText.format(
@@ -73,7 +83,11 @@ String paletteShareText({
     lines: <PaletteTextLine>[
       for (final SharedPaletteColor item in colors)
         (
-          code: markerCodeLabel(item.color, mixed: mixed),
+          code: markerCodeLabel(
+            item.color,
+            mixed: mixed,
+            brandLabel: brandLabel,
+          ),
           name: item.color.newName,
           role: item.role,
         ),
@@ -89,6 +103,7 @@ PaletteCardData savedPaletteCardData({
   required SavedPalette palette,
   required List<MarkerColor> catalog,
   required String baseRole,
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final Map<String, MarkerColor> byCode = <String, MarkerColor>{
     for (final MarkerColor color in catalog) color.colorId.toUpperCase(): color,
@@ -107,5 +122,6 @@ PaletteCardData savedPaletteCardData({
     title: palette.name,
     brand: MarkerBrand.fromId(palette.brandId),
     colors: colors,
+    brandLabel: brandLabel,
   );
 }

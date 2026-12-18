@@ -37,7 +37,7 @@ const Map<MarkerBrand, int> counts = <MarkerBrand, int>{
 };
 
 /// The brands added after the original four.
-final List<MarkerBrand> newBrands = MarkerBrand.values.skip(4).toList();
+final List<MarkerBrand> newBrands = MarkerBrand.bundled.skip(4).toList();
 
 void main() {
   final MarkerRepository repo = MarkerRepository(
@@ -63,9 +63,11 @@ void main() {
         ('marvy_le_plume', 'Marvy Le Plume'),
         ('blick_brush', 'Blick Studio Brush'),
         ('artists_loft', "Artist's Loft"),
+        ('custom', 'Custom markers'),
       ],
     );
-    expect(counts.keys.toSet(), MarkerBrand.values.toSet());
+    expect(counts.keys.toSet(), MarkerBrand.bundled.toSet());
+    expect(MarkerBrand.bundled, isNot(contains(MarkerBrand.custom)));
     for (final MarkerBrand brand in MarkerBrand.values) {
       expect(MarkerBrand.fromId(brand.id), brand);
       expect(MarkerBrand.fromJson(brand.toJson()), brand);
@@ -76,7 +78,7 @@ void main() {
 
   test('the catalogues hold 3,420 colours in total', () async {
     int total = 0;
-    for (final MarkerBrand brand in MarkerBrand.values) {
+    for (final MarkerBrand brand in MarkerBrand.bundled) {
       final List<MarkerColor> colors = await repo.loadColors(brand);
       expect(colors, hasLength(counts[brand]), reason: brand.label);
       total += colors.length;
@@ -84,7 +86,7 @@ void main() {
     expect(total, 3420);
   });
 
-  for (final MarkerBrand brand in MarkerBrand.values) {
+  for (final MarkerBrand brand in MarkerBrand.bundled) {
     test('${brand.label}: valid unique colours that survive scoping', () async {
       final List<MarkerColor> colors = await repo.loadColors(brand);
       expect(
@@ -111,7 +113,7 @@ void main() {
     });
   }
 
-  for (final MarkerBrand brand in MarkerBrand.values.where(
+  for (final MarkerBrand brand in MarkerBrand.bundled.where(
     (MarkerBrand b) => !b.hasRetailSets,
   )) {
     test(
@@ -156,7 +158,7 @@ void main() {
       final SceneCatalog scenes = SceneCatalog.parse(
         File(SceneCatalog.assetPath).readAsStringSync(),
       );
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.bundled) {
         final List<MarkerColor> range = await repo.loadColors(brand);
         final List<MarkerColor> owned = range.take(6).toList();
         final List<PurchaseSuggestion> suggestions = suggestPurchases(
@@ -180,7 +182,7 @@ void main() {
   test('every brand finds its equivalents in the 14 other brands', () async {
     final BrandEquivalentsIndex index = await BrandEquivalentsIndex.load(repo);
     final List<MarkerColor> firsts = <MarkerColor>[
-      for (final MarkerBrand brand in MarkerBrand.values)
+      for (final MarkerBrand brand in MarkerBrand.bundled)
         (await repo.loadColors(brand)).first,
     ];
     final AppSettings settings = AppSettings(
@@ -194,7 +196,7 @@ void main() {
       );
       expect(
         groups.map((g) => g.brand),
-        MarkerBrand.values.where((MarkerBrand b) => b.id != marker.brandId),
+        MarkerBrand.bundled.where((MarkerBrand b) => b.id != marker.brandId),
       );
       for (final g in groups) {
         expect(
@@ -233,7 +235,7 @@ void main() {
 
   test('a dark marker finds a dark equivalent in every other brand', () async {
     final List<MarkerColor> everything = <MarkerColor>[
-      for (final MarkerBrand brand in MarkerBrand.values)
+      for (final MarkerBrand brand in MarkerBrand.bundled)
         ...await repo.loadColors(brand),
     ];
     final BrandEquivalentFinder finder = BrandEquivalentFinder(everything);

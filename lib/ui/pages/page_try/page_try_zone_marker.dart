@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -89,7 +91,10 @@ class PageTryZoneMarkerSheet extends StatelessWidget {
                 TextSpan(
                   children: <InlineSpan>[
                     TextSpan(
-                      text: MarkerBrand.fromId(marker.brandId).shortLabel,
+                      text: brandShortLabel(
+                        context.l10n,
+                        MarkerBrand.fromId(marker.brandId),
+                      ),
                       style: AppTypography.data.copyWith(color: ink.fg2),
                     ),
                     TextSpan(

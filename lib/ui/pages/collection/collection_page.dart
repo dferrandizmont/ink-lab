@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,6 +20,7 @@ import '../../share/share_sink.dart';
 import '../settings/dialogs.dart';
 import '../settings/settings_widgets.dart';
 import '../tools/collection_tools_rows.dart';
+import '../custom/custom_sets_sheet.dart';
 import '../tools/collection_transfer_page.dart';
 import 'brand_picker.dart';
 import 'collection_pickers.dart';
@@ -76,6 +79,7 @@ class _CollectionPageState extends State<CollectionPage> {
   /// A marker ran dry or is usable again: "Mix my brands" is offered only
   /// with usable markers of two brands.
   StreamSubscription<Set<String>>? _driedChanges;
+  StreamSubscription<void>? _catalogChanges;
 
   /// The catalogues the page reads, kept while what they depend on (the
   /// brand, the collection, the user's own colours) stays the same, so a
@@ -135,6 +139,12 @@ class _CollectionPageState extends State<CollectionPage> {
       _driedChanges = scope.dried.changes.listen((_) {
         if (mounted) setState(() {});
       });
+      // New colours (own colours, "Use my colours", custom markers): the
+      // catalogues are read again (their key holds the revision).
+      _catalogChanges?.cancel();
+      _catalogChanges = scope.markers.catalogChanges.listen((_) {
+        if (mounted) setState(() {});
+      });
     }
   }
 
@@ -149,6 +159,7 @@ class _CollectionPageState extends State<CollectionPage> {
       _notice.dispose();
     }
     _driedChanges?.cancel();
+    _catalogChanges?.cancel();
     super.dispose();
   }
 
@@ -236,7 +247,11 @@ class _CollectionPageState extends State<CollectionPage> {
       ownedMarkerCodes: settings.ownedMarkerCodes,
       driedColorIds: scope.dried.ids,
     );
-    final CollectionSummary summary = CollectionSummary.of(state, catalog);
+    final CollectionSummary summary = CollectionSummary.of(
+      state,
+      catalog,
+      custom: scope.markers.customCatalog,
+    );
     final String seriesLabel = <String>[
       for (final MarkerLine line in MarkerLine.values)
         if (series.contains(line)) line.label,
@@ -278,7 +293,7 @@ class _CollectionPageState extends State<CollectionPage> {
               InkListRow(
                 key: const ValueKey<String>('collection-brand'),
                 label: context.l10n.settingsBrandTitle,
-                value: brand.label,
+                value: brandLabel(context.l10n, brand),
                 chevron: true,
                 onTap: () => showBrandPicker(context, scope: scope),
               ),
@@ -383,6 +398,30 @@ class _CollectionPageState extends State<CollectionPage> {
                   chevron: true,
                   onTap: () => LooseMarkersPage.open(context),
                 ),
+              ] else if (brand.isCustom) ...<Widget>[
+                // Your own markers: the sets are made and kept in a sheet,
+                // the ticks of what you have are the loose markers.
+                InkListRow(
+                  key: const ValueKey<String>('collection-custom-sets'),
+                  label: context.l10n.customSetsTitle,
+                  value: context.l10n.customSetsCount(
+                    scope.markers.customCatalog.sets.length,
+                  ),
+                  // The invitation is for the empty case only.
+                  subtitle: scope.markers.customCatalog.sets.isEmpty
+                      ? context.l10n.customBrandCreateHint
+                      : null,
+                  chevron: true,
+                  onTap: () => showCustomSetsSheet(context),
+                ),
+                InkListRow(
+                  key: const ValueKey<String>('collection-add-loose'),
+                  label: context.l10n.collectionDecoMarkersTitle,
+                  value: context.l10n.collectionMarkers(extras.length),
+                  subtitle: context.l10n.collectionIndividualMarkersShort,
+                  chevron: true,
+                  onTap: () => LooseMarkersPage.open(context),
+                ),
               ] else ...<Widget>[
                 if (brand == MarkerBrand.decoTime)
                   Padding(
@@ -424,13 +463,16 @@ class _CollectionPageState extends State<CollectionPage> {
           SettingsGroup(
             title: context.l10n.collectionShoppingGroup,
             children: <Widget>[
-              PurchaseCard(
-                key: const ValueKey<String>('collection-buy-next'),
-                brand: brand,
-                catalog: catalog,
-                settings: settings,
-                nameDisplayMode: state.nameDisplayMode,
-              ),
+              // What to buy next suggests markers of a catalogue: your own
+              // markers have none.
+              if (!brand.isCustom)
+                PurchaseCard(
+                  key: const ValueKey<String>('collection-buy-next'),
+                  brand: brand,
+                  catalog: catalog,
+                  settings: settings,
+                  nameDisplayMode: state.nameDisplayMode,
+                ),
               WishlistCard(
                 key: const ValueKey<String>('collection-wishlist'),
                 brand: brand,
@@ -464,16 +506,20 @@ class _CollectionPageState extends State<CollectionPage> {
               ...collectionToolRows(context, shareSink: widget.shareSink),
             ],
           ),
-          const SizedBox(height: InkSpacing.section),
-          _DestructiveButton(
-            key: const ValueKey<String>('collection-reset'),
-            label: context.l10n.collectionReset,
-            onPressed:
-                summary.isEmpty &&
-                    !(ohuhu && settings.chosenSeriesIds.isNotEmpty)
-                ? null
-                : () => _reset(context, scope, brand),
-          ),
+          // "Reset collection" clears a catalogue brand; the sets of custom
+          // markers are deleted one by one, with Undo.
+          if (!brand.isCustom) ...<Widget>[
+            const SizedBox(height: InkSpacing.section),
+            _DestructiveButton(
+              key: const ValueKey<String>('collection-reset'),
+              label: context.l10n.collectionReset,
+              onPressed:
+                  summary.isEmpty &&
+                      !(ohuhu && settings.chosenSeriesIds.isNotEmpty)
+                  ? null
+                  : () => _reset(context, scope, brand),
+            ),
+          ],
         ],
       ),
     );
@@ -853,7 +899,7 @@ class _CollectionPageState extends State<CollectionPage> {
   ) async {
     final bool ok = await confirmAction(
       context,
-      title: context.l10n.collectionResetTitle(brand.label),
+      title: context.l10n.collectionResetTitle(brandLabel(context.l10n, brand)),
       body: context.l10n.collectionResetBody,
       confirmLabel: context.l10n.collectionReset,
     );

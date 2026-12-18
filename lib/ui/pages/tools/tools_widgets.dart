@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models.dart';
@@ -15,10 +17,11 @@ Future<MarkerBrand?> showBrandChoice(
   BuildContext context, {
   required MarkerBrand current,
   required String title,
+  List<MarkerBrand>? brands,
 }) => showInkSheet<MarkerBrand>(
   context: context,
   builder: (BuildContext context) =>
-      BrandChoiceSheet(current: current, title: title),
+      BrandChoiceSheet(current: current, title: title, brands: brands),
 );
 
 /// Every [MarkerBrand] as a row, the current one ticked. The brand list can
@@ -29,10 +32,14 @@ class BrandChoiceSheet extends StatelessWidget {
     super.key,
     required this.current,
     required this.title,
+    this.brands,
   });
 
   final MarkerBrand current;
   final String title;
+
+  /// The brands offered; [MarkerBrand.pickable] when `null`.
+  final List<MarkerBrand>? brands;
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +68,10 @@ class BrandChoiceSheet extends StatelessWidget {
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               children: <Widget>[
-                for (final MarkerBrand brand in MarkerBrand.values)
+                for (final MarkerBrand brand in brands ?? MarkerBrand.pickable)
                   _BrandChoiceRow(
                     key: ValueKey<String>('tools-brand-${brand.id}'),
-                    label: brand.label,
+                    label: brandLabel(context.l10n, brand),
                     selected: brand == current,
                     onTap: () => Navigator.of(context).pop(brand),
                   ),
@@ -153,7 +160,10 @@ class ToolsMarkerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    final String brand = MarkerBrand.fromId(marker.brandId).label;
+    final String brand = brandLabel(
+      context.l10n,
+      MarkerBrand.fromId(marker.brandId),
+    );
     final String label = showBrand
         ? '${marker.newCode}, ${marker.newName}, $brand'
         : '${marker.newCode}, ${marker.newName}';
@@ -299,7 +309,10 @@ class ToolsMarkerInfoSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
-    final String brand = MarkerBrand.fromId(marker.brandId).label;
+    final String brand = brandLabel(
+      context.l10n,
+      MarkerBrand.fromId(marker.brandId),
+    );
     return Semantics(
       container: true,
       child: Row(

@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -239,21 +241,32 @@ class _CollectionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<MarkerColor>>(
-      future: scope.markers.loadColors(state.brand),
-      builder: (BuildContext context, AsyncSnapshot<List<MarkerColor>> s) {
-        final String? detail = s.hasData
-            ? CollectionSummary.of(state, s.data!).detail(context.l10n)
-            : null;
-        return InkListRow(
-          key: const ValueKey<String>('settings-collection-row'),
-          label: state.brand.label,
-          subtitle: detail,
-          tall: true,
-          chevron: true,
-          onTap: () => CollectionPage.open(context),
-        );
-      },
+    // New colours (own colours, custom markers) count again; the future is
+    // the same one until they change, so nothing blinks.
+    return StreamBuilder<void>(
+      stream: scope.markers.catalogChanges,
+      builder: (BuildContext context, AsyncSnapshot<void> _) =>
+          FutureBuilder<List<MarkerColor>>(
+            future: scope.markers.loadColors(state.brand),
+            builder:
+                (BuildContext context, AsyncSnapshot<List<MarkerColor>> s) {
+                  final String? detail = s.hasData
+                      ? CollectionSummary.of(
+                          state,
+                          s.data!,
+                          custom: scope.markers.customCatalog,
+                        ).detail(context.l10n)
+                      : null;
+                  return InkListRow(
+                    key: const ValueKey<String>('settings-collection-row'),
+                    label: brandLabel(context.l10n, state.brand),
+                    subtitle: detail,
+                    tall: true,
+                    chevron: true,
+                    onTap: () => CollectionPage.open(context),
+                  );
+                },
+          ),
     );
   }
 }

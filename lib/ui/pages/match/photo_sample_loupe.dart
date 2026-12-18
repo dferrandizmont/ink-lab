@@ -60,6 +60,8 @@ class PhotoSampleLoupe extends StatelessWidget {
     required this.fraction,
     required this.displayPixelScale,
     this.balance,
+    this.quarterTurns = 0,
+    this.radiusFraction = defaultSamplingRadiusFraction,
   });
 
   final SampledImage image;
@@ -67,6 +69,13 @@ class PhotoSampleLoupe extends StatelessWidget {
   final Offset fraction;
   final double displayPixelScale;
   final WhiteBalance? balance;
+
+  /// Quarter turns the photo is shown turned by: the magnified pixels are
+  /// turned the same way, so what is under the finger looks like the photo.
+  final int quarterTurns;
+
+  /// Radius of the outlined square, as a fraction of the short side.
+  final double radiusFraction;
 
   /// Four times the photo's on-screen scale, at least one logical pixel per
   /// decoded pixel, capped at eight to keep tiny photos useful.
@@ -78,7 +87,8 @@ class PhotoSampleLoupe extends StatelessWidget {
     (fraction.dy * image.height).round().clamp(0, image.height - 1) + 0.5,
   );
 
-  Rect get sampleBounds => samplingRegionOf(image, fraction);
+  Rect get sampleBounds =>
+      samplingRegionOf(image, fraction, radiusFraction: radiusFraction);
 
   @override
   Widget build(BuildContext context) {
@@ -97,11 +107,22 @@ class PhotoSampleLoupe extends StatelessWidget {
             WhiteBalancePreview(
               balance: balance,
               child: CustomPaint(
-                painter: _LoupePixels(pixels, pixelCentre, pixelScale),
+                painter: _LoupePixels(
+                  pixels,
+                  pixelCentre,
+                  pixelScale,
+                  quarterTurns % 4,
+                ),
               ),
             ),
             CustomPaint(
-              painter: _LoupeMarks(pixelCentre, sampleBounds, pixelScale, ink),
+              painter: _LoupeMarks(
+                pixelCentre,
+                sampleBounds,
+                pixelScale,
+                ink,
+                quarterTurns % 4,
+              ),
             ),
           ],
         ),
@@ -111,11 +132,12 @@ class PhotoSampleLoupe extends StatelessWidget {
 }
 
 class _LoupePixels extends CustomPainter {
-  _LoupePixels(this.image, this.centre, this.scale);
+  _LoupePixels(this.image, this.centre, this.scale, this.turns);
 
   final ui.Image? image;
   final Offset centre;
   final double scale;
+  final int turns;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -123,6 +145,7 @@ class _LoupePixels extends CustomPainter {
     if (pixels == null) return;
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(turns * math.pi / 2);
     canvas.scale(scale);
     canvas.translate(-centre.dx, -centre.dy);
     canvas.drawImage(
@@ -137,26 +160,36 @@ class _LoupePixels extends CustomPainter {
   bool shouldRepaint(_LoupePixels oldDelegate) =>
       image != oldDelegate.image ||
       centre != oldDelegate.centre ||
-      scale != oldDelegate.scale;
+      scale != oldDelegate.scale ||
+      turns != oldDelegate.turns;
 }
 
 class _LoupeMarks extends CustomPainter {
-  _LoupeMarks(this.centre, this.bounds, this.scale, this.ink);
+  _LoupeMarks(this.centre, this.bounds, this.scale, this.ink, this.turns);
 
   final Offset centre;
   final Rect bounds;
   final double scale;
   final InkColors ink;
+  final int turns;
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset middle = size.center(Offset.zero);
-    final Rect region = Rect.fromLTRB(
-      (bounds.left - centre.dx) * scale + middle.dx,
-      (bounds.top - centre.dy) * scale + middle.dy,
-      (bounds.right - centre.dx) * scale + middle.dx,
-      (bounds.bottom - centre.dy) * scale + middle.dy,
-    );
+    // The region as the turned pixels show it.
+    Offset turned(double x, double y) {
+      final double dx = (x - centre.dx) * scale, dy = (y - centre.dy) * scale;
+      return switch (turns) {
+        1 => Offset(-dy, dx),
+        2 => Offset(-dx, -dy),
+        3 => Offset(dy, -dx),
+        _ => Offset(dx, dy),
+      };
+    }
+
+    final Offset a = turned(bounds.left, bounds.top);
+    final Offset b = turned(bounds.right, bounds.bottom);
+    final Rect region = Rect.fromPoints(a + middle, b + middle);
     // A theme surface halo keeps fine marks readable against any photo.
     final Path marks = Path()..addRect(region);
     for (final Offset direction in const <Offset>[
@@ -201,5 +234,6 @@ class _LoupeMarks extends CustomPainter {
       centre != oldDelegate.centre ||
       bounds != oldDelegate.bounds ||
       scale != oldDelegate.scale ||
-      ink != oldDelegate.ink;
+      ink != oldDelegate.ink ||
+      turns != oldDelegate.turns;
 }

@@ -11,6 +11,7 @@ import 'natural_sort.dart';
 String shoppingListText(
   Iterable<MarkerColor> markers, {
   NameDisplayMode mode = NameDisplayMode.both,
+  String Function(MarkerBrand)? brandLabel,
 }) {
   final List<MarkerColor> sorted = markers.toList()
     ..sort((MarkerColor a, MarkerColor b) {
@@ -20,7 +21,7 @@ String shoppingListText(
     });
   return <String>[
     for (final MarkerColor c in sorted)
-      '${MarkerBrand.fromId(c.brandId).label} - ${c.displayCode(mode)} - '
+      '${brandLabel?.call(MarkerBrand.fromId(c.brandId)) ?? MarkerBrand.fromId(c.brandId).label} - ${c.displayCode(mode)} - '
           '${c.displayName(mode)}',
   ].join('\n');
 }

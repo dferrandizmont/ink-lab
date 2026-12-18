@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "appSettings": {
+    "brand": "decotime",
+    "scope": "MixedBrands",
+    "ownedSetIds": [
+      "classic_80",
+      "skin_36"
+    ],
+    "extraMarkerIds": [
+      "decotime:02",
+      "ohuhu_oahu:R1"
+    ],
+    "chosenSeriesIds": [],
+    "favorites": [
+      "decotime:01",
+      "ohuhu_oahu:R3"
+    ],
+    "nameDisplayMode": "NewOnly",
+    "onboardingCompleted": true,
+    "themeMode": "Dark",
+    "language": "system",
+    "matchSuggestUnowned": false,
+    "useOwnColors": true,
+    "railExpanded": false,
+    "pageTryEntryHidden": false
+  },
+  "savedPalettes": {
+    "ohuhu_oahu": [
+      {
+        "id": "m1",
+        "brandId": "ohuhu_oahu",
+        "name": "Mixed",
+        "baseCode": "R1",
+        "baseName": "Red",
+        "mode": "Triad",
+        "paletteSize": 3,
+        "createdAtEpochMs": 2000,
+        "colorCodes": [
+          "ohuhu_oahu:R1",
+          "decotime:01"
+        ],
+        "isCustom": false,
+        "scenarioName": null
+      },
+      {
+        "id": "o1",
+        "brandId": "ohuhu_oahu",
+        "name": "Ohuhu one",
+        "baseCode": "R1",
+        "baseName": "Red",
+        "mode": "Triad",
+        "paletteSize": 3,
+        "createdAtEpochMs": 1000,
+        "colorCodes": [
+          "R1",
+          "G1",
+          "B1"
+        ],
+        "isCustom": false,
+        "scenarioName": null
+      }
+    ],
+    "decotime": [
+      {
+        "id": "d1",
+        "brandId": "decotime",
+        "name": "Deco one",
+        "baseCode": "01",
+        "baseName": "Red",
+        "mode": "Triad",
+        "paletteSize": 3,
+        "createdAtEpochMs": 1000,
+        "colorCodes": [
+          "01",
+          "02"
+        ],
+        "isCustom": false,
+        "scenarioName": null
+      }
+    ]
+  },
+  "colorMatchHistory": [
+    {
+      "id": "h2",
+      "brandId": "ohuhu_oahu",
+      "sampledHex": "aabbcc",
+      "matchedCode": "G1",
+      "matchedName": "Red",
+      "matchedHex": "aabbcd",
+      "deltaE": 1.25,
+      "createdAtEpochMs": 2000
+    },
+    {
+      "id": "h1",
+      "brandId": "ohuhu_oahu",
+      "sampledHex": "aabbcc",
+      "matchedCode": "R1",
+      "matchedName": "Red",
+      "matchedHex": "aabbcd",
+      "deltaE": 1.25,
+      "createdAtEpochMs": 1000
+    }
+  ],
+  "ownColors": {
+    "ohuhu_oahu:R1": "aabbcc"
+  },
+  "wishlist": [
+    "decotime:07",
+    "ohuhu_oahu:R5"
+  ],
+  "driedMarkers": [
+    "ohuhu_oahu:R1"
+  ],
+  "runningOutMarkers": [],
+  "refillNotes": {
+    "ohuhu_oahu:R3": "refill soon"
+  },
+  "swatchPhotos": {},
+  "artworkDiary": [
+    {
+      "id": "e1",
+      "title": "Lighthouse",
+      "date": "2026-11-02",
+      "onWhat": "",
+      "status": "finished",
+      "markers": [
+        "ohuhu_oahu:R1",
+        "decotime:01"
+      ],
+      "paletteId": null,
+      "notes": "first try",
+      "photos": [],
+      "createdAtEpochMs": 1793190000000
+    }
+  ],
+  "blendRecipes": [
+    {
+      "id": "r1",
+      "title": "Sunset",
+      "markers": [
+        "ohuhu_oahu:R1",
+        "ohuhu_oahu:R3"
+      ],
+      "note": "",
+      "photo": null,
+      "createdAtEpochMs": 1793190000000,
+      "updatedAtEpochMs": 1793190000000
+    }
+  ],
+  "aiSettings": {
+    "enabled": false,
+    "provider": "local",
+    "textModel": "",
+    "visionModel": "",
+    "textFallbacks": [],
+    "visionFallbacks": [],
+    "temperature": 0.7,
+    "maxTokens": 1200,
+    "autoFallback": true,
+    "catalogFilter": ""
+  },
+  "ideaFavorites": [],
+  "recentIdeas": []
+}

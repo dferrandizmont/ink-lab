@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/ideas_engine.dart';
@@ -346,7 +348,11 @@ class _MarkerRow extends StatelessWidget {
       container: true,
       label: context.l10n.ideasMarkerSemantic(
         role,
-        markerCodeLabel(color, mixed: mixed),
+        markerCodeLabel(
+          color,
+          mixed: mixed,
+          brandLabel: (brand) => brandLabel(context.l10n, brand),
+        ),
         color.newName,
       ),
       child: ExcludeSemantics(

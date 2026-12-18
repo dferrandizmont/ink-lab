@@ -1,3 +1,6 @@
+import '../../l10n/l10n.dart';
+import 'brand_label.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -60,7 +63,7 @@ class BrandedCode extends StatelessWidget {
         : AppTypography.secondary;
     return _textWidth(
           context,
-          MarkerBrand.fromId(marker.brandId).shortLabel,
+          brandShortLabel(context.l10n, MarkerBrand.fromId(marker.brandId)),
           brandStyle,
         ).ceilToDouble() +
         // The gap is part of the code's width.
@@ -87,7 +90,10 @@ class BrandedCode extends StatelessWidget {
         (dense ? AppTypography.caption : AppTypography.secondary).copyWith(
           color: ink.fg2,
         );
-    final String brand = MarkerBrand.fromId(marker.brandId).shortLabel;
+    final String brand = brandShortLabel(
+      context.l10n,
+      MarkerBrand.fromId(marker.brandId),
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: math.max(
@@ -119,7 +125,10 @@ class BrandedCode extends StatelessWidget {
               children: <Widget>[
                 Flexible(
                   child: Text(
-                    MarkerBrand.fromId(marker.brandId).shortLabel,
+                    brandShortLabel(
+                      context.l10n,
+                      MarkerBrand.fromId(marker.brandId),
+                    ),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,

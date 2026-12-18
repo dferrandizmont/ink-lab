@@ -1,3 +1,4 @@
 /* Italian permission texts; the English originals are in Info.plist. */
 "NSCameraUsageDescription" = "Ink Lab usa la fotocamera per trovare i colori tra i tuoi pennarelli, fotografare pagine da colorare su cui provarli e aggiungere foto delle tue opere al diario. Le foto restano sul tuo dispositivo e non vengono mai caricate.";
+"NSPhotoLibraryAddUsageDescription" = "Ink Lab salva nelle tue foto le schede QR e le tabelle che crei, solo quando scegli di salvarle. Nient'altro viene aggiunto alla tua libreria e nulla viene caricato.";
 "NSPhotoLibraryUsageDescription" = "Ink Lab ti permette di scegliere foto per trovare i loro colori tra i tuoi pennarelli, provarli su una pagina da colorare e aggiungere le tue opere al diario. Le foto restano sul tuo dispositivo e non vengono mai caricate.";

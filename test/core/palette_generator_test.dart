@@ -11,6 +11,20 @@ import 'package:ink_lab/core/scene_catalog.dart';
 import 'fixtures.dart';
 
 void main() {
+  test('resolves a localized brand prefix', () {
+    final custom = color('C1', '123456', brandId: 'custom', sets: []);
+    String label(MarkerBrand brand) =>
+        brand == MarkerBrand.custom ? 'Rotuladores propios' : brand.label;
+    expect(
+      resolveBaseColor('Rotuladores propios C1', [custom], brandLabel: label),
+      custom,
+    );
+    expect(
+      resolveBrandedBaseColor('custom:C1', [custom], brandLabel: label),
+      custom,
+    );
+  });
+
   test('a base written with its brand names one marker', () {
     final ohuhu = color('120', '000000', sets: ['classic_160']);
     final deco = color('120', '999999', brandId: 'decotime', sets: []);

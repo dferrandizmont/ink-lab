@@ -103,9 +103,20 @@ enum PaletteFailureReason {
   };
 }
 
+enum PalettePrivacyNotice { customNotSent, customLocal }
+
 /// The result of asking an advisor for a palette.
 sealed class PaletteAdvice {
-  const PaletteAdvice();
+  const PaletteAdvice({this.privacyNotice});
+
+  final PalettePrivacyNotice? privacyNotice;
+}
+
+/// The online request was skipped. The fallback runs the original request
+/// through the local engine, including any custom markers.
+final class PaletteAdviceSkippedForPrivacy extends PaletteAdvice {
+  const PaletteAdviceSkippedForPrivacy()
+    : super(privacyNotice: PalettePrivacyNotice.customLocal);
 }
 
 /// A usable set of suggestions.
@@ -116,6 +127,7 @@ final class PaletteAdviceSuccess extends PaletteAdvice {
     this.modelUsed = '',
     this.usedFallback = false,
     int? aiCount,
+    super.privacyNotice,
   }) : suggestions = List.unmodifiable(suggestions),
        tips = List.unmodifiable(tips),
        aiCount = aiCount ?? suggestions.length;
@@ -139,7 +151,7 @@ final class PaletteAdviceSuccess extends PaletteAdvice {
 
 /// No suggestions, with a typed reason and a displayable message.
 final class PaletteAdviceFailure extends PaletteAdvice {
-  PaletteAdviceFailure(this.reason, {String? message})
+  PaletteAdviceFailure(this.reason, {String? message, super.privacyNotice})
     : message = message ?? reason.userMessage;
 
   final PaletteFailureReason reason;

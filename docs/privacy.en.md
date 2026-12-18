@@ -11,6 +11,7 @@ Summarises what the app does with data, checked against the code on 7 Nov 2026 a
 Spanish version (authoritative): [`privacy.md`](privacy.md).
 
 ## Data flow
+- **Custom markers:** chart and swatch photos are processed on the phone and not stored; colours and sets are kept on the device and in backups. Sets are shared only when the user chooses, as text, JSON or QR cards. Custom markers and colours are never sent to online AI.
 - **By default the app talks to no server.** No accounts, own server, own analytics or telemetry, ads, purchases or
   crash reports. With AI off there is no network traffic (measured on an emulator) and the app does not call ML Kit. The catalogues of the 15 marker brands (Ohuhu, DecoTime, Copic,
   Finecolour, Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it,

@@ -206,6 +206,112 @@ void main() {
       expect(await file.exists(), isFalse);
     },
   );
+
+  group('pickOriginals (QR images)', () {
+    test('the gallery returns several originals, unscaled, read one at a '
+        'time, and every copy is removed afterwards', () async {
+      final List<File> copies = <File>[
+        for (int i = 0; i < 3; i++) File('${cache.path}/image_picker_$i.png'),
+      ];
+      // The plugin copies the picked images while the window is open.
+      final _Picker picker = _Picker(() async => null)
+        ..many = () async => <XFile>[
+          for (int i = 0; i < copies.length; i++)
+            XFile((await copies[i].writeAsBytes(<int>[i, i, i])).path),
+        ];
+      final PlatformImagePickerService service =
+          PlatformImagePickerService.limited(picker: picker, cache: cleaner());
+      final List<String> read = <String>[];
+      final OriginalsPickResult result = await service.pickOriginals(
+        PhotoSource.gallery,
+        limit: 16,
+        onImage: (OriginalImage image, int index, int count) async {
+          // The copy still exists while it is read.
+          expect(await copies[index].exists(), isTrue);
+          expect(image.length, 3);
+          final Uint8List bytes = await image.read();
+          read.add('${bytes.join(',')} $index/$count');
+        },
+      );
+      expect(result, isA<OriginalsRead>());
+      expect((result as OriginalsRead).count, 3);
+      expect(read, <String>['0,0,0 0/3', '1,1,1 1/3', '2,2,2 2/3']);
+      // No size and no quality: the picker hands the original over.
+      expect(picker.manyOptions, (null, null, null, 16));
+      for (final File copy in copies) {
+        expect(await copy.exists(), isFalse);
+      }
+    });
+
+    test(
+      'the camera returns its photo unscaled; a cancel reads nothing',
+      () async {
+        final File photo = File('${cache.path}/$_cameraFile');
+        final _Picker picker = _Picker(
+          () async => XFile((await photo.writeAsBytes(<int>[9])).path),
+        );
+        final PlatformImagePickerService service =
+            PlatformImagePickerService.limited(
+              picker: picker,
+              cache: cleaner(),
+            );
+        int reads = 0;
+        final OriginalsPickResult result = await service.pickOriginals(
+          PhotoSource.camera,
+          onImage: (OriginalImage image, int index, int count) async => reads++,
+        );
+        expect(result, isA<OriginalsRead>());
+        expect(reads, 1);
+        // The camera photo is capped; it is not re-encoded at a lower quality.
+        expect(picker.options, (4096.0, 4096.0, null));
+        expect(await photo.exists(), isFalse);
+
+        final PlatformImagePickerService cancelled =
+            PlatformImagePickerService.limited(
+              picker: _Picker(() async => null),
+              cache: cleaner(),
+            );
+        expect(
+          await cancelled.pickOriginals(
+            PhotoSource.camera,
+            onImage: (OriginalImage image, int index, int count) async =>
+                reads++,
+          ),
+          isA<OriginalsCancelled>(),
+        );
+        expect(reads, 1);
+      },
+    );
+
+    test('a refused permission and a failure are told apart', () async {
+      final PlatformImagePickerService denied =
+          PlatformImagePickerService.limited(
+            picker: _Picker(
+              () async => throw PlatformException(code: 'camera_access_denied'),
+            ),
+            cache: cleaner(),
+          );
+      expect(
+        await denied.pickOriginals(
+          PhotoSource.camera,
+          onImage: (OriginalImage image, int index, int count) async {},
+        ),
+        isA<OriginalsDenied>(),
+      );
+      final PlatformImagePickerService broken =
+          PlatformImagePickerService.limited(
+            picker: _Picker(() async => throw StateError('gone')),
+            cache: cleaner(),
+          );
+      expect(
+        await broken.pickOriginals(
+          PhotoSource.camera,
+          onImage: (OriginalImage image, int index, int count) async {},
+        ),
+        isA<OriginalsFailed>(),
+      );
+    });
+  });
 }
 
 Future<File> _photo(Directory directory, String name) =>
@@ -216,6 +322,20 @@ class _Picker extends ImagePicker {
 
   final Future<XFile?> Function() answer;
   (double?, double?, int?)? options;
+  Future<List<XFile>> Function()? many;
+  (double?, double?, int?, int?)? manyOptions;
+
+  @override
+  Future<List<XFile>> pickMultiImage({
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    int? limit,
+    bool requestFullMetadata = true,
+  }) {
+    manyOptions = (maxWidth, maxHeight, imageQuality, limit);
+    return many!();
+  }
 
   @override
   Future<XFile?> pickImage({

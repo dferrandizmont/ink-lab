@@ -34,6 +34,9 @@ abstract final class InkLayout {
   /// Widest a bottom sheet gets.
   static const double sheetWidth = 640;
 
+  /// Widest a dialog gets.
+  static const double dialogWidth = 480;
+
   /// Page width from which Swatches shows the detail next to the grid.
   static const double twoPaneBreakpoint = 1000;
 

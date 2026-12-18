@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 
@@ -172,5 +173,59 @@ void main() {
         expect(overlay.revision, isNot(on));
       },
     );
+    test(
+      'changes fires for stored colours and switch flips, nothing else',
+      () async {
+        final h = await harness();
+        final overlay = OwnColorOverlay(
+          settings: h.appSettings,
+          colors: h.ownColors,
+        );
+        int heard = 0;
+        final subscription = overlay.changes.listen((_) => heard++);
+        await Future<void>.delayed(Duration.zero);
+        // Nothing is replayed to a new listener.
+        expect(heard, 0);
+        await h.ownColors.set('R1', 'aabbcc');
+        await Future<void>.delayed(Duration.zero);
+        expect(heard, 1);
+        await h.appSettings.setUseOwnColors(!h.appSettings.state.useOwnColors);
+        await Future<void>.delayed(Duration.zero);
+        expect(heard, 2);
+        // Another setting is not a change of colours.
+        await h.appSettings.setBrand(MarkerBrand.copic);
+        await Future<void>.delayed(Duration.zero);
+        expect(heard, 2);
+        await h.appSettings.setUseOwnColors(!h.appSettings.state.useOwnColors);
+        await Future<void>.delayed(Duration.zero);
+        expect(heard, 3);
+        await subscription.cancel();
+      },
+    );
+
+    test('a MarkerRepository follows it through catalogChanges', () async {
+      final h = await harness();
+      final markers = MarkerRepository(loadAsset: (_) => '[]');
+      markers.ownColors = OwnColorOverlay(
+        settings: h.appSettings,
+        colors: h.ownColors,
+      );
+      final List<int> revisions = <int>[];
+      final subscription = markers.catalogChanges.listen(
+        (_) => revisions.add(markers.catalogRevision),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await h.ownColors.set('R1', 'aabbcc');
+      await Future<void>.delayed(Duration.zero);
+      await h.appSettings.setUseOwnColors(false);
+      await Future<void>.delayed(Duration.zero);
+      await h.appSettings.setUseOwnColors(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(revisions, hasLength(4));
+      for (int i = 1; i < revisions.length; i++) {
+        expect(revisions[i], greaterThan(revisions[i - 1]));
+      }
+      await subscription.cancel();
+    });
   });
 }

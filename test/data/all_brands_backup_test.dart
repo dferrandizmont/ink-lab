@@ -9,7 +9,7 @@ import 'fixtures.dart';
 void main() {
   // Every brand but Ohuhu (whose backups are covered by backup_service_test):
   // the 14 others, whatever their id looks like (spaces, digits, lines).
-  for (final brand in MarkerBrand.values.skip(1)) {
+  for (final brand in MarkerBrand.bundled.skip(1)) {
     test(
       '${brand.label} collection, palettes, matches and custom colours survive backup',
       () async {

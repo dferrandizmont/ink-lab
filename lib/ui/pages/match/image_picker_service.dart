@@ -58,11 +58,83 @@ abstract interface class ImagePickerService {
   Future<PhotoPickResult> pick(PhotoSource source);
 }
 
+/// What came of asking for images at their original size.
+sealed class OriginalsPickResult {
+  const OriginalsPickResult();
+}
+
+/// [count] images were handed, one after the other, to the reader.
+final class OriginalsRead extends OriginalsPickResult {
+  const OriginalsRead(this.count);
+
+  final int count;
+}
+
+/// The person dismissed the camera or the library without choosing.
+final class OriginalsCancelled extends OriginalsPickResult {
+  const OriginalsCancelled();
+}
+
+/// The app is not allowed to reach the camera or the photo library.
+final class OriginalsDenied extends OriginalsPickResult {
+  const OriginalsDenied(this.source);
+
+  final PhotoSource source;
+}
+
+/// The picker failed for any other reason.
+final class OriginalsFailed extends OriginalsPickResult {
+  const OriginalsFailed(this.message);
+
+  final String message;
+}
+
+/// One picked image, not read yet: its size on disk first, so a file too big
+/// to take is refused before its bytes are loaded.
+final class OriginalImage {
+  const OriginalImage({required this.length, required this.read});
+
+  /// Bytes on disk.
+  final int length;
+
+  /// Loads the encoded bytes.
+  final Future<Uint8List> Function() read;
+}
+
+/// Reads image [index] of [count].
+typedef OriginalImageReader = Future<void> Function(
+  OriginalImage image,
+  int index,
+  int count,
+);
+
+/// The camera photo of a card on another screen is capped at this many
+/// pixels a side (16.8 MP at most): plenty for a QR code that fills part of
+/// the frame, and a 50 MP sensor never reaches the decoder.
+const double originalCameraMaxSide = 4096;
+
+/// Seam over the picker for images read as they are: screenshots and photos
+/// of QR cards (spec §8.6). No downscaling and no re-encoding from the
+/// gallery, so the codes keep every pixel they had.
+abstract interface class OriginalImagePicker {
+  /// From the gallery, up to [limit] images at once, as they are; from the
+  /// camera, one photo of at most [originalCameraMaxSide] px a side.
+  /// Each picked image goes to [onImage] one at a time, in order, with its
+  /// 0-based index and how many there are, while the picker's private copies
+  /// exist; they are deleted afterwards whatever [onImage] does.
+  Future<OriginalsPickResult> pickOriginals(
+    PhotoSource source, {
+    required OriginalImageReader onImage,
+    int limit = 16,
+  });
+}
+
 /// [ImagePickerService] backed by `package:image_picker`.
 ///
 /// Photos are read into memory on the device and never leave it: this service
 /// performs no network access.
-final class PlatformImagePickerService implements ImagePickerService {
+final class PlatformImagePickerService
+    implements ImagePickerService, OriginalImagePicker {
   /// [imageQuality] is the JPEG quality (1 to 100) of what is picked: Match
   /// keeps 100 so colours stay true, the artwork diary lowers it to keep its
   /// private copies small.
@@ -121,6 +193,60 @@ final class PlatformImagePickerService implements ImagePickerService {
       return PhotoPickFailed(error.message ?? error.code);
     } catch (error) {
       return PhotoPickFailed('$error');
+    }
+  }
+
+  @override
+  Future<OriginalsPickResult> pickOriginals(
+    PhotoSource source, {
+    required OriginalImageReader onImage,
+    int limit = 16,
+  }) => _cache._duringPick(
+    (remember) => _pickOriginals(source, onImage, limit, remember),
+  );
+
+  Future<OriginalsPickResult> _pickOriginals(
+    PhotoSource source,
+    OriginalImageReader onImage,
+    int limit,
+    Future<void> Function(String) remember,
+  ) async {
+    try {
+      // No size and no quality from the gallery: image_picker then returns
+      // the original file (a copy in the app's cache), never a scaled
+      // re-encoding. The camera's photo is capped instead.
+      final List<XFile> files = source == PhotoSource.camera
+          ? <XFile>[
+              ?await _picker.pickImage(
+                source: ImageSource.camera,
+                maxWidth: originalCameraMaxSide,
+                maxHeight: originalCameraMaxSide,
+                requestFullMetadata: false,
+              ),
+            ]
+          : await _picker.pickMultiImage(
+              limit: limit < 2 ? null : limit,
+              requestFullMetadata: false,
+            );
+      if (files.isEmpty) return const OriginalsCancelled();
+      for (final XFile file in files) {
+        await remember(file.path);
+      }
+      final List<XFile> taken = files.take(limit).toList(growable: false);
+      for (int i = 0; i < taken.length; i++) {
+        final XFile file = taken[i];
+        await onImage(
+          OriginalImage(length: await file.length(), read: file.readAsBytes),
+          i,
+          taken.length,
+        );
+      }
+      return OriginalsRead(taken.length);
+    } on PlatformException catch (error) {
+      if (_isPermissionError(error.code)) return OriginalsDenied(source);
+      return OriginalsFailed(error.message ?? error.code);
+    } catch (error) {
+      return OriginalsFailed('$error');
     }
   }
 
@@ -233,7 +359,9 @@ final class _PhotoPickWindow {
   final File manifest;
   final int openedAt;
   final Set<String> existing;
-  Uri? _returned;
+
+  /// The files the picker returned: one photo, or several originals.
+  final Set<Uri> _returned = <Uri>{};
 
   static Future<_PhotoPickWindow?> open(Directory root) async {
     final File manifest = File.fromUri(root.uri.resolve(_manifestName));
@@ -255,7 +383,7 @@ final class _PhotoPickWindow {
 
   Future<void> remember(Uri uri) async {
     if (!uri.toString().startsWith(root.uri.toString())) return;
-    _returned = uri;
+    _returned.add(uri);
     try {
       if (await FileSystemEntity.type(manifest.path, followLinks: false) ==
           FileSystemEntityType.file) {
@@ -297,10 +425,12 @@ final class _PhotoPickWindow {
         openedAt,
         existing.whereType<String>().toSet(),
       );
-      if (lines.length > 1) {
+      for (final String line in lines.skip(1)) {
         try {
-          if (jsonDecode(lines[1]) case final String path) {
-            window._returned = Uri.tryParse(path);
+          if (jsonDecode(line) case final String path) {
+            if (Uri.tryParse(path) case final Uri uri) {
+              window._returned.add(uri);
+            }
           }
         } on FormatException {
           // The window can still recover plugin files if this write was torn.
@@ -318,7 +448,10 @@ final class _PhotoPickWindow {
       return;
     }
     try {
-      final Uri? returned = _returned;
+      final Set<Uri> returned = _returned;
+      final Set<Uri> folders = <Uri>{
+        for (final Uri uri in returned) uri.resolve('.'),
+      };
       await for (final FileSystemEntity entry in root.list(
         followLinks: false,
       )) {
@@ -330,18 +463,17 @@ final class _PhotoPickWindow {
               _galleryDirectory.hasMatch(name)) {
             await _delete(entry, recovering, recursive: true);
           } else if (entry is File &&
-              (entry.uri == returned ||
+              (returned.contains(entry.uri) ||
                   name.startsWith('image_picker') ||
                   android &&
                       (name.startsWith('scaled_') ||
                           _cameraFile.hasMatch(name)))) {
             await _delete(entry, recovering);
-          } else if (entry is Directory &&
-              entry.uri == returned?.resolve('.')) {
+          } else if (entry is Directory && folders.contains(entry.uri)) {
             await for (final FileSystemEntity child in entry.list(
               followLinks: false,
             )) {
-              if (child is File && child.uri == returned) {
+              if (child is File && returned.contains(child.uri)) {
                 await _delete(child, recovering);
               }
             }

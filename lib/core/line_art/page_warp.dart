@@ -21,6 +21,57 @@ bool isConvexPageQuad(PageQuad corners) {
   return true;
 }
 
+/// Source pixel of [point], normalised (0–1) to the photo shown turned by
+/// [quarterTurns] clockwise quarter turns; the photo is [width] x [height]
+/// before turning. The crop handles and taps on a turned photo go through
+/// this to reach the decoded pixels.
+math.Point<double> turnedToSource(
+  math.Point<double> point,
+  int quarterTurns,
+  int width,
+  int height,
+) {
+  final double w = (width - 1).toDouble();
+  final double h = (height - 1).toDouble();
+  return switch (quarterTurns % 4) {
+    1 => math.Point<double>(point.y * w, (1 - point.x) * h),
+    2 => math.Point<double>((1 - point.x) * w, (1 - point.y) * h),
+    3 => math.Point<double>((1 - point.y) * w, point.x * h),
+    _ => math.Point<double>(point.x * w, point.y * h),
+  };
+}
+
+/// Inverse of [turnedToSource]: the source pixel [point] normalised to the
+/// photo turned by [quarterTurns].
+math.Point<double> sourceToTurned(
+  math.Point<double> point,
+  int quarterTurns,
+  int width,
+  int height,
+) {
+  final double x = point.x / math.max(1, width - 1);
+  final double y = point.y / math.max(1, height - 1);
+  return switch (quarterTurns % 4) {
+    1 => math.Point<double>(1 - y, x),
+    2 => math.Point<double>(1 - x, 1 - y),
+    3 => math.Point<double>(y, 1 - x),
+    _ => math.Point<double>(x, y),
+  };
+}
+
+/// The crop's [corners] (TL, TR, BR, BL, normalised to the photo turned by
+/// [quarterTurns]) in source pixels of the [width] x [height] photo. A turn
+/// preserves the clockwise order, so a convex crop stays a convex quad.
+PageQuad cropToSourceQuad(
+  List<math.Point<double>> corners,
+  int quarterTurns,
+  int width,
+  int height,
+) => <math.Point<double>>[
+  for (final math.Point<double> p in corners)
+    turnedToSource(p, quarterTurns, width, height),
+];
+
 ({int width, int height}) pageWarpSize(
   PageQuad corners, {
   int maxSide = pageTryMaxSide,

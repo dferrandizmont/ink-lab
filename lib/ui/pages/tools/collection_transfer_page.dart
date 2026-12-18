@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -136,6 +138,8 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
       context,
       current: current,
       title: context.l10n.settingsBrandTitle,
+      // Codes are imported against a catalogue: never custom markers.
+      brands: MarkerBrand.bundled,
     );
     if (brand != null && mounted) setState(() => _brand = brand);
   }
@@ -185,7 +189,8 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
     final AppLocalizations l10n = context.l10n;
     final InkColors ink = InkColors.of(context);
     final TextStyle caption = AppTypography.secondary.copyWith(color: ink.fg2);
-    final MarkerBrand brand = _brand ?? snapshot.activeBrand;
+    final MarkerBrand brand =
+        _brand ?? rangeBrandFor(snapshot.activeBrand, snapshot.ownedBrands);
     final List<MarkerColor> owned = snapshot.owned;
     final CodeImportPreview preview = previewCodeImport(
       text: _codes.text,
@@ -230,7 +235,7 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
                 snapshot.ownedCounts.entries
                     .map(
                       (MapEntry<MarkerBrand, int> e) =>
-                          '${e.key.label} ${e.value}',
+                          '${brandLabel(context.l10n, e.key)} ${e.value}',
                     )
                     .join(' · '),
               ),
@@ -247,7 +252,11 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
             onPressed: owned.isEmpty
                 ? null
                 : () => _share(
-                    collectionCsv(owned, driedIds: snapshot.driedIds),
+                    collectionCsv(
+                      owned,
+                      driedIds: snapshot.driedIds,
+                      brandLabel: (brand) => brandLabel(context.l10n, brand),
+                    ),
                     'ink-lab-markers.csv',
                   ),
           ),
@@ -259,8 +268,13 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
             expand: true,
             onPressed: owned.isEmpty
                 ? null
-                : () =>
-                      _share(collectionTextList(owned), 'ink-lab-markers.txt'),
+                : () => _share(
+                    collectionTextList(
+                      owned,
+                      brandLabel: (brand) => brandLabel(context.l10n, brand),
+                    ),
+                    'ink-lab-markers.txt',
+                  ),
           ),
           const SizedBox(height: InkSpacing.buttonGap),
           InkButton.secondary(
@@ -270,7 +284,12 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
             expand: true,
             onPressed: owned.isEmpty
                 ? null
-                : () => _copy(collectionTextList(owned)),
+                : () => _copy(
+                    collectionTextList(
+                      owned,
+                      brandLabel: (brand) => brandLabel(context.l10n, brand),
+                    ),
+                  ),
           ),
           const SizedBox(height: InkSpacing.section),
           InkGroupHead(key: _importKey, l10n.toolsTransferImport),
@@ -281,7 +300,7 @@ class _CollectionTransferPageState extends State<CollectionTransferPage> {
               InkListRow(
                 key: const ValueKey<String>('transfer-brand'),
                 label: l10n.settingsBrandTitle,
-                value: brand.label,
+                value: brandLabel(context.l10n, brand),
                 chevron: true,
                 onTap: () => _pickBrand(brand),
               ),

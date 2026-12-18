@@ -125,6 +125,73 @@ Future<SampledImage> decodePhoto(
   }
 }
 
+/// A decoded photo kept as a live image and as raw pixels (spec §7.7): the
+/// crop screen paints [image], the reader works on [pixels]. Both are the
+/// same pixels at the same size.
+final class DecodedPhoto {
+  const DecodedPhoto({required this.image, required this.pixels});
+
+  /// Owned by the caller, who disposes it.
+  final ui.Image image;
+  final SampledImage pixels;
+}
+
+/// Like [decodePhoto] but keeps the decoded [ui.Image] alive for the caller
+/// (who owns it and disposes it). Throws [PhotoDecodeException] when [bytes]
+/// are empty or not a readable image.
+Future<DecodedPhoto> decodePhotoForCrop(
+  Uint8List bytes, {
+  int maxDimension = defaultMaxDimension,
+}) async {
+  if (bytes.isEmpty) {
+    throw const PhotoDecodeException('the photo is empty');
+  }
+  ui.ImmutableBuffer? buffer;
+  ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    descriptor = await ui.ImageDescriptor.encoded(buffer);
+    final int longest = math.max(descriptor.width, descriptor.height);
+    final double scale = maxDimension > 0 && longest > maxDimension
+        ? maxDimension / longest
+        : 1;
+    codec = await descriptor.instantiateCodec(
+      targetWidth: math.max(1, (descriptor.width * scale).round()),
+      targetHeight: math.max(1, (descriptor.height * scale).round()),
+    );
+    final ui.FrameInfo frame = await codec.getNextFrame();
+    image = frame.image;
+    final ByteData? data = await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    if (data == null) {
+      throw const PhotoDecodeException('the photo has no readable pixels');
+    }
+    final DecodedPhoto decoded = DecodedPhoto(
+      image: image,
+      pixels: SampledImage(
+        width: image.width,
+        height: image.height,
+        rgba: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        aspectRatio: descriptor.width / descriptor.height,
+      ),
+    );
+    image = null;
+    return decoded;
+  } on PhotoDecodeException {
+    rethrow;
+  } catch (error) {
+    throw PhotoDecodeException('$error');
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+    descriptor?.dispose();
+    buffer?.dispose();
+  }
+}
+
 /// The average opaque colour of the square region of [image] around [centre].
 ///
 /// [centre] is a fraction of the image ([0, 1] on each axis), so it maps to the

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/ui/pages/tools/collection_transfer_page.dart';
 import 'package:ink_lab/ui/pages/tools/recipe_translate_page.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 
@@ -212,11 +213,37 @@ void main() {
       );
       // The list is long: scroll to its last brand, which is there too.
       await tester.scrollUntilVisible(
-        key('tools-brand-${MarkerBrand.values.last.id}'),
+        key('tools-brand-${MarkerBrand.pickable.last.id}'),
         100,
         scrollable: list,
       );
-      expect(key('tools-brand-${MarkerBrand.values.last.id}'), findsOneWidget);
+      expect(
+        key('tools-brand-${MarkerBrand.pickable.last.id}'),
+        findsOneWidget,
+      );
+      // Custom markers are on (1.8.0): the brand sheet ends with them.
+      expect(MarkerBrand.pickable.last, MarkerBrand.custom);
+      expect(key('tools-brand-${MarkerBrand.custom.id}'), findsOneWidget);
+    });
+
+    testWidgets('the brand sheet leaves out custom markers when switched off', (
+      WidgetTester tester,
+    ) async {
+      MarkerBrand.debugOfferCustom = false;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      await pumpTools(tester, const RecipeTranslatePage());
+      await tester.tap(key('recipe-brand'));
+      await tester.pumpAndSettle();
+      final Finder list = find.descendant(
+        of: key('tools-brand-list'),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        key('tools-brand-${MarkerBrand.bundled.last.id}'),
+        100,
+        scrollable: list,
+      );
+      expect(key('tools-brand-${MarkerBrand.custom.id}'), findsNothing);
     });
 
     testWidgets('Copy puts the translated list on the clipboard', (
@@ -320,5 +347,47 @@ void main() {
       expect(lines[0], contains(l10n.toolsTranslateNotOwned));
       expect(lines[1], startsWith('QQ1 → '));
     });
+  });
+
+  testWidgets('the code import never offers custom markers', (
+    WidgetTester tester,
+  ) async {
+    MarkerBrand.debugOfferCustom = true;
+    addTearDown(() => MarkerBrand.debugOfferCustom = null);
+    tester.view.physicalSize = const Size(412, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AppScope.inMemory(
+        markers: diskMarkers(),
+        child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: CollectionTransferPage(
+            initialSection: CollectionTransferSection.import,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder row = find.byKey(const ValueKey<String>('transfer-brand'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    final Finder list = find.descendant(
+      of: find.byKey(const ValueKey<String>('tools-brand-list')),
+      matching: find.byType(Scrollable),
+    );
+    final Finder last = find.byKey(
+      ValueKey<String>('tools-brand-${MarkerBrand.bundled.last.id}'),
+    );
+    await tester.scrollUntilVisible(last, 100, scrollable: list);
+    await tester.drag(list, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey<String>('tools-brand-${MarkerBrand.custom.id}')),
+      findsNothing,
+    );
   });
 }

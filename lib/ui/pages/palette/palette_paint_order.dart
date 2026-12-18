@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/blending_chain.dart';
@@ -139,7 +141,11 @@ List<PlanStep> buildPaintPlan({
       PlanStep(
         order: order++,
         zone: photoMode ? photoRole(base) : t.roleLabel(PaletteRoles.base),
-        code: markerCodeLabel(base, mixed: mixed),
+        code: markerCodeLabel(
+          base,
+          mixed: mixed,
+          brandLabel: (brand) => brandLabel(t, brand),
+        ),
         marker: mixed ? base : null,
         name: base.newName,
         tip: photoMode ? '' : t.palettePaintTipBase,
@@ -182,7 +188,11 @@ List<PlanStep> buildPaintPlan({
         PlanStep(
           order: order++,
           zone: t.roleLabel(role),
-          code: markerCodeLabel(suggestion.color, mixed: mixed),
+          code: markerCodeLabel(
+            suggestion.color,
+            mixed: mixed,
+            brandLabel: (brand) => brandLabel(t, brand),
+          ),
           marker: mixed ? suggestion.color : null,
           name: suggestion.color.newName,
           tip: tip,
@@ -202,7 +212,11 @@ List<PlanStep> _chainPlan(AppLocalizations t, BlendingChain chain, bool mixed) {
       PlanStep(
         order: i + 1,
         zone: t.roleLabel(roles[i]),
-        code: markerCodeLabel(chain.colors[i], mixed: mixed),
+        code: markerCodeLabel(
+          chain.colors[i],
+          mixed: mixed,
+          brandLabel: (brand) => brandLabel(t, brand),
+        ),
         marker: mixed ? chain.colors[i] : null,
         name: chain.colors[i].newName,
         tip: i == 0

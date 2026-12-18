@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/custom_marker_source.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/ui/pages/match/color_sampling.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
@@ -20,6 +21,7 @@ import 'package:ink_lab/ui/widgets/page_header.dart';
 
 import 'match_test_support.dart';
 import '../../support/layout_stability.dart';
+import '../../support/custom_markers.dart';
 import '../../support/l10n.dart';
 
 /// Opens the camera and taps the centre of the canvas, where the fake image is
@@ -849,5 +851,24 @@ void main() {
     );
     expect(canvas.top, moreOrLessEquals(card.top + 1, epsilon: 1.01));
     expect(tester.getRect(find.byType(InkPageHeader)), header);
+  });
+
+  testWidgets('custom markers with none owned: no whole-range notice', (
+    WidgetTester tester,
+  ) async {
+    final MarkerRepository markers = MarkerRepository(
+      loadAsset: (String path) => File(path).readAsStringSync(),
+    )..customMarkers = InMemoryCustomMarkerSource(
+        customCatalogOf(1, <String, String?>{'A1': 'ff0000', 'A2': '0000ff'}),
+      );
+    await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      image: sampledImage(64, 64, <int>[255, 0, 0]),
+      markers: markers,
+      brand: MarkerBrand.custom,
+    );
+    expect(find.text(l10n.matchSubtitleEmpty), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('match-whole-range')), findsNothing);
   });
 }

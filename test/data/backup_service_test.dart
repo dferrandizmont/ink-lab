@@ -741,9 +741,12 @@ void main() {
     final compact = jsonDecode(backup.exportJson());
     final pretty = jsonDecode(backup.exportJson(pretty: true));
     expect(pretty, compact);
+    // Nothing custom (and custom markers off): a version 1 document, the
+    // one builds before 1.8.0 read. Version 2 is written only when something
+    // refers to a custom marker (backup_custom_test.dart).
     expect(
       backup.exportJson(pretty: true),
-      contains('"version": ${BackupService.currentVersion}'),
+      contains('"version": ${BackupService.legacyVersion}'),
     );
   });
 

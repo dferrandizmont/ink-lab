@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
@@ -120,7 +122,8 @@ void main() {
 
       expect(find.text(l10n.swatchesOtherBrandsTitle), findsOneWidget);
       expect(find.text(l10n.swatchesOtherBrandsOnlyMine), findsOneWidget);
-      final int others = MarkerBrand.values.length - 1;
+      // Custom markers have no colours here: no row of their own.
+      final int others = MarkerBrand.bundled.length - 1;
       // One disclosure, closed, that counts the brands.
       final Finder all = _key('swatch-equivalents-all');
       expect(all, findsOneWidget);
@@ -135,7 +138,7 @@ void main() {
       // One row per brand, never the brand of the marker itself.
       expect(_brandRows(), findsNWidgets(others));
       expect(_key('swatch-equivalents-row-ohuhu_oahu'), findsNothing);
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.bundled) {
         if (brand == MarkerBrand.ohuhuOahu) continue;
         final Finder row = _key('swatch-equivalents-row-${brand.id}');
         expect(row, findsOneWidget, reason: brand.label);
@@ -437,6 +440,83 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(l10n.swatchesOtherBrandsFailed), findsOneWidget);
+    });
+  });
+
+  group('catalogue revisions', () {
+    final MarkerColor marker = MarkerColor(
+      brandId: 'ohuhu_oahu',
+      newCode: 'B08',
+      oldCode: 'B08',
+      newName: 'Blue',
+      oldName: 'Blue',
+      hex: '3366cc',
+      sets: const <String>[],
+      lines: const <String>[],
+    );
+
+    Future<void> pumpSection(
+      WidgetTester tester, {
+      required Stream<void> changes,
+      required int Function() revision,
+      required BrandEquivalentsLoader loader,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BrandEquivalentsSection(
+              marker: marker,
+              loader: loader,
+              onSelect: (_) {},
+              catalogChanges: changes,
+              catalogRevision: revision,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('a revision that moved before the first event measures again', (
+      WidgetTester tester,
+    ) async {
+      int calls = 0;
+      int revision = 1;
+      final StreamController<void> changes = StreamController<void>.broadcast();
+      addTearDown(changes.close);
+      Future<List<BrandEquivalentGroup>> loader(
+        MarkerColor m, {
+        required bool onlyMine,
+      }) async {
+        calls++;
+        return const <BrandEquivalentGroup>[];
+      }
+
+      await pumpSection(
+        tester,
+        changes: changes.stream,
+        revision: () => revision,
+        loader: loader,
+      );
+      expect(calls, 1);
+      // The catalogue moves before the section hears anything.
+      revision = 2;
+      changes.add(null);
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+
+      // Another source at the same revision: measured again too.
+      final StreamController<void> other = StreamController<void>.broadcast();
+      addTearDown(other.close);
+      await pumpSection(
+        tester,
+        changes: other.stream,
+        revision: () => revision,
+        loader: loader,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 3);
     });
   });
 }

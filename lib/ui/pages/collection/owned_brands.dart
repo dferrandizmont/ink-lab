@@ -18,6 +18,7 @@ final class OwnedBrandCount {
     required this.markerCount,
     required this.rangeCount,
     this.setCount = 0,
+    this.noColourCount = 0,
   });
 
   final MarkerBrand brand;
@@ -31,9 +32,16 @@ final class OwnedBrandCount {
   /// The owned retail sets (only brands with retail sets, i.e. Ohuhu).
   final int setCount;
 
+  /// For the custom markers: how many of the user's markers have no colour
+  /// yet (they are not in [rangeCount], which counts the coloured ones).
+  final int noColourCount;
+
   /// The second line of the brand's row: "1 set · 161 markers" for a brand
   /// collected by sets (the summary of the collection page), "284 of 313
   /// owned" for a brand collected marker by marker.
+  ///
+  /// The custom markers add how many still have no colour ("12 of 40 owned ·
+  /// 3 without colour").
   String line(AppLocalizations l10n) => brand.hasRetailSets
       ? CollectionSummary(
           brand: brand,
@@ -41,6 +49,8 @@ final class OwnedBrandCount {
           setCount: setCount,
           markerCount: markerCount,
         ).counts(l10n)
+      : brand.isCustom && noColourCount > 0
+      ? l10n.customBrandOwnedWithout(markerCount, rangeCount, noColourCount)
       : l10n.brandOwnedLine(markerCount, rangeCount);
 }
 
@@ -82,6 +92,9 @@ Future<Map<MarkerBrand, OwnedBrandCount>> loadOwnedBrands(
           brand: brand,
           markerCount: markers,
           rangeCount: brandRangeColors(colors: colors, brand: brand).length,
+          noColourCount: brand.isCustom
+              ? scope.markers.customCatalog.markers.length - colors.length
+              : 0,
           setCount: brand.hasRetailSets
               ? OahuSet.values
                     .where(

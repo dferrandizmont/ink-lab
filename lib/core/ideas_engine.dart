@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'blending_chain.dart';
 import 'color_utils.dart';
 import 'models.dart';
 import 'palette_advisor.dart';
@@ -569,10 +570,11 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
   'rainy_window': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ...p.ladder(
-        p.family(hue: _blue, width: 30, minC: 10, want: 3),
-        const [IdeaRoles.light, IdeaRoles.base, IdeaRoles.deepShadow],
-      ),
+      ...p.ladder(p.family(hue: _blue, width: 30, minC: 10, want: 3), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+        IdeaRoles.deepShadow,
+      ]),
       ?p.one(IdeaRoles.accent, hue: 70, width: 30, minC: 30, minL: 70),
     ],
   ),
@@ -595,10 +597,10 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
   'golden_hour': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ...p.ladder(
-        p.family(hue: 60, width: 25, minC: 20, want: 2),
-        const [IdeaRoles.warmLight, IdeaRoles.warmShadow],
-      ),
+      ...p.ladder(p.family(hue: 60, width: 25, minC: 20, want: 2), const [
+        IdeaRoles.warmLight,
+        IdeaRoles.warmShadow,
+      ]),
       ?p.one(
         IdeaRoles.coolShadow,
         hue: 295,
@@ -622,17 +624,25 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
     (p) => <PaletteSuggestion>[
       ?p.one(IdeaRoles.accent, hue: 90, width: 20, minC: 35, minL: 78),
       ?p.one(IdeaRoles.light, hue: 58, width: 25, minC: 30, minL: 60, maxL: 80),
-      ?p.one(IdeaRoles.base, hue: 55, width: 30, minC: 8, maxC: 40, minL: 30, maxL: 50),
+      ?p.one(
+        IdeaRoles.base,
+        hue: 55,
+        width: 30,
+        minC: 8,
+        maxC: 40,
+        minL: 30,
+        maxL: 50,
+      ),
       ?p.one(IdeaRoles.deepShadow, hue: 50, width: 60, maxL: 25),
     ],
   ),
   'desert_noon': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ...p.ladder(
-        p.family(hue: 75, width: 25, minC: 20, want: 2),
-        const [IdeaRoles.light, IdeaRoles.base],
-      ),
+      ...p.ladder(p.family(hue: 75, width: 25, minC: 20, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
       ?p.one(IdeaRoles.coolLight, hue: 245, width: 30, minC: 8, minL: 80),
       ?p.one(
         IdeaRoles.coolShadow,
@@ -648,47 +658,44 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
     3,
     (p) => p.ladder(p.family(minC: 15, want: 3), null, 3),
   ),
-  'retro_poster': _Recipe(
-    4,
-    (p) {
-      final PaletteSuggestion? main = p.one(
-        IdeaRoles.mainColor,
+  'retro_poster': _Recipe(4, (p) {
+    final PaletteSuggestion? main = p.one(
+      IdeaRoles.mainColor,
+      minC: 15,
+      maxC: 45,
+      minL: 45,
+      maxL: 75,
+      seeded: true,
+    );
+    final double hue = main == null ? _pink : _hueOf(main.color.hex);
+    return <PaletteSuggestion>[
+      ?main,
+      ?p.one(
+        IdeaRoles.secondColor,
+        hue: (hue + 120) % 360,
+        width: 40,
         minC: 15,
         maxC: 45,
         minL: 45,
-        maxL: 75,
-        seeded: true,
-      );
-      final double hue = main == null ? _pink : _hueOf(main.color.hex);
-      return <PaletteSuggestion>[
-        ?main,
-        ?p.one(
-          IdeaRoles.secondColor,
-          hue: (hue + 120) % 360,
-          width: 40,
-          minC: 15,
-          maxC: 45,
-          minL: 45,
-        ),
-        ?p.one(
-          IdeaRoles.thirdColor,
-          hue: (hue + 240) % 360,
-          width: 40,
-          minC: 15,
-          maxC: 45,
-          minL: 55,
-        ),
-        ?p.one(IdeaRoles.deepShadow, maxL: 30),
-      ];
-    },
-  ),
+      ),
+      ?p.one(
+        IdeaRoles.thirdColor,
+        hue: (hue + 240) % 360,
+        width: 40,
+        minC: 15,
+        maxC: 45,
+        minL: 55,
+      ),
+      ?p.one(IdeaRoles.deepShadow, maxL: 30),
+    ];
+  }),
   'fresh_citrus': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ...p.ladder(
-        p.family(hue: 95, width: 20, minC: 35, want: 2),
-        const [IdeaRoles.mainColor, IdeaRoles.mainShadow],
-      ),
+      ...p.ladder(p.family(hue: 95, width: 20, minC: 35, want: 2), const [
+        IdeaRoles.mainColor,
+        IdeaRoles.mainShadow,
+      ]),
       ?p.one(IdeaRoles.secondColor, hue: 125, width: 25, minC: 30, minL: 55),
       ?p.one(IdeaRoles.coolLight, hue: 230, width: 35, minC: 8, minL: 80),
     ],
@@ -696,10 +703,10 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
   'tropical_noon': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ...p.ladder(
-        p.family(hue: _green, width: 25, minC: 30, want: 2),
-        const [IdeaRoles.light, IdeaRoles.base],
-      ),
+      ...p.ladder(p.family(hue: _green, width: 25, minC: 30, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
       ?p.one(IdeaRoles.accent, hue: _pink, width: 25, minC: 45, minL: 50),
       ?p.one(IdeaRoles.secondColor, hue: 240, width: 30, minC: 30, minL: 55),
     ],
@@ -1035,63 +1042,55 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
       ),
     ];
   }),
-  'two_gray_temperatures': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(p.grays(tint: _GrayTint.warm, want: 2), const [
-      IdeaRoles.warmLight,
-      IdeaRoles.warmShadow,
-    ]),
-    ...p.ladder(p.grays(tint: _GrayTint.cool, want: 2), const [
-      IdeaRoles.coolLight,
-      IdeaRoles.coolShadow,
-    ]),
-  ]),
-  'gray_plus_accent': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(p.grays(want: 3), const [
-      IdeaRoles.light,
-      IdeaRoles.shadow,
-      IdeaRoles.deepShadow,
-    ]),
-    ?p.one(IdeaRoles.accent, minC: 40, minL: 40, maxL: 70),
-  ]),
-  'earth_tones': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 65, width: 25, minC: 10, maxC: 40),
-      const [IdeaRoles.light, IdeaRoles.base, IdeaRoles.deepShadow],
-    ),
-    ?p.one(
-      IdeaRoles.secondColor,
-      hue: 120,
-      width: 30,
-      minC: 8,
-      maxC: 30,
-      minL: 35,
-      maxL: 65,
-    ),
-  ]),
+  'two_gray_temperatures': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.grays(tint: _GrayTint.warm, want: 2), const [
+        IdeaRoles.warmLight,
+        IdeaRoles.warmShadow,
+      ]),
+      ...p.ladder(p.grays(tint: _GrayTint.cool, want: 2), const [
+        IdeaRoles.coolLight,
+        IdeaRoles.coolShadow,
+      ]),
+    ],
+  ),
+  'gray_plus_accent': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.grays(want: 3), const [
+        IdeaRoles.light,
+        IdeaRoles.shadow,
+        IdeaRoles.deepShadow,
+      ]),
+      ?p.one(IdeaRoles.accent, minC: 40, minL: 40, maxL: 70),
+    ],
+  ),
+  'earth_tones': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 65, width: 25, minC: 10, maxC: 40), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+        IdeaRoles.deepShadow,
+      ]),
+      ?p.one(
+        IdeaRoles.secondColor,
+        hue: 120,
+        width: 30,
+        minC: 8,
+        maxC: 30,
+        minL: 35,
+        maxL: 65,
+      ),
+    ],
+  ),
   'jewel_tones': _Recipe(
     4,
     (p) => <PaletteSuggestion>[
-      ?p.one(
-        IdeaRoles.mainColor,
-        hue: 200,
-        width: 30,
-        minC: 30,
-        maxL: 50,
-      ),
-      ?p.one(
-        IdeaRoles.secondColor,
-        hue: 305,
-        width: 30,
-        minC: 30,
-        maxL: 50,
-      ),
-      ?p.one(
-        IdeaRoles.thirdColor,
-        hue: 20,
-        width: 25,
-        minC: 35,
-        maxL: 50,
-      ),
+      ?p.one(IdeaRoles.mainColor, hue: 200, width: 30, minC: 30, maxL: 50),
+      ?p.one(IdeaRoles.secondColor, hue: 305, width: 30, minC: 30, maxL: 50),
+      ?p.one(IdeaRoles.thirdColor, hue: 20, width: 25, minC: 35, maxL: 50),
       ?p.one(
         IdeaRoles.accent,
         hue: 85,
@@ -1104,11 +1103,11 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
   ),
   'low_key': _Recipe(
     3,
-    (p) =>
-        p.ladder(
-          p.family(minC: 10, maxL: 48, want: 3),
-          const [IdeaRoles.base, IdeaRoles.shadow, IdeaRoles.deepShadow],
-        ),
+    (p) => p.ladder(p.family(minC: 10, maxL: 48, want: 3), const [
+      IdeaRoles.base,
+      IdeaRoles.shadow,
+      IdeaRoles.deepShadow,
+    ]),
   ),
   'complement_gradient': _Recipe(3, (p) {
     final PaletteSuggestion? main = p.one(
@@ -1132,30 +1131,28 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
       ?p.gray(IdeaRoles.shadowGray, minL: 45, maxL: 70),
     ];
   }),
-  'warm_light_cool_shadow': _Recipe(4, (p) => <PaletteSuggestion>[
-    ?p.one(IdeaRoles.base, minC: 20, minL: 55, maxL: 80, seeded: true),
-    ?p.one(IdeaRoles.warmLight, hue: 70, width: 30, minC: 20, minL: 70),
-    ?p.one(
-      IdeaRoles.coolShadow,
-      hue: 265,
-      width: 40,
-      minC: 10,
-      minL: 35,
-      maxL: 60,
-    ),
-    ?p.one(IdeaRoles.deepShadow, maxL: 30),
-  ]),
+  'warm_light_cool_shadow': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ?p.one(IdeaRoles.base, minC: 20, minL: 55, maxL: 80, seeded: true),
+      ?p.one(IdeaRoles.warmLight, hue: 70, width: 30, minC: 20, minL: 70),
+      ?p.one(
+        IdeaRoles.coolShadow,
+        hue: 265,
+        width: 40,
+        minC: 10,
+        minL: 35,
+        maxL: 60,
+      ),
+      ?p.one(IdeaRoles.deepShadow, maxL: 30),
+    ],
+  ),
   'vivid_and_muted': _Recipe(4, (p) {
     final _Family vivid = p.family(minC: 40, want: 2);
     return <PaletteSuggestion>[
       ...p.ladder(vivid, const [IdeaRoles.mainColor, IdeaRoles.mainShadow]),
       ...p.ladder(
-        p.family(
-          hue: vivid.hue,
-          width: 25,
-          maxC: 25,
-          want: 2,
-        ),
+        p.family(hue: vivid.hue, width: 25, maxC: 25, want: 2),
         const [IdeaRoles.secondColor, IdeaRoles.secondShadow],
       ),
     ];
@@ -1174,14 +1171,7 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
         null,
         3,
       ),
-      ?p.one(
-        IdeaRoles.blush,
-        hue: 25,
-        width: 25,
-        minC: 20,
-        minL: 35,
-        maxL: 60,
-      ),
+      ?p.one(IdeaRoles.blush, hue: 25, width: 25, minC: 20, minL: 35, maxL: 60),
     ],
   ),
   'black_object': _Recipe(
@@ -1201,99 +1191,131 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
       ?p.one(IdeaRoles.deepShadow, maxL: 18),
     ],
   ),
-  'white_object': _Recipe(4, (p) => <PaletteSuggestion>[
-    ?p.one(IdeaRoles.light, minC: 3, maxC: 15, minL: 85),
-    ?p.gray(IdeaRoles.shadowGray, minL: 72, maxL: 88, tint: _GrayTint.cool),
-    ?p.gray(IdeaRoles.shadow, minL: 55, maxL: 72, tint: _GrayTint.cool),
-    ?p.one(IdeaRoles.accent, minC: 20, minL: 55, maxL: 80),
-  ]),
+  'white_object': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ?p.one(IdeaRoles.light, minC: 3, maxC: 15, minL: 85),
+      ?p.gray(IdeaRoles.shadowGray, minL: 72, maxL: 88, tint: _GrayTint.cool),
+      ?p.gray(IdeaRoles.shadow, minL: 55, maxL: 72, tint: _GrayTint.cool),
+      ?p.one(IdeaRoles.accent, minC: 20, minL: 55, maxL: 80),
+    ],
+  ),
 
   // ------------------------------------------------------ Seasons & holidays
-  'tulip_field': _Recipe(4, (p) => <PaletteSuggestion>[
-    ?p.one(IdeaRoles.mainColor, hue: 32, width: 25, minC: 40, minL: 40),
-    ?p.one(IdeaRoles.secondColor, hue: 95, width: 20, minC: 40, minL: 70),
-    ...p.ladder(
-      p.family(hue: 138, width: 25, minC: 20, want: 2),
-      const [IdeaRoles.light, IdeaRoles.shadow],
-    ),
-  ]),
-  'summer_beach': _Recipe(4, (p) => <PaletteSuggestion>[
-    ?p.one(IdeaRoles.accent, hue: 25, width: 25, minC: 45, minL: 45),
-    ...p.ladder(
-      p.family(hue: 205, width: 30, minC: 20, want: 2),
-      const [IdeaRoles.base, IdeaRoles.shadow],
-    ),
-    ?p.one(IdeaRoles.light, hue: 75, width: 25, minC: 8, maxC: 30, minL: 82),
-  ]),
-  'watermelon_slice': _Recipe(3, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 20, width: 25, minC: 35, want: 2),
-      const [IdeaRoles.light, IdeaRoles.base],
-    ),
-    ?p.one(
-      IdeaRoles.secondColor,
-      hue: 140,
-      width: 30,
-      minC: 25,
-      minL: 35,
-      maxL: 65,
-    ),
-  ]),
-  'forest_mushrooms': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 62, width: 25, minC: 10, maxC: 45),
-      const [IdeaRoles.light, IdeaRoles.base, IdeaRoles.deepShadow],
-    ),
-    ?p.one(
-      IdeaRoles.accent,
-      hue: 30,
-      width: 20,
-      minC: 30,
-      minL: 35,
-      maxL: 60,
-    ),
-  ]),
-  'harvest_basket': _Recipe(5, (p) => <PaletteSuggestion>[
-    ?p.one(IdeaRoles.mainColor, hue: 30, width: 20, minC: 35, minL: 40),
-    ?p.one(IdeaRoles.secondColor, hue: 110, width: 25, minC: 25, minL: 60),
-    ?p.one(IdeaRoles.thirdColor, hue: 58, width: 20, minC: 40, minL: 55),
-    ?p.gray(IdeaRoles.shadowGray, minL: 45, maxL: 70, tint: _GrayTint.warm),
-    ?p.one(IdeaRoles.deepShadow, maxL: 30),
-  ]),
-  'hot_chocolate': _Recipe(3, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 60, width: 25, minC: 12, want: 2),
-      const [IdeaRoles.light, IdeaRoles.base],
-    ),
-    ?p.one(IdeaRoles.accent, hue: 28, width: 25, minC: 40, minL: 40),
-  ]),
-  'lunar_new_year': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 32, width: 20, minC: 35),
-      const [IdeaRoles.light, IdeaRoles.base, IdeaRoles.deepShadow],
-    ),
-    ?p.one(
-      IdeaRoles.accent,
-      hue: 85,
-      width: 20,
-      minC: 35,
-      minL: 60,
-      maxL: 80,
-    ),
-  ]),
-  'diwali_lamps': _Recipe(5, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 50, width: 25, minC: 25, want: 2),
-      const [IdeaRoles.light, IdeaRoles.base],
-    ),
-    ?p.one(IdeaRoles.accent, hue: 90, width: 20, minC: 40, minL: 75),
-    ?p.one(IdeaRoles.secondColor, hue: 345, width: 25, minC: 40, minL: 45),
-    ?p.one(IdeaRoles.thirdColor, hue: 200, width: 30, minC: 30, minL: 45),
-  ]),
-  'hanukkah_candles': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(p.family(hue: 262, width: 30, minC: 15), null, 3),
-    ?p.one(IdeaRoles.accent, hue: 90, width: 20, minC: 35, minL: 75),
-  ]),
+  'tulip_field': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ?p.one(IdeaRoles.mainColor, hue: 32, width: 25, minC: 40, minL: 40),
+      ?p.one(IdeaRoles.secondColor, hue: 95, width: 20, minC: 40, minL: 70),
+      ...p.ladder(p.family(hue: 138, width: 25, minC: 20, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.shadow,
+      ]),
+    ],
+  ),
+  'summer_beach': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ?p.one(IdeaRoles.accent, hue: 25, width: 25, minC: 45, minL: 45),
+      ...p.ladder(p.family(hue: 205, width: 30, minC: 20, want: 2), const [
+        IdeaRoles.base,
+        IdeaRoles.shadow,
+      ]),
+      ?p.one(IdeaRoles.light, hue: 75, width: 25, minC: 8, maxC: 30, minL: 82),
+    ],
+  ),
+  'watermelon_slice': _Recipe(
+    3,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 20, width: 25, minC: 35, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
+      ?p.one(
+        IdeaRoles.secondColor,
+        hue: 140,
+        width: 30,
+        minC: 25,
+        minL: 35,
+        maxL: 65,
+      ),
+    ],
+  ),
+  'forest_mushrooms': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 62, width: 25, minC: 10, maxC: 45), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+        IdeaRoles.deepShadow,
+      ]),
+      ?p.one(
+        IdeaRoles.accent,
+        hue: 30,
+        width: 20,
+        minC: 30,
+        minL: 35,
+        maxL: 60,
+      ),
+    ],
+  ),
+  'harvest_basket': _Recipe(
+    5,
+    (p) => <PaletteSuggestion>[
+      ?p.one(IdeaRoles.mainColor, hue: 30, width: 20, minC: 35, minL: 40),
+      ?p.one(IdeaRoles.secondColor, hue: 110, width: 25, minC: 25, minL: 60),
+      ?p.one(IdeaRoles.thirdColor, hue: 58, width: 20, minC: 40, minL: 55),
+      ?p.gray(IdeaRoles.shadowGray, minL: 45, maxL: 70, tint: _GrayTint.warm),
+      ?p.one(IdeaRoles.deepShadow, maxL: 30),
+    ],
+  ),
+  'hot_chocolate': _Recipe(
+    3,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 60, width: 25, minC: 12, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
+      ?p.one(IdeaRoles.accent, hue: 28, width: 25, minC: 40, minL: 40),
+    ],
+  ),
+  'lunar_new_year': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 32, width: 20, minC: 35), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+        IdeaRoles.deepShadow,
+      ]),
+      ?p.one(
+        IdeaRoles.accent,
+        hue: 85,
+        width: 20,
+        minC: 35,
+        minL: 60,
+        maxL: 80,
+      ),
+    ],
+  ),
+  'diwali_lamps': _Recipe(
+    5,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 50, width: 25, minC: 25, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
+      ?p.one(IdeaRoles.accent, hue: 90, width: 20, minC: 40, minL: 75),
+      ?p.one(IdeaRoles.secondColor, hue: 345, width: 25, minC: 40, minL: 45),
+      ?p.one(IdeaRoles.thirdColor, hue: 200, width: 30, minC: 30, minL: 45),
+    ],
+  ),
+  'hanukkah_candles': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 262, width: 30, minC: 15), null, 3),
+      ?p.one(IdeaRoles.accent, hue: 90, width: 20, minC: 35, minL: 75),
+    ],
+  ),
   'painted_eggs': _Recipe(4, (p) {
     final PaletteSuggestion? main = p.one(
       IdeaRoles.mainColor,
@@ -1325,70 +1347,82 @@ final Map<String, _Recipe> _recipes = <String, _Recipe>{
       ?p.gray(IdeaRoles.shadowGray, minL: 60, maxL: 80),
     ];
   }),
-  'dia_de_muertos': _Recipe(5, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 58, width: 20, minC: 40, want: 2),
-      const [IdeaRoles.light, IdeaRoles.base],
-    ),
-    ?p.one(IdeaRoles.secondColor, hue: 345, width: 25, minC: 40, minL: 45),
-    ?p.one(IdeaRoles.thirdColor, hue: 200, width: 30, minC: 30, minL: 45),
-    ?p.one(IdeaRoles.deepShadow, maxL: 22),
-  ]),
+  'dia_de_muertos': _Recipe(
+    5,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 58, width: 20, minC: 40, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
+      ?p.one(IdeaRoles.secondColor, hue: 345, width: 25, minC: 40, minL: 45),
+      ?p.one(IdeaRoles.thirdColor, hue: 200, width: 30, minC: 30, minL: 45),
+      ?p.one(IdeaRoles.deepShadow, maxL: 22),
+    ],
+  ),
   'valentine_card': _Recipe(
     3,
     (p) => p.ladder(p.family(hue: 355, width: 25, minC: 20), null, 3),
   ),
-  'carnival_mask': _Recipe(4, (p) => <PaletteSuggestion>[
-    ?p.one(
-      IdeaRoles.mainColor,
-      hue: 305,
-      width: 30,
-      minC: 30,
-      minL: 35,
-      maxL: 65,
-    ),
-    ?p.one(
-      IdeaRoles.secondColor,
-      hue: 200,
-      width: 30,
-      minC: 30,
-      minL: 40,
-      maxL: 70,
-    ),
-    ?p.one(
-      IdeaRoles.accent,
-      hue: 85,
-      width: 20,
-      minC: 35,
-      minL: 60,
-      maxL: 80,
-    ),
-    ?p.one(IdeaRoles.deepShadow, maxL: 25),
-  ]),
-  'midsummer_crown': _Recipe(5, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 138, width: 25, minC: 20, want: 2),
-      const [IdeaRoles.light, IdeaRoles.shadow],
-    ),
-    ?p.one(IdeaRoles.mainColor, hue: 255, width: 30, minC: 30, minL: 50),
-    ?p.one(IdeaRoles.secondColor, hue: 95, width: 20, minC: 40, minL: 70),
-    ?p.one(IdeaRoles.thirdColor, hue: 355, width: 25, minC: 25, minL: 60),
-  ]),
-  'eid_night': _Recipe(4, (p) => <PaletteSuggestion>[
-    ...p.ladder(
-      p.family(hue: 205, width: 30, minC: 15, want: 2),
-      const [IdeaRoles.light, IdeaRoles.base],
-    ),
-    ?p.one(IdeaRoles.secondColor, hue: 305, width: 35, minC: 12, maxL: 45),
-    ?p.one(
-      IdeaRoles.accent,
-      hue: 85,
-      width: 20,
-      minC: 35,
-      minL: 60,
-      maxL: 80,
-    ),
-  ]),
+  'carnival_mask': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ?p.one(
+        IdeaRoles.mainColor,
+        hue: 305,
+        width: 30,
+        minC: 30,
+        minL: 35,
+        maxL: 65,
+      ),
+      ?p.one(
+        IdeaRoles.secondColor,
+        hue: 200,
+        width: 30,
+        minC: 30,
+        minL: 40,
+        maxL: 70,
+      ),
+      ?p.one(
+        IdeaRoles.accent,
+        hue: 85,
+        width: 20,
+        minC: 35,
+        minL: 60,
+        maxL: 80,
+      ),
+      ?p.one(IdeaRoles.deepShadow, maxL: 25),
+    ],
+  ),
+  'midsummer_crown': _Recipe(
+    5,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 138, width: 25, minC: 20, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.shadow,
+      ]),
+      ?p.one(IdeaRoles.mainColor, hue: 255, width: 30, minC: 30, minL: 50),
+      ?p.one(IdeaRoles.secondColor, hue: 95, width: 20, minC: 40, minL: 70),
+      ?p.one(IdeaRoles.thirdColor, hue: 355, width: 25, minC: 25, minL: 60),
+    ],
+  ),
+  'eid_night': _Recipe(
+    4,
+    (p) => <PaletteSuggestion>[
+      ...p.ladder(p.family(hue: 205, width: 30, minC: 15, want: 2), const [
+        IdeaRoles.light,
+        IdeaRoles.base,
+      ]),
+      ?p.one(IdeaRoles.secondColor, hue: 305, width: 35, minC: 12, maxL: 45),
+      ?p.one(
+        IdeaRoles.accent,
+        hue: 85,
+        width: 20,
+        minC: 35,
+        minL: 60,
+        maxL: 80,
+      ),
+    ],
+  ),
   'holi_colours': _Recipe(4, (p) {
     final PaletteSuggestion? main = p.one(
       IdeaRoles.mainColor,
@@ -1564,18 +1598,13 @@ final class _Picker {
     : _random = math.Random(seed),
       _pool = <_Swatch>[
         for (final MarkerColor color in candidates)
-          if (!_isBlender(color)) _Swatch(color),
+          if (!isColourlessBlender(color)) _Swatch(color),
       ];
 
   final int seed;
   final math.Random _random;
   final List<_Swatch> _pool;
   final Set<String> _used = <String>{};
-
-  static bool _isBlender(MarkerColor color) =>
-      color.newCode == '0' ||
-      color.newName.toLowerCase().contains('blender') ||
-      color.oldName.toLowerCase().contains('blender');
 
   Iterable<_Swatch> get _free => _pool.where((s) => !_used.contains(s.key));
 

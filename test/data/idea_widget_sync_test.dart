@@ -10,6 +10,7 @@ import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/data/idea_widget_sync.dart';
 
+import '../support/custom_markers.dart';
 import '../support/l10n.dart';
 
 MarkerRepository _markers() =>
@@ -35,7 +36,6 @@ _rig({
   final IdeaWidgetSync sync = IdeaWidgetSync(
     settings: settings,
     markers: markers,
-    ownColors: ownColors,
     dried: StoredDriedMarkerRepository(store),
     writer: writer ?? (String json) async => writes.add(json),
     enabled: enabled,
@@ -213,7 +213,6 @@ void main() {
       final IdeaWidgetSync sync = IdeaWidgetSync(
         settings: settings,
         markers: _markers(),
-        ownColors: StoredOwnColorRepository(store),
         dried: StoredDriedMarkerRepository(store),
       );
       expect(sync.enabled, isFalse);
@@ -249,7 +248,6 @@ void main() {
         markers: MarkerRepository(
           loadAsset: (String path) => throw const FileSystemException('x'),
         ),
-        ownColors: StoredOwnColorRepository(store),
         dried: StoredDriedMarkerRepository(store),
         writer: (String json) async => writes.add(json),
       );
@@ -271,6 +269,62 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(_decode(rig.writes.last)['label'], 'Idea del día');
       await rig.sync.dispose();
+    });
+  });
+
+  group('stale catalogues', () {
+    tearDown(() => MarkerBrand.debugOfferCustom = null);
+
+    test('a catalogue change while it reads is never written stale', () async {
+      MarkerBrand.debugOfferCustom = true;
+      final InMemoryKeyValueStore store = InMemoryKeyValueStore();
+      final StoredAppSettingsRepository settings = StoredAppSettingsRepository(
+        store,
+        initial: AppScope.previewSettings().copyWith(
+          brand: MarkerBrand.custom,
+          settings: AppSettings(
+            extraMarkerIds: <String>{
+              for (final String code in <String>['A1', 'A2', 'A3', 'A4', 'A5'])
+                'custom:$code',
+            },
+          ),
+        ),
+      );
+      final MarkerRepository markers = _markers();
+      // No colours yet; they all arrive while the widget reads.
+      final RacingCustomMarkerSource source = RacingCustomMarkerSource(
+        customCatalogOf(1, <String, String?>{
+          'A1': null,
+          'A2': null,
+          'A3': null,
+          'A4': null,
+          'A5': null,
+        }),
+      )..next = customCatalogOf(2, <String, String?>{
+          'A1': '0a1b2c',
+          'A2': 'e8a0a8',
+          'A3': '2b2a2c',
+          'A4': '33aa55',
+          'A5': 'ffcc00',
+        });
+      markers.customMarkers = source;
+      final List<String> writes = <String>[];
+      final IdeaWidgetSync sync = IdeaWidgetSync(
+        settings: settings,
+        markers: markers,
+        dried: StoredDriedMarkerRepository(store),
+        writer: (String json) async => writes.add(json),
+        deviceLocales: () => const <Locale>[Locale('en', 'US')],
+        debounce: Duration.zero,
+      );
+      await sync.sync();
+      expect(source.next, isNull, reason: 'the race happened');
+      expect(writes, hasLength(1));
+      final List<Object?> items = _decode(writes.single)['items']! as List;
+      expect(
+        items.any((Object? i) => ((i! as Map)['colors']! as List).isNotEmpty),
+        isTrue,
+      );
     });
   });
 }

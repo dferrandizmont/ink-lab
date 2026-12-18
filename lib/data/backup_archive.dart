@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -29,7 +30,7 @@ import 'photo_metadata.dart';
 /// written, so an archive that is refused leaves the data the user has
 /// exactly as it was, photos included. The photos are written before the
 /// document, and undone if staging fails. If a document section fails after
-/// others were published, their newly referenced photos are kept.
+/// others were published, every section is put back and the photos with it.
 final class BackupArchiveService {
   BackupArchiveService({
     required this.backup,
@@ -116,12 +117,40 @@ final class BackupArchiveService {
   ///
   /// Throws a [BackupArchiveException] when the diary holds more photos than
   /// an archive may carry: an archive this build cannot read back is not
-  /// worth writing.
+  /// worth writing. For the same reason a [BackupExportException] when the
+  /// document and its pages would not pass this build's own checks.
   Future<({Uint8List bytes, int omittedPhotos})>
   exportArchiveWithReport() async {
     final List<ArtworkEntry> entries = backup.artworkDiary.entries;
     final Set<String> photoNames = _photoNames(entries);
-    final String document = backup.exportJson();
+    final bool custom = MarkerBrand.offersCustom;
+    // The editable pages are read first: one that refers to a custom marker
+    // makes the document version 2 (spec §5.7.2).
+    final Map<String, Uint8List> pageBytes = <String, Uint8List>{};
+    for (final String name in <String>{
+      for (final entry in entries) ?entry.paintedPhoto,
+    }) {
+      if (!isSafePhotoName(name)) continue;
+      final Uint8List? bytes = await backup.artworkDiary.editablePageStore.read(
+        name,
+      );
+      if (bytes == null) continue;
+      if (bytes.length <= maxEntryBytes && !await _isEditablePage(bytes)) {
+        continue;
+      }
+      pageBytes[name] = bytes;
+    }
+    final bool pagesHoldCustom =
+        custom &&
+        pageBytes.values.any(
+          (Uint8List page) => _markerIdsIn(page).any(_isCustomMarkerId),
+        );
+    final String document = backup.exportJson(pagesHoldCustom: pagesHoldCustom);
+    final bool strict =
+        custom &&
+        RegExp(
+          '^\\{"${BackupService.versionField}":${BackupService.currentVersion}[,}]',
+        ).hasMatch(document);
     if (document.length > BackupService.maxDocumentLength) {
       throw BackupArchiveException(
         'the data makes a document of ${document.length} characters, more '
@@ -169,21 +198,21 @@ final class BackupArchiveService {
       add('$photosFolder/$name', clean);
       foundPhotos.add(name);
     }
-    final pageNames = <String>{
-      for (final entry in entries) ?entry.paintedPhoto,
-    };
     int pageCount = 0;
-    for (final String name in pageNames.intersection(foundPhotos)) {
-      final Uint8List? bytes = await backup.artworkDiary.editablePageStore.read(
-        name,
-      );
-      if (bytes == null) continue;
-      if (bytes.length <= maxEntryBytes && !await _isEditablePage(bytes)) {
-        continue;
-      }
-      add('$pagesFolder/$name', bytes);
+    final Set<String> pageIds = <String>{};
+    for (final MapEntry<String, Uint8List> page in pageBytes.entries) {
+      if (!foundPhotos.contains(page.key)) continue;
+      // A version 2 reader is strict: a page holding an id it refuses is
+      // written the way the stores read ids.
+      final Uint8List bytes = strict
+          ? await _writablePage(page.value)
+          : page.value;
+      add('$pagesFolder/${page.key}', bytes);
       pageCount++;
+      if (custom) pageIds.addAll(_markerIdsIn(bytes));
     }
+    // The writer never hands out a backup its own reader refuses.
+    if (custom) backup.checkWritten(document, pageMarkerIds: pageIds);
     add(
       manifestEntryName,
       utf8.encode(_manifestJson(foundPhotos.length, pageCount)),
@@ -214,60 +243,227 @@ final class BackupArchiveService {
   /// Throws a [BackupArchiveException] for anything that is not a readable
   /// archive of this format.
   /// Returns the number of referenced photos that could not be sanitized.
-  Future<int> importArchive(Uint8List bytes) async {
+  Future<int> importArchive(Uint8List bytes) async =>
+      (await importArchiveWithReport(bytes)).omittedPhotos;
+
+  /// Reads and checks the whole archive, the document and its editable pages
+  /// included, without writing anything: what [importArchive] would restore
+  /// (spec §5.7.5), for the confirmation.
+  ///
+  /// Throws a [BackupArchiveException] for an archive [importArchive] would
+  /// refuse.
+  Future<BackupSummary> inspectArchive(Uint8List bytes) async {
     final _ArchiveContents contents = _readArchive(bytes);
-    final wanted = _readDocument(contents.backupJson);
+    await _checkPages(contents.pages);
+    try {
+      return backup.validateJson(
+        contents.backupJson,
+        pageMarkerIds: _pageMarkerIds(contents.pages),
+      );
+    } on BackupFormatException catch (error) {
+      throw _documentRefused(error);
+    }
+  }
+
+  /// [importArchive], with what the document held and the references to
+  /// deleted custom markers it left out.
+  ///
+  /// The restore runs alone in the queue of custom marker operations, with
+  /// the wishlist sync paused ([BackupService.runRestore]).
+  Future<({int omittedPhotos, BackupSummary summary})> importArchiveWithReport(
+    Uint8List bytes,
+  ) async {
+    final _ArchiveContents contents = _readArchive(bytes);
+    final Set<String> pageIds = _pageMarkerIds(contents.pages);
+    final wanted = _readDocument(contents.backupJson, pageIds);
     final references = ArtworkPhotoReferences.of(
       backup.artworkDiary.photoStore,
     );
-    return references.runImport(() async {
-      final files = <_BackupFile>[];
-      final foundPhotos = <String>{};
-      final omittedPhotos = <String>{};
-      for (final photo in contents.photos.entries) {
-        if (!(wanted.photos?.contains(photo.key) ?? false)) continue;
-        final Uint8List? clean = await _cleanPhoto(photo.value);
-        if (clean == null) {
-          omittedPhotos.add(photo.key);
-          continue;
+    return backup.runRestore(
+      () => references.runImport(() async {
+        // The same page check as [inspectArchive], before anything is
+        // written.
+        await _checkPages(contents.pages);
+        // A backup made before custom markers keeps the swatch photos of
+        // the device's custom markers: an incoming photo with one of their
+        // names is staged under a new one.
+        final Map<String, String> renames = wanted.summary.legacy
+            ? await _renamesFor(wanted.photos ?? const <String>{}, contents)
+            : const <String, String>{};
+        String staged(String name) => renames[name] ?? name;
+        final files = <_BackupFile>[];
+        final foundPhotos = <String>{};
+        final omittedPhotos = <String>{};
+        for (final photo in contents.photos.entries) {
+          if (!(wanted.photos?.contains(photo.key) ?? false)) continue;
+          final Uint8List? clean = await _cleanPhoto(photo.value);
+          if (clean == null) {
+            omittedPhotos.add(photo.key);
+            continue;
+          }
+          foundPhotos.add(photo.key);
+          files.add((store: photos, name: staged(photo.key), bytes: clean));
         }
-        foundPhotos.add(photo.key);
-        files.add((store: photos, name: photo.key, bytes: clean));
-      }
-      final acceptedPages = <String>{};
-      for (final page in contents.pages.entries) {
-        if (omittedPhotos.contains(page.key) ||
-            await PageTryDraft.isLegacyIpd2Page(page.value)) {
-          continue;
+        final acceptedPages = <String>{};
+        for (final page in contents.pages.entries) {
+          if (omittedPhotos.contains(page.key) ||
+              await PageTryDraft.isLegacyIpd2Page(page.value)) {
+            continue;
+          }
+          if (!await _isEditablePage(page.value)) {
+            throw BackupArchiveException(
+              'the editable page "${page.key}" is unreadable',
+              reason: BackupArchiveReason.unsupportedFormat,
+              field: '$pagesFolder/${page.key}',
+            );
+          }
+          if (wanted.pages.contains(page.key) &&
+              foundPhotos.contains(page.key)) {
+            acceptedPages.add(staged(page.key));
+            files.add((
+              store: backup.artworkDiary.editablePageStore,
+              name: staged(page.key),
+              bytes: page.value,
+            ));
+          }
         }
-        if (!await _isEditablePage(page.value)) {
-          throw BackupArchiveException(
-            'the editable page "${page.key}" is unreadable',
-            reason: BackupArchiveReason.unsupportedFormat,
-            field: '$pagesFolder/${page.key}',
+        final written = await _writeFiles(files);
+        final BackupSummary summary;
+        try {
+          summary = await backup.importJson(
+            contents.backupJson,
+            acceptedPages: acceptedPages,
+            pageMarkerIds: pageIds,
+            photoRenames: renames,
           );
+        } catch (_) {
+          await _undoFiles(written);
+          rethrow;
         }
-        if (wanted.pages.contains(page.key) && foundPhotos.contains(page.key)) {
-          acceptedPages.add(page.key);
-          files.add((
-            store: backup.artworkDiary.editablePageStore,
-            name: page.key,
-            bytes: page.value,
-          ));
-        }
-      }
-      final written = await _writeFiles(files);
-      try {
-        await backup.importJson(
-          contents.backupJson,
-          acceptedPages: acceptedPages,
+        return (omittedPhotos: omittedPhotos.length, summary: summary);
+      }),
+    );
+  }
+
+  /// Every editable page of the archive is a page this build reads, whole
+  /// (or a recognised IPD2 page, which the import skips). The inspection and
+  /// the import check the same way, so a confirmed restore never stops at a
+  /// page.
+  Future<void> _checkPages(Map<String, Uint8List> pages) async {
+    for (final MapEntry<String, Uint8List> page in pages.entries) {
+      if (await PageTryDraft.isLegacyIpd2Page(page.value)) continue;
+      if (!await _isEditablePage(page.value)) {
+        throw BackupArchiveException(
+          'the editable page "${page.key}" is unreadable',
+          reason: BackupArchiveReason.unsupportedFormat,
+          field: '$pagesFolder/${page.key}',
         );
-      } catch (_) {
-        await _undoFiles(written);
-        rethrow;
       }
-      return omittedPhotos.length;
-    });
+    }
+  }
+
+  /// The marker ids every editable page of the archive holds, checked by
+  /// [_checkPages] first.
+  Set<String> _pageMarkerIds(Map<String, Uint8List> pages) {
+    if (!MarkerBrand.offersCustom) return const <String>{};
+    final Set<String> ids = <String>{};
+    for (final MapEntry<String, Uint8List> page in pages.entries) {
+      try {
+        ids.addAll(PageTryDraft.markerIdsIn(page.value));
+      } catch (_) {
+        throw BackupArchiveException(
+          'the editable page "${page.key}" is unreadable',
+          reason: BackupArchiveReason.unsupportedFormat,
+          field: '$pagesFolder/${page.key}',
+        );
+      }
+    }
+    return ids;
+  }
+
+  /// New names for the incoming photos of [wanted] that would overwrite a
+  /// photo the restore keeps ([BackupService.keptPhotoNames]).
+  Future<Map<String, String>> _renamesFor(
+    Set<String> wanted,
+    _ArchiveContents contents,
+  ) async {
+    final Set<String> kept = backup.keptPhotoNames;
+    final Map<String, String> renames = <String, String>{};
+    for (final String name in contents.photos.keys) {
+      if (!wanted.contains(name) || !kept.contains(name)) continue;
+      final int dot = name.lastIndexOf('.');
+      final String extension = dot > 0 ? name.substring(dot) : '';
+      String stem = dot > 0 ? name.substring(0, dot) : name;
+      if (stem.length > 100) stem = stem.substring(0, 100);
+      while (true) {
+        final String candidate =
+            '$stem-r${_random.nextInt(1 << 30).toRadixString(36)}$extension';
+        if (isSafePhotoName(candidate) &&
+            !contents.photos.containsKey(candidate) &&
+            !kept.contains(candidate) &&
+            !renames.containsValue(candidate) &&
+            await photos.read(candidate) == null) {
+          renames[name] = candidate;
+          break;
+        }
+      }
+    }
+    return renames;
+  }
+
+  static final Random _random = Random.secure();
+
+  /// [bytes], an editable page, with every marker id a version 2 reader
+  /// refuses written the way the stores read ids
+  /// ([BackupService.writableMarkerId]); the same bytes when there is none.
+  static Future<Uint8List> _writablePage(Uint8List bytes) async {
+    if (_markerIdsIn(bytes)
+        .every((String id) => BackupService.writableMarkerId(id) == id)) {
+      return bytes;
+    }
+    final PageTryDraft page = await PageTryDraft.decode(bytes);
+    String fix(String assignment) => assignment.isEmpty
+        ? assignment
+        : BackupService.writableMarkerId(assignment);
+    Object? step(Object? marker) => switch (marker) {
+      final String id => fix(id),
+      final Map<int, String?> group => <int, String?>{
+        for (final MapEntry<int, String?> e in group.entries)
+          e.key: e.value == null ? null : fix(e.value!),
+      },
+      _ => marker,
+    };
+    List<PageTryMarkerStep> history(
+      List<PageTryMarkerStep> steps,
+    ) => <PageTryMarkerStep>[
+      for (final (:zone, :marker) in steps) (zone: zone, marker: step(marker)),
+    ];
+    return PageTryDraft(
+      page.snapshot,
+      markers: <int, String>{
+        for (final MapEntry<int, String> e in page.markerAssignments.entries)
+          e.key: fix(e.value),
+      },
+      undoMarkers: history(page.undoMarkers),
+      redoMarkers: history(page.redoMarkers),
+      hiddenRedo: page.hiddenRedo,
+      prefillDecision: page.prefillDecision,
+      prefilledZones: page.prefilledZones,
+    ).encode(forDiary: true);
+  }
+
+  static Set<String> _markerIdsIn(Uint8List page) {
+    try {
+      return PageTryDraft.markerIdsIn(page);
+    } catch (_) {
+      return const <String>{};
+    }
+  }
+
+  static bool _isCustomMarkerId(String id) {
+    final int separator = id.indexOf(':');
+    return separator > 0 &&
+        id.substring(0, separator).trim() == MarkerBrand.custom.id;
   }
 
   Future<Uint8List?> _cleanPhoto(Uint8List bytes) async {
@@ -597,17 +793,24 @@ final class BackupArchiveService {
   ///
   /// The whole document is read and checked, exactly as the clipboard import
   /// checks it, so a document that is refused is refused here too.
-  ({Set<String>? photos, Set<String> pages}) _readDocument(String json) {
+  ({Set<String>? photos, Set<String> pages, BackupSummary summary})
+  _readDocument(String json, Set<String> pageMarkerIds) {
     try {
-      return backup.readArchiveFileNames(json);
+      return backup.readArchiveFileNames(json, pageMarkerIds: pageMarkerIds);
     } on BackupFormatException catch (error) {
-      throw BackupArchiveException(
-        'the backup document is not one this build reads: ${error.message}',
-        reason: BackupArchiveReason.unsupportedFormat,
-        field: backupEntryName,
-      );
+      throw _documentRefused(error);
     }
   }
+
+  /// The archive refusal for a document the backup refused.
+  static BackupArchiveException _documentRefused(BackupFormatException error) =>
+      BackupArchiveException(
+        'the backup document is not one this build reads: ${error.message}',
+        reason: error is BackupInconsistentException
+            ? BackupArchiveReason.inconsistent
+            : BackupArchiveReason.unsupportedFormat,
+        field: backupEntryName,
+      );
 
   /// The photos of the archive, by name.
   Map<String, Uint8List> _filesIn(

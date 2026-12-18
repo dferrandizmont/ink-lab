@@ -1,0 +1,40 @@
+{
+  "body": "AQ1Hb2xkZW4g8J+OqCAxBQUEBQEHBFIxMjMwMTIBMAJaMOigqAARIqvN7////w5UZWludGUgI0FCQ0RFRgZbQm9pc10N77u/Q2Fmw6kg8J+OqAdCbGVuZGVy",
+  "compressed": "Y+R1z89JSc1T+DC/b4WCISsrCysjO0uQoZGxgaERowFTlMGLBSsYBJVWn33///9/vpDUzLySVAVlRydnF1c3tmin/MziWN73u/c7J6YdXgk2hN0pJzUvJbUIAA==",
+  "crc": "ED82F373",
+  "shareId": "GOLD01",
+  "parts": [
+    "ILS1/11/GOLD01/ED82F373/137/CSC9+EA9Q%E9VRAE76J4EDKGQK5OI1JK4*O96JK JMDGKERKLPA2LOIT0S13P*IE7KFGWMDW44OQ+QY$N:RA7 C7:4Z.2.17GAD6/VTRSJ8SEYNNL700L/*B6+67/R2/49/5**M00"
+  ],
+  "expected": {
+    "format": "ink-lab-set",
+    "version": 1,
+    "name": "Golden 🎨 1",
+    "markers": [
+      {
+        "code": "R123",
+        "name": "Teinte #ABCDEF",
+        "hex": "e8a0a8"
+      },
+      {
+        "code": "R12",
+        "name": "[Bois]"
+      },
+      {
+        "code": "R122",
+        "name": "﻿Café 🎨",
+        "hex": "001122"
+      },
+      {
+        "code": "0",
+        "hex": "abcdef"
+      },
+      {
+        "code": "Z0",
+        "name": "Blender",
+        "hex": "ffffff",
+        "blender": true
+      }
+    ]
+  }
+}

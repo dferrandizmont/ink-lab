@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -83,7 +85,7 @@ class _MapData {
 class _ColourMapPageState extends State<ColourMapPage> {
   AppScope? _scope;
   Future<_MapData>? _data;
-  StreamSubscription<Object?>? _settingsChanges, _driedChanges, _ownChanges;
+  StreamSubscription<Object?>? _settingsChanges, _driedChanges, _catalogChanges;
   bool _showRange = false;
   String? _selectedId;
 
@@ -95,9 +97,10 @@ class _ColourMapPageState extends State<ColourMapPage> {
       _scope = scope;
       _settingsChanges?.cancel();
       _driedChanges?.cancel();
-      _ownChanges?.cancel();
+      _catalogChanges?.cancel();
       // The map follows the collection: the brand, "Mix my brands", a
-      // marker added, dried out or given a colour of its own.
+      // marker added, dried out or given a colour of its own, a custom marker
+      // changed.
       void reload(Object? _) {
         if (!mounted) return;
         setState(() {
@@ -111,7 +114,7 @@ class _ColourMapPageState extends State<ColourMapPage> {
 
       _settingsChanges = scope.settings.changes.listen(reload);
       _driedChanges = scope.dried.changes.listen(reload);
-      _ownChanges = scope.ownColors.changes.listen(reload);
+      _catalogChanges = scope.markers.catalogChanges.listen(reload);
       _data = CollectionSnapshot.load(
         scope,
         respectScope: true,
@@ -123,7 +126,7 @@ class _ColourMapPageState extends State<ColourMapPage> {
   void dispose() {
     _settingsChanges?.cancel();
     _driedChanges?.cancel();
-    _ownChanges?.cancel();
+    _catalogChanges?.cancel();
     super.dispose();
   }
 
@@ -208,7 +211,9 @@ class _ColourMapPageState extends State<ColourMapPage> {
               icon: InkIcons.grid,
               title: allDried
                   ? l10n.driedTitle
-                  : l10n.missingMarkersTitle(data.snapshot.activeBrand.label),
+                  : l10n.missingMarkersTitle(
+                      brandLabel(l10n, data.snapshot.activeBrand),
+                    ),
               message: allDried ? l10n.allMarkersDried : null,
               actions: <Widget>[
                 InkButton.secondary(

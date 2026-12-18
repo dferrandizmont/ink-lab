@@ -1,5 +1,9 @@
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
+
 import '../settings/dialogs.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
@@ -71,7 +75,11 @@ class _WishlistCardState extends State<WishlistCard> {
     final NoticeTarget target = NoticeTarget(context);
     await Clipboard.setData(
       ClipboardData(
-        text: shoppingListText(markers, mode: widget.nameDisplayMode),
+        text: shoppingListText(
+          markers,
+          mode: widget.nameDisplayMode,
+          brandLabel: (brand) => brandLabel(context.l10n, brand),
+        ),
       ),
     );
     // Back can end the route before the platform finishes copying.

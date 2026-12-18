@@ -1,3 +1,5 @@
+import '../../widgets/brand_label.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -10,6 +12,7 @@ import '../../../core/brand_equivalents.dart';
 import '../../../core/collection_selection.dart';
 import '../../../core/color_utils.dart';
 import '../../../core/hex_search.dart';
+import '../../../core/model/custom_marker.dart';
 import '../../../core/models.dart';
 import '../../../core/own_colors.dart';
 import '../../../core/swatch_card_location.dart';
@@ -33,6 +36,9 @@ import '../../widgets/skeleton_block.dart';
 import '../../widgets/swatch_list_tile.dart';
 import '../collection/collection_page.dart';
 import '../collection/collection_summary.dart';
+import '../custom/custom_marker_page.dart';
+import '../custom/custom_delete.dart';
+import '../custom/custom_sets_sheet.dart';
 import '../match/color_sampling.dart';
 import '../match/image_picker_service.dart';
 import '../page_try/page_try_entry_slot.dart';
@@ -106,11 +112,15 @@ class _SwatchesPageState extends State<SwatchesPage> {
 
   /// Product lines the swatches are narrowed to; empty means every line.
   final Set<MarkerLine> _selectedLines = <MarkerLine>{};
+
+  /// Sets of the custom markers the swatches are narrowed to; empty means
+  /// every set. A set that is deleted drops out of it (see [_activeSetIds]).
+  final Set<String> _selectedSetIds = <String>{};
   bool _listLayout = false;
 
   AppScope? _scope;
   Stream<AppSettingsState>? _settingsChanges;
-  Stream<Map<String, String>>? _ownColorChanges;
+  Stream<void>? _catalogChanges;
   Stream<Set<String>>? _driedChanges;
 
   /// The picker of the photo of a real swatch: pictures scaled to about
@@ -153,13 +163,25 @@ class _SwatchesPageState extends State<SwatchesPage> {
   /// sheet to close.
   Timer? _handOverRetry;
 
+  /// Takes the detail sheet away for good (its marker is gone); `null` while
+  /// no sheet is open.
+  VoidCallback? _closeSheet;
+
+  /// Reads the marker of the open detail (sheet or pane) again from the
+  /// catalogue; `null` while no detail is on screen.
+  VoidCallback? _refreshDetail;
+
   /// The brand the page was last showing: another brand forgets the marker.
   MarkerBrand? _brand;
   StreamSubscription<AppSettingsState>? _brandWatch;
+  StreamSubscription<void>? _catalogWatch;
 
   /// Whether the detail is being moved between the sheet, the pane and back,
   /// so a second layout pass does not start the move twice.
   bool _movingDetail = false;
+
+  /// How long a notice stays (the snack bar's own default).
+  static const Duration _noticeDuration = Duration(seconds: 4);
 
   /// The header column (title to chips): one identity, so it keeps its state
   /// (the search field) when it moves in and out of the scroll view.
@@ -200,12 +222,53 @@ class _SwatchesPageState extends State<SwatchesPage> {
       // The stream is captured once: a new stream object on every build
       // would make the StreamBuilder resubscribe on every frame.
       _settingsChanges = scope.settings.changes;
-      _ownColorChanges = scope.ownColors.changes;
+      _catalogChanges = scope.markers.catalogChanges;
       _driedChanges = scope.dried.changes;
       _brand = scope.settings.brand;
       unawaited(_brandWatch?.cancel());
       _brandWatch = scope.settings.changes.listen(_onSettings);
+      unawaited(_catalogWatch?.cancel());
+      _catalogWatch = scope.markers.catalogChanges.listen(
+        (_) => _onCatalog(scope),
+      );
     }
+  }
+
+  /// New colours in the catalogue: the open detail (sheet or pane) shows its
+  /// marker as it is now, or closes when the marker is gone (a custom marker
+  /// deleted, or left without a colour). A marker only remembered (no detail
+  /// on screen) is read again the same way.
+  void _onCatalog(AppScope scope) {
+    final ({MarkerColor color, List<MarkerColor> pool})? selection = _selection;
+    if (selection == null) return;
+    final VoidCallback? refresh = _refreshDetail;
+    if (refresh != null) {
+      refresh();
+      return;
+    }
+    _selection = _current(scope, selection.color, selection.pool);
+  }
+
+  /// [color] as the catalogue has it now, with the swatches of its brand as
+  /// the pool of alternatives; `null` when the marker is gone. While its
+  /// brand is not in memory yet, [color] and [pool] stay as they are.
+  ({MarkerColor color, List<MarkerColor> pool})? _current(
+    AppScope scope,
+    MarkerColor color,
+    List<MarkerColor> pool,
+  ) {
+    final MarkerBrand brand = MarkerBrand.fromId(color.brandId);
+    final List<MarkerColor>? all = scope.markers.peekColors(brand);
+    if (all == null) return (color: color, pool: pool);
+    for (final MarkerColor c in all) {
+      if (c.colorId == color.colorId) {
+        return (
+          color: c,
+          pool: swatchCandidateColors(colors: all, brand: brand),
+        );
+      }
+    }
+    return null;
   }
 
   /// Another brand in Settings: the marker of the old one is not the user's
@@ -222,6 +285,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
     swatchesSearchFocus.removeListener(_onSearchFocus);
     _handOverRetry?.cancel();
     unawaited(_brandWatch?.cancel());
+    unawaited(_catalogWatch?.cancel());
     _pane?.closed();
     _searchController.dispose();
     _paneScroll.dispose();
@@ -246,14 +310,22 @@ class _SwatchesPageState extends State<SwatchesPage> {
 
   /// Keeps the open detail in step with the layout, after the frame:
   ///
-  /// * narrow page, detail in the pane: the pane goes (rotation, Split View),
-  ///   its marker is remembered;
+  /// * narrow page, detail in the pane: the pane goes (rotation, Split View)
+  ///   and its marker opens in a sheet;
   /// * wide page, a sheet open: the sheet closes and its marker opens in the
   ///   pane (a modal sheet over two panes would leave the pane empty);
   /// * wide page, a marker remembered and no pane: it opens in the pane.
   void _syncDetailWithLayout(AppScope scope, {required bool twoPane}) {
     if (!twoPane) {
-      if (_pane != null) _hidePane();
+      if (_pane == null) return;
+      final ({MarkerColor color, List<MarkerColor> pool})? shown = _selection;
+      _hidePane();
+      // The marker on screen goes on in a sheet instead of being closed.
+      if (shown != null) {
+        unawaited(
+          _openDetail(context, scope, shown.color, shown.pool, forPane: false),
+        );
+      }
       return;
     }
     final ({MarkerColor color, List<MarkerColor> pool})? selection = _selection;
@@ -372,24 +444,26 @@ class _SwatchesPageState extends State<SwatchesPage> {
     return StreamBuilder<AppSettingsState>(
       stream: _settingsChanges,
       initialData: scope.settings.state,
-      builder: (BuildContext context, AsyncSnapshot<AppSettingsState> snapshot) {
-        final AppSettingsState state = snapshot.data ?? scope.settings.state;
-        // An own colour set or reset rebuilds the page with the new colours.
-        return StreamBuilder<Map<String, String>>(
-          stream: _ownColorChanges,
-          initialData: scope.ownColors.colors,
-          // Marking a marker as dried out (or usable) redraws its mark.
-          builder:
-              (BuildContext context, AsyncSnapshot<Map<String, String>> _) =>
+      builder:
+          (BuildContext context, AsyncSnapshot<AppSettingsState> snapshot) {
+            final AppSettingsState state =
+                snapshot.data ?? scope.settings.state;
+            // An own colour set or reset, "Use my colours" switched or a custom
+            // marker changed rebuilds the page with the new colours.
+            return StreamBuilder<void>(
+              stream: _catalogChanges,
+              // Marking a marker as dried out (or usable) redraws its mark.
+              builder: (BuildContext context, AsyncSnapshot<void> _) =>
                   StreamBuilder<Set<String>>(
                     stream: _driedChanges,
                     initialData: scope.dried.ids,
-                    builder:
-                        (BuildContext context, AsyncSnapshot<Set<String>> _) =>
-                            _buildCatalogue(context, scope, state),
+                    builder: (
+                      BuildContext context,
+                      AsyncSnapshot<Set<String>> _,
+                    ) => _buildCatalogue(context, scope, state),
                   ),
-        );
-      },
+            );
+          },
     );
   }
 
@@ -462,13 +536,17 @@ class _SwatchesPageState extends State<SwatchesPage> {
     if (_scopeBrand != state.brand) {
       _scopeBrand = state.brand;
       _ownedOnly = owned.isNotEmpty;
+      // The sets filter belongs to the custom brand.
+      _selectedSetIds.clear();
     }
+    final Set<String> activeSets = _activeSetIds(scope);
     // The owned check of a grid cell only means something when the whole
     // range is on screen: with "Mine" (or "Favourites") every cell of the
     // grid would carry it.
     final bool showOwnedMark = !_favoritesOnly && !_ownedOnly;
     bool inView(MarkerColor color) =>
         _inSelectedLines(color) &&
+        (activeSets.isEmpty || color.lines.any(activeSets.contains)) &&
         (_selectedPackId == null || color.sets.contains(_selectedPackId)) &&
         (!_ownedOnly || isOwned(color));
     List<MarkerColor> visible = candidates
@@ -513,12 +591,17 @@ class _SwatchesPageState extends State<SwatchesPage> {
             reserveTrailingFor: context.l10n.swatchesCountOf(total, total),
             // The count of the range is on the title line already: the subtitle
             // says the brand and its series, never a number.
-            subtitle: CollectionSummary.of(state, colors).headline(),
+            subtitle: CollectionSummary.of(
+              state,
+              colors,
+            ).headline(context.l10n),
             // The series of the collection change the subtitle: the header
             // reserves the room of the tallest one, so nothing below moves.
             reserveSubtitleFor: _subtitleVariants(state.brand),
           ),
-          if (owned.isEmpty) _wholeRangeNotice(context, state),
+          // Custom markers have no whole range to fall back to.
+          if (owned.isEmpty && !state.brand.isCustom)
+            _wholeRangeNotice(context, state),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: InkSpacing.pageMargin,
@@ -571,6 +654,8 @@ class _SwatchesPageState extends State<SwatchesPage> {
                     ),
                     child: _emptyState(
                       context,
+                      scope: scope,
+                      noCustomColours: state.brand.isCustom && total == 0,
                       noCollection: owned.isEmpty,
                       noFavorites: !candidates.any(
                         (MarkerColor color) =>
@@ -686,7 +771,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
           ],
           setCount: 0,
           markerCount: 0,
-        ).headline(),
+        ).headline(context.l10n),
     ];
   }
 
@@ -704,7 +789,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
         children: <Widget>[
           Flexible(
             child: Text(
-              context.l10n.swatchesWholeRangeNotice(state.brand.label),
+              context.l10n.swatchesWholeRangeNotice(
+                brandLabel(context.l10n, state.brand),
+              ),
               style: AppTypography.secondary.copyWith(color: ink.fg2),
             ),
           ),
@@ -731,7 +818,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
   /// Number of filters that narrow the results (series, set). The layout
   /// (grid or list) only changes how they are drawn, so it does not count.
   int _activeFilterCount(AppSettingsState state) =>
-      (_selectedPackId != null ? 1 : 0) + (_selectedLines.isNotEmpty ? 1 : 0);
+      (_selectedPackId != null ? 1 : 0) +
+      (_selectedLines.isNotEmpty ? 1 : 0) +
+      (_selectedSetIds.isNotEmpty ? 1 : 0);
 
   Widget _chipRow(
     BuildContext context,
@@ -865,10 +954,26 @@ class _SwatchesPageState extends State<SwatchesPage> {
 
   Widget _emptyState(
     BuildContext context, {
+    required AppScope scope,
+    required bool noCustomColours,
     required bool noCollection,
     required bool noFavorites,
     required bool noOwnedFavorites,
   }) {
+    // Custom markers only show here once they have a colour.
+    if (noCustomColours) {
+      final bool hasSets = scope.markers.customCatalog.sets.isNotEmpty;
+      return EmptyState(
+        key: const ValueKey<String>('swatches-empty-no-colours'),
+        title: context.l10n.swatchesNoColoursTitle,
+        message: context.l10n.swatchesNoColoursBody,
+        icon: InkIcons.grid,
+        actionLabel: hasSets
+            ? context.l10n.swatchesOpenSets
+            : context.l10n.customSetNew,
+        onAction: () => showCustomSetsSheet(context),
+      );
+    }
     if (_ownedOnly && noCollection) {
       return EmptyState(
         title: context.l10n.swatchesEmptyNoOwnedTitle,
@@ -928,7 +1033,20 @@ class _SwatchesPageState extends State<SwatchesPage> {
   /// Whether the favourites switch or a series / set filter narrows the list
   /// (the search text and the "Mine" scope are not counted).
   bool get _hasNarrowingFilters =>
-      _favoritesOnly || _selectedPackId != null || _selectedLines.isNotEmpty;
+      _favoritesOnly ||
+      _selectedPackId != null ||
+      _selectedLines.isNotEmpty ||
+      _selectedSetIds.isNotEmpty;
+
+  /// The custom sets picked in the filters that still exist.
+  Set<String> _activeSetIds(AppScope scope) {
+    if (_selectedSetIds.isEmpty) return const <String>{};
+    final Set<String> existing = <String>{
+      for (final CustomMarkerSet set in scope.markers.customCatalog.sets)
+        set.id,
+    };
+    return _selectedSetIds.intersection(existing);
+  }
 
   /// The empty state's button: clears the search text and every filter it
   /// names. The layout (grid / list) and the "Mine" scope stay as they are.
@@ -939,6 +1057,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
       _favoritesOnly = false;
       _selectedPackId = null;
       _selectedLines.clear();
+      _selectedSetIds.clear();
     });
   }
 
@@ -1087,9 +1206,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
     ];
     for (final MarkerLine line in MarkerLine.values) {
       if (_selectedLines.isNotEmpty && !_selectedLines.contains(line)) continue;
-      final List<OahuSet> lineSets = OahuSet.forLine(
-        line,
-      ).where((OahuSet set) => available.contains(set.id)).toList();
+      final List<OahuSet> lineSets = OahuSet.forLine(line)
+          .where((OahuSet set) => available.contains(set.id))
+          .toList();
       final List<OahuSet> current = lineSets
           .where((OahuSet set) => !set.isLegacy)
           .toList();
@@ -1126,6 +1245,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
     List<MarkerColor> colors,
   ) {
     bool packsOpen = false;
+    bool setsOpen = false;
     return showInkSheet<void>(
       context: context,
       builder: (BuildContext sheetContext) {
@@ -1135,6 +1255,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
             final AppSettingsState state = scope.settings.state;
             final List<String> packs = _availablePacks(colors, state.brand);
             final List<MarkerLine> lines = _availableLines(colors);
+            final List<CustomMarkerSet> customSets = state.brand.isCustom
+                ? scope.markers.customCatalog.sets
+                : const <CustomMarkerSet>[];
+            final Set<String> pickedSets = _activeSetIds(scope);
             Widget group(String label, Widget child) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -1217,6 +1341,67 @@ class _SwatchesPageState extends State<SwatchesPage> {
                           setState(() => _selectedPackId = packId);
                           setSheetState(() {});
                         }),
+                      ),
+                    ),
+                  ],
+                  if (customSets.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: InkSpacing.s24),
+                    group(
+                      context.l10n.customSetsLabel,
+                      // Up to fifty sets: they stay behind a disclosure.
+                      InkDisclosure(
+                        key: const ValueKey<String>('swatches-filter-sets'),
+                        title: pickedSets.isEmpty
+                            ? context.l10n.pageTryAllSets
+                            : pickedSets.length == 1
+                            ? customSets
+                                  .firstWhere(
+                                    (CustomMarkerSet s) =>
+                                        s.id == pickedSets.single,
+                                  )
+                                  .name
+                            : context.l10n.customSetsCount(pickedSets.length),
+                        expanded: setsOpen,
+                        padding: EdgeInsets.zero,
+                        onToggle: () {
+                          setsOpen = !setsOpen;
+                          setSheetState(() {});
+                        },
+                        child: Wrap(
+                          spacing: InkSpacing.chipGap,
+                          runSpacing: InkSpacing.s4,
+                          children: <Widget>[
+                            InkChip(
+                              label: context.l10n.pageTryAllSets,
+                              lines: 2,
+                              selected: pickedSets.isEmpty,
+                              onSelected: (_) {
+                                setState(_selectedSetIds.clear);
+                                setSheetState(() {});
+                              },
+                            ),
+                            for (final CustomMarkerSet set in customSets)
+                              InkChip(
+                                key: ValueKey<String>(
+                                  'swatches-filter-set-${set.id}',
+                                ),
+                                label: set.name,
+                                // A long name wraps in its chip.
+                                lines: 2,
+                                selected: pickedSets.contains(set.id),
+                                onSelected: (bool on) {
+                                  setState(() {
+                                    if (on) {
+                                      _selectedSetIds.add(set.id);
+                                    } else {
+                                      _selectedSetIds.remove(set.id);
+                                    }
+                                  });
+                                  setSheetState(() {});
+                                },
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -1364,6 +1549,33 @@ class _SwatchesPageState extends State<SwatchesPage> {
         GlobalKey<ScaffoldMessengerState>();
     ScaffoldMessengerState noticeMessenger() =>
         (inPane ? null : sheetMessenger.currentState) ?? pageMessenger;
+    // The notice on screen in the sheet's own messenger, and when it goes: a
+    // sheet turned into the pane (a rotation) takes its messenger with it, and
+    // the notice is shown again on the page's for what is left of its time.
+    String? sheetNotice;
+    DateTime? sheetNoticeEnd;
+    void showNotice(String text) {
+      noticeMessenger()
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+      if (inPane) return;
+      sheetNotice = text;
+      sheetNoticeEnd = DateTime.now().add(_noticeDuration);
+    }
+
+    void carryNoticeToPage() {
+      final String? text = sheetNotice;
+      final DateTime? end = sheetNoticeEnd;
+      sheetNotice = null;
+      sheetNoticeEnd = null;
+      if (text == null || end == null || !pageMessenger.mounted) return;
+      final Duration left = end.difference(DateTime.now());
+      if (left <= const Duration(milliseconds: 300)) return;
+      pageMessenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text), duration: left));
+    }
+
     final AppLocalizations l10n = context.l10n;
     MarkerColor current = color;
     List<MarkerColor> pool = candidates;
@@ -1371,6 +1583,19 @@ class _SwatchesPageState extends State<SwatchesPage> {
     final Map<String, Map<String, int>> cardCatalog = await scope.markers
         .loadCardLocations();
     if (!context.mounted) return;
+    // The catalogue may have changed while the card catalogue was read: the
+    // detail opens on the marker as it is now, or not at all.
+    final ({MarkerColor color, List<MarkerColor> pool})? opened = _current(
+      scope,
+      current,
+      pool,
+    );
+    if (opened == null) {
+      if (identical(_selection?.color, color)) _selection = null;
+      return;
+    }
+    current = opened.color;
+    pool = opened.pool;
     final Set<String> activeSets = _activeSets(scope.settings.state);
     String? cardLocationOf(MarkerColor c) {
       if (c.brandId != MarkerBrand.ohuhuOahu.id) return null;
@@ -1405,6 +1630,34 @@ class _SwatchesPageState extends State<SwatchesPage> {
     // This sheet's hand-over: the field may hold another sheet's by the time
     // this one is gone.
     bool Function()? mine;
+    VoidCallback? closeSheet;
+    // The detail's own rebuild, and whether its element is still there.
+    StateSetter? detailSetState;
+    BuildContext? detailContext;
+
+    // New colours: the marker on screen and its alternatives as they are
+    // now; a marker that is gone closes the detail.
+    void refresh() {
+      if (sheetClosed) return;
+      final ({MarkerColor color, List<MarkerColor> pool})? now = _current(
+        scope,
+        current,
+        pool,
+      );
+      if (now == null) {
+        _selection = null;
+        if (inPane) {
+          _closePane();
+        } else {
+          closeSheet?.call();
+        }
+        return;
+      }
+      current = now.color;
+      pool = now.pool;
+      _selection = (color: current, pool: pool);
+      if (detailContext?.mounted ?? false) detailSetState?.call(() {});
+    }
 
     Widget detail(BuildContext sheetContext, ScrollController scroll) {
       if (!inPane && !sheetClosed) {
@@ -1414,14 +1667,21 @@ class _SwatchesPageState extends State<SwatchesPage> {
           mine ??= () {
             if (!route.isCurrent) return false;
             handedToPane = true;
+            carryNoticeToPage();
             navigator.removeRoute(route);
             return true;
           };
           _handSheetToPane = mine;
+          closeSheet ??= () {
+            if (route.isActive) navigator.removeRoute(route);
+          };
+          _closeSheet = closeSheet;
         }
       }
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setSheetState) {
+          detailSetState = setSheetState;
+          detailContext = context;
           // Remembered, so a change of layout can show it again.
           if (!sheetClosed) _selection = (color: current, pool: pool);
           if (inPane) {
@@ -1465,15 +1725,27 @@ class _SwatchesPageState extends State<SwatchesPage> {
 
           // Moves the sheet to another marker, of this brand or another.
           Future<void> selectMarker(MarkerColor other) async {
+            List<MarkerColor> next = pool;
             if (other.brandId != current.brandId) {
               final MarkerBrand brand = MarkerBrand.fromId(other.brandId);
               final List<MarkerColor> all = await scope.markers.loadColors(
                 brand,
               );
-              pool = swatchCandidateColors(colors: all, brand: brand);
+              next = swatchCandidateColors(colors: all, brand: brand);
             }
-            if (!context.mounted) return;
-            setSheetState(() => current = other);
+            if (!context.mounted || sheetClosed) return;
+            // The catalogue may have changed while it was read: the marker
+            // as it is now, or nothing when it is gone.
+            final ({MarkerColor color, List<MarkerColor> pool})? now = _current(
+              scope,
+              other,
+              next,
+            );
+            if (now == null) return;
+            setSheetState(() {
+              current = now.color;
+              pool = now.pool;
+            });
           }
 
           // A marker that ran dry is one to buy again: offer the list.
@@ -1502,9 +1774,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
             PhotoSource source,
           ) async {
             final NoticeTarget target = NoticeTarget(
-                context,
-                owner: this.context,
-              );
+              context,
+              owner: this.context,
+            );
             final PhotoPickResult result = await _swatchPicker.pick(source);
             String? message;
             switch (result) {
@@ -1527,18 +1799,17 @@ class _SwatchesPageState extends State<SwatchesPage> {
             }
             if (context.mounted) setSheetState(() {});
             if (message != null && target.isCurrent) {
-              noticeMessenger()
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text(message)));
+              showNotice(message);
             }
           }
 
           final Widget content = SwatchDetailSheet(
             color: current,
             favorite: scope.settings.isFavorite(current.colorId),
-            lineLabels: MarkerBrand.fromId(
-              current.brandId,
-            ).rangeLabels(current.lines),
+            lineLabels: MarkerBrand.fromId(current.brandId).rangeLabels(
+              current.lines,
+              customCatalog: scope.markers.customCatalog,
+            ),
             // Human labels only: a raw id ("decotime_base") is never shown.
             packLabels: <String>[
               for (final String id in current.sets) ?l10n.setLabel(id),
@@ -1559,6 +1830,8 @@ class _SwatchesPageState extends State<SwatchesPage> {
                   _equivalentsOf(scope, marker, onlyMine: onlyMine),
               ownedBrands: () => _ownedBrands(scope),
               onSelect: selectMarker,
+              catalogChanges: scope.markers.catalogChanges,
+              catalogRevision: () => scope.markers.catalogRevision,
             ),
             inkLevel: scope.markerExtras.levelOf(current.colorId),
             onInkLevelChanged: (InkLevel level) async {
@@ -1611,54 +1884,63 @@ class _SwatchesPageState extends State<SwatchesPage> {
                   if (!context.mounted) return;
                   setSheetState(() {});
                   if (!target.isCurrent) return;
-                  noticeMessenger()
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(content: Text(l10n.swatchPhotoRemoved)),
-                    );
+                  showNotice(l10n.swatchPhotoRemoved);
               }
             },
             // A code alone is ambiguous across brands, and a palette only
             // holds the brand chosen in Settings.
             brandLabel: current.brandId == scope.settings.brand.id
                 ? null
-                : MarkerBrand.fromId(current.brandId).label,
+                : brandLabel(context.l10n, MarkerBrand.fromId(current.brandId)),
             showPaletteActions: current.brandId == scope.settings.brand.id,
-            onSetOwnColor: () async {
-              final NoticeTarget target = NoticeTarget(
-                context,
-                owner: this.context,
-              );
-              final String? hex = await OwnColorPage.open(
-                context,
-                current,
-                picker: widget.picker,
-                decoder: widget.decoder,
-              );
-              if (hex == null) return;
-              await _storeOwnColor(scope, current, hex);
-              final List<MarkerColor> all = await scope.markers.loadColors(
-                MarkerBrand.fromId(current.brandId),
-              );
-              current =
-                  <MarkerColor>[
-                    for (final MarkerColor c in all)
-                      if (c.colorId == current.colorId) c,
-                  ].firstOrNull ??
-                  current;
-              pool = swatchCandidateColors(
-                colors: all,
-                brand: MarkerBrand.fromId(current.brandId),
-              );
-              if (!context.mounted) return;
-              setSheetState(() {});
-              if (!target.isCurrent) return;
-              noticeMessenger()
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(content: Text(l10n.swatchesMyColourSaved)),
-                );
-            },
+            // A custom marker's colour is edited with the marker, never as an
+            // "own colour" over a catalogue one.
+            onEditCustom: current.brandId == MarkerBrand.custom.id
+                ? () => CustomMarkerPage.open(
+                    context,
+                    code: current.newCode,
+                    scope: scope,
+                  )
+                : null,
+            onDeleteCustom: current.brandId == MarkerBrand.custom.id
+                ? () => deleteCustomMarker(context, scope, current.newCode)
+                : null,
+            onSetOwnColor: current.brandId == MarkerBrand.custom.id
+                ? () => CustomMarkerPage.open(
+                    context,
+                    code: current.newCode,
+                    scope: scope,
+                  )
+                : () async {
+                    final NoticeTarget target = NoticeTarget(
+                      context,
+                      owner: this.context,
+                    );
+                    final String? hex = await OwnColorPage.open(
+                      context,
+                      current,
+                      picker: widget.picker,
+                      decoder: widget.decoder,
+                    );
+                    if (hex == null) return;
+                    await _storeOwnColor(scope, current, hex);
+                    final List<MarkerColor> all = await scope.markers
+                        .loadColors(MarkerBrand.fromId(current.brandId));
+                    current =
+                        <MarkerColor>[
+                          for (final MarkerColor c in all)
+                            if (c.colorId == current.colorId) c,
+                        ].firstOrNull ??
+                        current;
+                    pool = swatchCandidateColors(
+                      colors: all,
+                      brand: MarkerBrand.fromId(current.brandId),
+                    );
+                    if (!context.mounted) return;
+                    setSheetState(() {});
+                    if (!target.isCurrent) return;
+                    showNotice(l10n.swatchesMyColourSaved);
+                  },
             onResetOwnColor: () async {
               final NoticeTarget target = NoticeTarget(
                 context,
@@ -1681,11 +1963,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               if (!context.mounted) return;
               setSheetState(() {});
               if (!target.isCurrent) return;
-              noticeMessenger()
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(content: Text(l10n.swatchesMyColourWasReset)),
-                );
+              showNotice(l10n.swatchesMyColourWasReset);
             },
             wished: scope.wishlist.contains(current.colorId),
             dried: scope.dried.contains(current.colorId),
@@ -1718,9 +1996,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
                 ClipboardData(text: displayHex(current.hex)),
               );
               if (target.isCurrent) {
-                noticeMessenger().showSnackBar(
-                  SnackBar(content: Text(l10n.swatchesHexCopied)),
-                );
+                showNotice(l10n.swatchesHexCopied);
               }
             },
             onBlendingChain: widget.onBlendingChain == null
@@ -1742,11 +2018,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
               );
               await Clipboard.setData(ClipboardData(text: current.newCode));
               if (target.isCurrent) {
-                noticeMessenger().showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.swatchesCodeCopied(current.newCode)),
-                  ),
-                );
+                showNotice(l10n.swatchesCodeCopied(current.newCode));
               }
             },
             scrollController: scroll,
@@ -1769,6 +2041,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
     // Remembered from the start: the detail may be hidden (a narrow page)
     // before it is ever built.
     _selection = (color: current, pool: pool);
+    _refreshDetail = refresh;
     if (inPane) {
       _pane?.closed();
       if (_paneScroll.hasClients) _paneScroll.jumpTo(0);
@@ -1776,7 +2049,10 @@ class _SwatchesPageState extends State<SwatchesPage> {
         _pane = _PaneDetail(
           builder: detail,
           menuItems: menuItems,
-          closed: () => sheetClosed = true,
+          closed: () {
+            sheetClosed = true;
+            if (identical(_refreshDetail, refresh)) _refreshDetail = null;
+          },
         );
       });
       return;
@@ -1795,6 +2071,8 @@ class _SwatchesPageState extends State<SwatchesPage> {
       sheetClosed = true;
       sheetController!.dispose();
       if (identical(_handSheetToPane, mine)) _handSheetToPane = null;
+      if (identical(_closeSheet, closeSheet)) _closeSheet = null;
+      if (identical(_refreshDetail, refresh)) _refreshDetail = null;
       if (!handedToPane) _selection = null;
     });
   }

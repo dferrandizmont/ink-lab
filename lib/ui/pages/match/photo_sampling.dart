@@ -36,6 +36,9 @@ class PhotoSampleCanvas extends StatefulWidget {
     this.balance,
     this.tapOnly = false,
     this.gestureKey,
+    this.quarterTurns = 0,
+    this.samplingRadiusFraction = defaultSamplingRadiusFraction,
+    this.onCommit,
   });
 
   /// The encoded photo, as picked.
@@ -62,6 +65,22 @@ class PhotoSampleCanvas extends StatefulWidget {
   /// Key of the canvas bounds; the touch target is the fitted photo inside it.
   final Key? gestureKey;
 
+  /// Clockwise quarter turns the photo is shown turned by. The photo is drawn
+  /// turned and touches are mapped back, so [onPoint], [onCommit] and [pick]
+  /// always speak in fractions of the photo as decoded, and the loupe, which
+  /// lives in the root overlay, stays aligned (no `RotatedBox` around the
+  /// canvas).
+  final int quarterTurns;
+
+  /// Radius of the square the loupe outlines, as a fraction of the photo's
+  /// short side. Match keeps 0.02.
+  final double samplingRadiusFraction;
+
+  /// Called once per gesture, at the pointer-up position itself (not in the
+  /// frame-deferred preview of [onPoint]), with the point as a fraction of
+  /// the photo. A drag first previews through [onPoint].
+  final ValueChanged<Offset>? onCommit;
+
   @override
   State<PhotoSampleCanvas> createState() => _PhotoSampleCanvasState();
 }
@@ -83,6 +102,25 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
   int? _frame;
   bool _dragging = false;
   Rect _fitted = Rect.zero;
+
+  int get _turns => widget.quarterTurns % 4;
+
+  /// The point of the photo as decoded that is shown at [turned], a fraction
+  /// of the photo as shown.
+  Offset _toSource(Offset turned) => switch (_turns) {
+    1 => Offset(turned.dy, 1 - turned.dx),
+    2 => Offset(1 - turned.dx, 1 - turned.dy),
+    3 => Offset(1 - turned.dy, turned.dx),
+    _ => turned,
+  };
+
+  /// Inverse of [_toSource].
+  Offset _toTurned(Offset source) => switch (_turns) {
+    1 => Offset(1 - source.dy, source.dx),
+    2 => Offset(1 - source.dx, 1 - source.dy),
+    3 => Offset(source.dy, 1 - source.dx),
+    _ => source,
+  };
 
   @override
   void initState() {
@@ -113,6 +151,13 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
   @override
   void didUpdateWidget(PhotoSampleCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // The page changed (Skip, Save, a dialog closed) while no finger is on
+    // the photo: no loupe may be left over it.
+    if (_overlay.isShowing && !_dragging && !_opacity.isAnimating) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_dragging && !_opacity.isAnimating) _hideLoupeNow();
+      });
+    }
     if (oldWidget.image != widget.image ||
         oldWidget.tapOnly != widget.tapOnly) {
       _cancelPointer();
@@ -156,7 +201,7 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
   // ranking) and rebuilding the overlay happen once at the start of a frame.
   void _queuePoint(Offset local) {
     _finger = local + _fitted.topLeft;
-    _fraction = fractionForPoint(_finger, _fitted);
+    _fraction = _toSource(fractionForPoint(_finger, _fitted));
     _pending = _fraction;
     _frame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
       _frame = null;
@@ -187,6 +232,13 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
       _overlay.show();
     }
     _queuePoint(event.localPosition);
+  }
+
+  /// Takes the loupe away without the fade.
+  void _hideLoupeNow() {
+    _opacity.stop();
+    _opacity.value = 0;
+    if (_overlay.isShowing) _overlay.hide();
   }
 
   void _finishLoupe() {
@@ -232,8 +284,12 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
               image: widget.image,
               pixels: _pixels,
               fraction: _fraction,
-              displayPixelScale: _fitted.width / widget.image.width,
+              displayPixelScale:
+                  _fitted.width /
+                  (_turns.isOdd ? widget.image.height : widget.image.width),
               balance: widget.balance,
+              quarterTurns: _turns,
+              radiusFraction: widget.samplingRadiusFraction,
             ),
           ),
         ),
@@ -250,9 +306,16 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
           constraints.maxHeight,
         );
         // Match the original bytes painted by Image.memory.
-        final Rect fitted = containRect(container, widget.image.aspectRatio);
+        final Rect fitted = containRect(
+          container,
+          _turns.isOdd
+              ? 1 / widget.image.aspectRatio
+              : widget.image.aspectRatio,
+        );
         _fitted = fitted;
-        final Offset? point = widget.pick;
+        final Offset? point = widget.pick == null
+            ? null
+            : _toTurned(widget.pick!);
         final double ringRadius = math.min(
           ReticlePainter.defaultOuterRadius,
           fitted.shortestSide / 2,
@@ -278,9 +341,11 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
             ? GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (TapUpDetails details) => widget.onPoint(
-                  fractionForPoint(
-                    details.localPosition + fitted.topLeft,
-                    fitted,
+                  _toSource(
+                    fractionForPoint(
+                      details.localPosition + fitted.topLeft,
+                      fitted,
+                    ),
                   ),
                 ),
               )
@@ -305,6 +370,7 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
                   onPointerUp: (PointerUpEvent event) {
                     if (event.pointer != _pointer) return;
                     _queuePoint(event.localPosition);
+                    widget.onCommit?.call(_fraction);
                     _finishLoupe();
                   },
                   onPointerCancel: (PointerCancelEvent event) {
@@ -328,7 +394,12 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
                 frameBuilder: (context, child, frame, synchronous) => Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    WhiteBalancePreview(balance: widget.balance, child: child),
+                    WhiteBalancePreview(
+                      balance: widget.balance,
+                      child: _turns == 0
+                          ? child
+                          : RotatedBox(quarterTurns: _turns, child: child),
+                    ),
                     if (frame != null &&
                         pickLocal != null &&
                         widget.sampleColor != null)

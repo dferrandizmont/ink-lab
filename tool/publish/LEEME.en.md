@@ -84,7 +84,7 @@ value and is accepted, as is reading it with
 `keyProperties.getProperty("storePassword")`.
 
 No `@gmail.com` address is accepted, nor the author email of the source
-repository. A domain that only begins with `gmail.com` is not a Gmail address
+repository (only exception: a third-party author address quoted in its own licence, listed in `LICENCE_AUTHOR_EMAILS`). A domain that only begins with `gmail.com` is not a Gmail address
 and is accepted. That email is read at runtime with `git config user.email` and is
 never written in the code: the exporter adapts to whoever signs, without
 leaving the address anywhere.

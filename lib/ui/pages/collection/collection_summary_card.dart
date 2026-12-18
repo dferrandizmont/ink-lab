@@ -30,7 +30,7 @@ class CollectionSummaryCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          summary.headline(),
+          summary.headline(context.l10n),
           key: const ValueKey<String>('collection-summary-headline'),
           style: AppTypography.section.copyWith(color: ink.fg),
         ),

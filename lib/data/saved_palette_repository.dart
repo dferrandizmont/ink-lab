@@ -164,7 +164,9 @@ final class StoredSavedPaletteRepository implements SavedPaletteRepository {
 
   @override
   Future<void> restore(Map<String, List<SavedPalette>> byBrandId) async {
-    for (final brand in MarkerBrand.values) {
+    // A brand this build does not offer (custom markers while they are off)
+    // is not restored, as before it existed.
+    for (final brand in MarkerBrand.pickable) {
       final source = byBrandId[brand.id] ?? byBrandId[brand.id.toLowerCase()];
       await _storePalettes(brand, source ?? const []);
     }

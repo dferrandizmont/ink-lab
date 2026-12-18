@@ -187,6 +187,19 @@ void main() {
     },
   );
   testWidgets(
+    'a v1 palette of custom markers reads as an unknown brand while they '
+    'are off',
+    (tester) async {
+      MarkerBrand.debugOfferCustom = false;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      await pumpPalette(tester);
+      await _openImport(tester);
+      await _importText(tester, 'inklab:palette:v1:custom:3572,193');
+      expect(find.text(l10n.paletteImportOtherBrand('custom')), findsOneWidget);
+      expect(find.textContaining('Custom markers'), findsNothing);
+    },
+  );
+  testWidgets(
     'with Mix my brands a v1 palette of another brand the user owns loads',
     (tester) async {
       await pumpPalette(

@@ -5433,7 +5433,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get matchTitle => 'Abgleich';
 
   @override
-  String get matchPrivacyCaption => 'Fotos bleiben auf diesem Handy.';
+  String get matchPrivacyCaption => 'Fotos bleiben auf diesem Gerät.';
 
   @override
   String get matchCameraButton => 'Kamera';
@@ -5865,6 +5865,7 @@ class AppLocalizationsDe extends AppLocalizations {
           '$input ist kein Blick Studio Brush-Markercode. Versuche $example.',
       'artistsLoft':
           '$input ist kein Artist\'s Loft-Markercode. Versuche $example.',
+      'custom': '$input ist keiner deiner eigenen Marker. Versuche $example.',
       'other': '$input ist kein Ink-Lab-Markercode. Versuche $example.',
     });
     return '$_temp0';
@@ -5902,6 +5903,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'marvyLePlume': 'Du hast noch keine Marvy Le Plume-Marker in deiner Sammlung. Füge sie in Meine Sammlung hinzu.',
       'blickBrush': 'Du hast noch keine Blick Studio Brush-Marker in deiner Sammlung. Füge sie in Meine Sammlung hinzu.',
       'artistsLoft': 'Du hast noch keine Artist\'s Loft-Marker in deiner Sammlung. Füge sie in Meine Sammlung hinzu.',
+      'custom': 'Du hast noch keine eigenen Marker mit Farbe in deiner Sammlung. Füge sie unter „Meine Sammlung“ hinzu.',
       'other': 'Du hast noch keine Marker in deiner Sammlung. Füge sie in Meine Sammlung hinzu.',
     });
     return '$_temp0';
@@ -7922,7 +7924,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count eigene Farben',
       one: '1 eigene Farbe',
-      zero: 'Noch keine eigenen Farben',
+      zero: 'Keine Farben gespeichert',
     );
     return '$_temp0';
   }
@@ -9057,4 +9059,1016 @@ class AppLocalizationsDe extends AppLocalizations {
   String pageTryEntryHiddenNotice(String path) {
     return 'Du findest die Funktion unter $path';
   }
+
+  @override
+  String get collectionCustomHint =>
+      'Deine eigenen Marker, Set für Set. Entferne das Häkchen bei Markern, die du nicht hast.';
+
+  @override
+  String get onboardingCustomLine =>
+      'Deine eigenen Sets mit Farben, die du vom Papier einliest';
+
+  @override
+  String get brandCustom => 'Eigene Marker';
+
+  @override
+  String get brandCustomShort => 'Eigene';
+
+  @override
+  String get paletteCustomNotSent =>
+      'Deine eigenen Marker werden nicht an die Online-KI gesendet und deshalb auch nicht vorgeschlagen.';
+
+  @override
+  String get paletteCustomLocal =>
+      'Auf diesem Gerät erstellt: Eigene Marker werden nicht an die Online-KI gesendet.';
+
+  @override
+  String get backupKeepsCustom =>
+      'Deine eigenen Marker bleiben erhalten, da diese Sicherung aus der Zeit vor Einführung dieser Funktion stammt. Dein Tagebuch, deine Rezepte und die unter anderen Marken gespeicherten Paletten werden ersetzt.';
+
+  @override
+  String get backupInconsistent =>
+      'Diese Sicherung ist widersprüchlich und kann nicht wiederhergestellt werden.';
+
+  @override
+  String backupDroppedRefs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Verweise auf gelöschte Marker wurden ausgelassen.',
+      one: '1 Verweis auf einen gelöschten Marker wurde ausgelassen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupExportFailed =>
+      'Die Sicherung konnte nicht erstellt werden. Einige gespeicherte Daten konnten nicht übernommen werden.';
+
+  @override
+  String get customBrandNotListed => 'Nicht in der Liste?';
+
+  @override
+  String get customBrandCreateHint => 'Eigene Sets anlegen';
+
+  @override
+  String customBrandSummary(String sets, String markers) {
+    return '$sets · $markers';
+  }
+
+  @override
+  String customBrandOwnedWithout(int owned, int total, int none) {
+    return '$owned von $total im Besitz · $none ohne Farbe';
+  }
+
+  @override
+  String get customSetsTitle => 'Meine Sets';
+
+  @override
+  String customSetsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sets',
+      one: '1 Set',
+      zero: 'Keine Sets',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get customSetsEmptyTitle => 'Noch keine Sets';
+
+  @override
+  String get customSetsEmptyBody =>
+      'Ein Set ist eine Box mit Markern, die du besitzt: Gib ihm einen Namen und füge seine Codes hinzu.';
+
+  @override
+  String get customSetNew => 'Neues Set';
+
+  @override
+  String get customSetImport => 'Set importieren';
+
+  @override
+  String get customSetNameLabel => 'Name des Sets';
+
+  @override
+  String get customSetNameTaken => 'Du hast schon ein Set mit diesem Namen';
+
+  @override
+  String get customSetCreate => 'Anlegen';
+
+  @override
+  String customSetMeta(int markers, int coloured) {
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers Marker',
+      one: '1 Marker',
+    );
+    return '$_temp0 · $coloured mit Farbe';
+  }
+
+  @override
+  String get customSetRename => 'Umbenennen';
+
+  @override
+  String get customSetDelete => 'Set löschen';
+
+  @override
+  String customSetFilterAll(int count) {
+    return 'Alle ($count)';
+  }
+
+  @override
+  String customSetFilterNoColour(int count) {
+    return 'Ohne Farbe ($count)';
+  }
+
+  @override
+  String get customNoColour => 'Ohne Farbe';
+
+  @override
+  String get customSetEmptyTitle => 'Noch keine Marker';
+
+  @override
+  String get customSetEmptyBody =>
+      'Füge die auf der Box gedruckten Codes ein, einen pro Zeile.';
+
+  @override
+  String get customSetsDamaged =>
+      'Deine Sets konnten nicht gelesen werden. Sie wurden separat gespeichert. Stelle eine Sicherung wieder her, um sie zurückzuholen.';
+
+  @override
+  String get customAddMarkers => 'Marker hinzufügen';
+
+  @override
+  String get customAddOne => 'Einzeln';
+
+  @override
+  String get customPasteList => 'Liste einfügen';
+
+  @override
+  String get customPasteHelp =>
+      'Ein Marker pro Zeile: der Code, dann der Name. Eine Farbe wie #E8A0A8 am Ende funktioniert auch.';
+
+  @override
+  String get customPasteCheck => 'Prüfen';
+
+  @override
+  String get importPreviewTitle => 'Vor dem Hinzufügen';
+
+  @override
+  String importSummary(int newCount, int yoursCount, int failedCount) {
+    return '$newCount neu · $yoursCount vorhanden · $failedCount nicht gelesen';
+  }
+
+  @override
+  String get importSeeAll => 'Alle Zeilen ansehen';
+
+  @override
+  String get importStatusNew => 'Neu';
+
+  @override
+  String get importStatusGetsColour => 'Erhält Farbe';
+
+  @override
+  String get importStatusSame => 'Gleich';
+
+  @override
+  String get importStatusDifferent => 'Andere Farbe';
+
+  @override
+  String get importStatusRepeated => 'Doppelt';
+
+  @override
+  String get importStatusRenamed => 'Neuer Name';
+
+  @override
+  String get importStatusFailed => 'Nicht gelesen';
+
+  @override
+  String get importStatusNoFit => 'Passt nicht';
+
+  @override
+  String get importReasonCode =>
+      'Nicht gelesen: Buchstaben, Ziffern und . - _ verwenden';
+
+  @override
+  String importReasonTooClose(String code) {
+    return 'Zu ähnlich wie $code';
+  }
+
+  @override
+  String get importReasonQuote =>
+      'Nicht gelesen: Anführungszeichen nicht geschlossen';
+
+  @override
+  String get importReasonPrefixLong => 'Nicht gelesen: mit dem Präfix zu lang';
+
+  @override
+  String get importReasonNoColour =>
+      'Nicht gelesen: die Zeile muss mit einer Farbe enden';
+
+  @override
+  String get importReasonMergedTitle =>
+      'Nicht gelesen: mit dem Titel zusammengefügt';
+
+  @override
+  String importSharedNotice(int count, String set) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Codes sind bereits in „$set“ vorhanden. Beide Sets verwenden dieselben Marker.',
+      one:
+          '1 Code ist bereits in „$set“ vorhanden. Beide Sets verwenden denselben Marker.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPrefix => 'Lieber ein Präfix setzen';
+
+  @override
+  String get importPrefixLabel => 'Präfix';
+
+  @override
+  String importUseShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count geteilte Farben übernehmen',
+      one: 'Geteilte Farbe übernehmen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importOwn => 'Ich besitze diese Marker';
+
+  @override
+  String importLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nur die ersten $count Marker passen in dieses Set.',
+      one: 'Nur der erste Marker passt in dieses Set.',
+      zero: 'In dieses Set passt kein weiterer Marker.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker hinzufügen',
+      one: '1 Marker hinzufügen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importNewSet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker importieren',
+      one: '1 Marker importieren',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker hinzugefügt',
+      one: '1 Marker hinzugefügt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importNothing => 'In diesem Text wurden keine Marker gefunden.';
+
+  @override
+  String importAddingTo(String set) {
+    return 'Hinzufügen zu „$set“';
+  }
+
+  @override
+  String get importSetLimit =>
+      'Du hast schon 50 Sets. Lösche eines, um ein weiteres zu importieren.';
+
+  @override
+  String get customOperationFailed =>
+      'Das hat nicht geklappt. Es wurde nichts geändert.';
+
+  @override
+  String get customMarkerNew => 'Neuer Marker';
+
+  @override
+  String get customMarkerSave => 'Speichern';
+
+  @override
+  String get customCodeLabel => 'Code';
+
+  @override
+  String get customNameLabel => 'Name (optional)';
+
+  @override
+  String get customColourLabel => 'Farbe';
+
+  @override
+  String get customBlenderLabel => 'Farbloser Blender';
+
+  @override
+  String get customSetsLabel => 'Sets';
+
+  @override
+  String get customCodeInvalid =>
+      'Buchstaben, Ziffern und . - _ verwenden (bis zu 12, keine Leerzeichen).';
+
+  @override
+  String customCodeExists(String code, String set) {
+    return '$code gibt es schon in „$set“';
+  }
+
+  @override
+  String customCodeTooClose(String code, String set) {
+    return 'Zu ähnlich wie $code in „$set“';
+  }
+
+  @override
+  String get customUseExisting => 'Diesen Marker verwenden';
+
+  @override
+  String get customCodeLocked =>
+      'In Verwendung (Paletten, Tagebuch, Favoriten …): Um den Code zu ändern, lösche den Marker und füge ihn neu hinzu.';
+
+  @override
+  String customCodeReused(String code) {
+    return '$code wurde früher gelöscht. Seine alten Paletten und Tagebucheinträge zeigen ihn wieder.';
+  }
+
+  @override
+  String get customCreateAnyway => 'Trotzdem anlegen';
+
+  @override
+  String get customEditMarker => 'Marker bearbeiten';
+
+  @override
+  String get customRemoveFromSet => 'Aus diesem Set entfernen';
+
+  @override
+  String get customDeleteMarker => 'Marker löschen';
+
+  @override
+  String customColourTitle(String code) {
+    return 'Farbe für $code';
+  }
+
+  @override
+  String get customColourHelp =>
+      'Gib den Hex-Code ein oder fotografiere ein Farbmuster und tippe darauf.';
+
+  @override
+  String get customColourUse => 'Diese Farbe verwenden';
+
+  @override
+  String get customClearColour => 'Farbe entfernen';
+
+  @override
+  String get customSetsNeedOne => 'Wähle mindestens ein Set.';
+
+  @override
+  String customDeleteMarkerTitle(String code) {
+    return '$code löschen?';
+  }
+
+  @override
+  String get customDeleteMarkerBody => 'Er wird aus deiner Sammlung entfernt.';
+
+  @override
+  String customDeleteSetTitle(String set) {
+    return '„$set“ löschen?';
+  }
+
+  @override
+  String customDeleteSetBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker werden aus deiner Sammlung entfernt.',
+      one: '1 Marker wird aus deiner Sammlung entfernt.',
+      zero: 'Keine Marker werden aus deiner Sammlung entfernt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customDeleteShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sind auch in einem anderen Set und bleiben.',
+      one: '1 ist auch in einem anderen Set und bleibt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesPalettes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Paletten',
+      one: '1 Palette',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tagebucheinträgen',
+      one: '1 Tagebucheintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesRecipes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Rezepten für Farbverläufe',
+      one: '1 Rezept für einen Farbverlauf',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesSentence(String list) {
+    return 'Verwendet in $list. Die übrigen Marker bleiben erhalten.';
+  }
+
+  @override
+  String customListTwo(String a, String b) {
+    return '$a und $b';
+  }
+
+  @override
+  String customListThree(String a, String b, String c) {
+    return '$a, $b und $c';
+  }
+
+  @override
+  String get customDeleteConfirm => 'Löschen';
+
+  @override
+  String customDeleted(String name) {
+    return '$name gelöscht';
+  }
+
+  @override
+  String customRemovedFromSet(String code) {
+    return '$code aus diesem Set entfernt';
+  }
+
+  @override
+  String get customGetColours => 'Farben erfassen';
+
+  @override
+  String get customSetAllColoured => 'Alle Marker haben eine Farbe.';
+
+  @override
+  String get importNewer =>
+      'Mit einer neueren Version von Ink Lab erstellt. Aktualisiere die App.';
+
+  @override
+  String get customErrorLastSet =>
+      'Ein Marker kann sein letztes Set nicht verlassen. Nutze stattdessen Marker löschen.';
+
+  @override
+  String get customCodeUnchecked =>
+      'Es ließ sich nicht prüfen, wo dieser Code verwendet wird, daher bleibt er gesperrt. Versuche es später erneut.';
+
+  @override
+  String get swatchesNoColoursTitle => 'Noch keine Farben';
+
+  @override
+  String get swatchesNoColoursBody =>
+      'Deine Marker brauchen eine Farbe, bevor sie hier erscheinen.';
+
+  @override
+  String get swatchesOpenSets => 'Meine Sets öffnen';
+
+  @override
+  String get customSetShare => 'Set teilen';
+
+  @override
+  String get shareAsText => 'Als Text';
+
+  @override
+  String get shareAsTextHint => 'Für Reddit, Discord oder eine Notiz.';
+
+  @override
+  String get shareAsFile => 'Als Datei';
+
+  @override
+  String get shareAsFileHint => 'Alle Daten bleiben erhalten.';
+
+  @override
+  String shareTextSummary(int markers, int characters) {
+    final intl.NumberFormat charactersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String charactersString = charactersNumberFormat.format(characters);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers Marker',
+      one: '1 Marker',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      characters,
+      locale: localeName,
+      other: '$charactersString Zeichen',
+      one: '1 Zeichen',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get shareTextDiscordNote =>
+      'Discord erlaubt 2.000 Zeichen pro Nachricht.';
+
+  @override
+  String get shareCopy => 'Kopieren';
+
+  @override
+  String get shareCopyParts => 'In Teilen kopieren';
+
+  @override
+  String sharePart(int part, int total) {
+    return 'Teil $part von $total';
+  }
+
+  @override
+  String get sharePartsHint =>
+      'Füge jeden Teil als eigene Nachricht ein, der Reihe nach.';
+
+  @override
+  String get sharePartCopied => 'Kopiert';
+
+  @override
+  String get shareCopied => 'Set kopiert';
+
+  @override
+  String get shareSetFailed => 'Das Set konnte nicht geteilt werden.';
+
+  @override
+  String get importEntryHint =>
+      'Nichts wird hinzugefügt, bevor du gesehen hast, was drin ist.';
+
+  @override
+  String get importPasteText => 'Text einfügen';
+
+  @override
+  String get importPasteTextHint =>
+      'Ein als Text gepostetes Set oder eine Liste von Codes.';
+
+  @override
+  String get importOpenFile => 'Datei öffnen';
+
+  @override
+  String get importOpenFileHint => 'Eine aus Ink Lab geteilte Datei.';
+
+  @override
+  String get importFileInvalid => 'Diese Datei ist kein Ink-Lab-Set.';
+
+  @override
+  String importFileField(String field) {
+    return 'Problem bei: $field';
+  }
+
+  @override
+  String get importFileTooBig => 'Diese Datei ist zu groß für ein Ink-Lab-Set.';
+
+  @override
+  String get customSetPrintChart => 'Farbkarte drucken';
+
+  @override
+  String get customSetReadChart => 'Farbkarte einlesen';
+
+  @override
+  String chartReadTitle(String set) {
+    return 'Farbkarte für $set';
+  }
+
+  @override
+  String chartReadWithout(int count) {
+    return 'Ohne Farbe ($count)';
+  }
+
+  @override
+  String chartReadAll(int count) {
+    return 'Alle ($count)';
+  }
+
+  @override
+  String get chartReadStepPrint =>
+      'Drucke auf weißem A4-Papier. Wähle bei Letter „An Seite anpassen“. Lass die vier schwarzen Quadrate sichtbar.';
+
+  @override
+  String get chartReadStepPaint =>
+      'Male jedes Feld gleichmäßig bis zum Rand aus.';
+
+  @override
+  String get chartReadStepPhoto =>
+      'Lass die Farbe trocknen. Lege jede Seite flach hin und fotografiere sie bei Tageslicht ohne Schatten.';
+
+  @override
+  String get chartReadShare => 'Farbkarte teilen';
+
+  @override
+  String get chartReadPage => 'Seite einlesen';
+
+  @override
+  String get chartReadCornersHint =>
+      'Drehe die Seite richtig herum und setze jede Ecke auf ein schwarzes Quadrat.';
+
+  @override
+  String get chartReadCornersFound =>
+      'Schwarze Quadrate gefunden. Prüfe jede Ecke und lies dann die Seite ein.';
+
+  @override
+  String get chartReadCheckCorners => 'Prüfe die Ecken.';
+
+  @override
+  String get chartReadRead => 'Einlesen';
+
+  @override
+  String get chartReadReading => 'Seite wird eingelesen …';
+
+  @override
+  String chartReadFound(int page, int total) {
+    return 'Seite $page von $total';
+  }
+
+  @override
+  String chartReadOtherSet(String set) {
+    return 'Diese Seite gehört zu „$set“.';
+  }
+
+  @override
+  String get chartReadOtherSetGo => 'Dort einlesen';
+
+  @override
+  String get chartReadUnknown =>
+      'Diese Farbkarte wurde nicht mit diesem Gerät erstellt oder ist zu alt. Drucke sie erneut oder wähle die Seite aus.';
+
+  @override
+  String get chartReadUnreadable =>
+      'Diese Seite lässt sich nicht lesen. Die Ecken prüfen oder die Seite wählen.';
+
+  @override
+  String get chartReadMarksNotFound =>
+      'Keine schwarzen Quadrate gefunden. Ziehe jede Ecke auf ein schwarzes Quadrat und tippe dann auf Einlesen.';
+
+  @override
+  String get chartReadChoosePage => 'Seite wählen';
+
+  @override
+  String chartReadPrinted(String date, String pages) {
+    return 'Gedruckt am $date · $pages';
+  }
+
+  @override
+  String get chartReadConfirmCodes =>
+      'Prüfe, ob sie in dieser Reihenfolge mit den Beschriftungen auf deiner Seite übereinstimmen.';
+
+  @override
+  String get chartReadAsThisPage => 'Als diese Seite einlesen';
+
+  @override
+  String get chartReadChosenByHand => 'Seite von Hand gewählt';
+
+  @override
+  String get chartReadTooDark =>
+      'Das Foto ist zu dunkel. Mach es bei Tageslicht noch einmal.';
+
+  @override
+  String get chartReadBlurry =>
+      'Das Foto ist unscharf. Ruhig halten und noch einmal aufnehmen.';
+
+  @override
+  String get chartReadTooFar =>
+      'Zu weit weg. Näher herangehen, damit die Seite das Foto füllt.';
+
+  @override
+  String get chartReadBright => 'Das Foto ist sehr hell.';
+
+  @override
+  String get chartReadStatusReady => 'Bereit';
+
+  @override
+  String get chartReadStatusLight => 'Sehr hell';
+
+  @override
+  String get chartReadStatusUneven => 'Ungleichmäßig';
+
+  @override
+  String get chartReadStatusShadow => 'Schatten';
+
+  @override
+  String get chartReadStatusTooBright => 'Zu hell';
+
+  @override
+  String get chartReadStatusEmpty => 'Leer';
+
+  @override
+  String get chartReadStatusOutside => 'Nicht im Foto';
+
+  @override
+  String get chartReadStatusGone => 'Nicht mehr im Set';
+
+  @override
+  String chartReadToCheck(int count) {
+    return 'Zu prüfen ($count)';
+  }
+
+  @override
+  String chartReadTapBox(String code) {
+    return 'Tippe in das Feld von $code.';
+  }
+
+  @override
+  String chartReadSave(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Farben speichern',
+      one: '1 Farbe speichern',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartReadReplaceTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Farben ersetzen vorhandene.',
+      one: '1 Farbe ersetzt eine vorhandene.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadReplace => 'Ersetzen';
+
+  @override
+  String get chartReadKeepMine => 'Meine behalten';
+
+  @override
+  String chartReadSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Farben gespeichert',
+      one: '1 Farbe gespeichert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadNextPage => 'Nächste Seite';
+
+  @override
+  String get chartReadDiscardTitle => 'Diese Farben verwerfen?';
+
+  @override
+  String get chartReadDiscard => 'Verwerfen';
+
+  @override
+  String get chartReadRereadHint =>
+      'Tippe ins Feld, um die Farbe erneut einzulesen.';
+
+  @override
+  String get chartReadNoPrints =>
+      'Auf diesem Gerät ist noch keine gedruckte Farbkarte gespeichert. Teile zuerst die Farbkarte.';
+
+  @override
+  String chartReadSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Felder übersprungen: ihre Marker existieren nicht mehr.',
+      one: '1 Feld übersprungen: sein Marker existiert nicht mehr.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadLeaveTitle => 'Deine Farben sind noch nicht gespeichert.';
+
+  @override
+  String chartReadPreviewSemantics(String set) {
+    return 'Vorschau von Seite 1 der Farbkarte für $set';
+  }
+
+  @override
+  String get chartReadNowOld => 'Alte und neue Farbe';
+
+  @override
+  String get customMethodChart => 'Farbkarte einlesen';
+
+  @override
+  String get customMethodChartHint =>
+      'Am genauesten: Male die Farbkarte aus und fotografiere jede Seite.';
+
+  @override
+  String get customMethodPhoto => 'Aus einem Foto';
+
+  @override
+  String get customMethodPhotoHint =>
+      'Tippe jedes Farbmuster auf der Farbkarte des Herstellers oder deiner eigenen an.';
+
+  @override
+  String get customMethodOne => 'Einzeln';
+
+  @override
+  String get customMethodOneHint =>
+      'Gib den Hex-Code ein oder fotografiere ein Farbmuster.';
+
+  @override
+  String get chartTapTitle => 'Farbmuster antippen';
+
+  @override
+  String get chartTapPickBody =>
+      'Fotografiere die Farbkarte des Herstellers oder deine eigenen Farbmuster oder wähle ein Foto aus. Tippe dann auf das Farbmuster jedes Markers.';
+
+  @override
+  String chartTapNext(String code) {
+    return 'Nächster: $code';
+  }
+
+  @override
+  String get chartTapSkip => 'Überspringen';
+
+  @override
+  String get chartTapChoose => 'Code wählen';
+
+  @override
+  String get chartTapPrintedNote =>
+      'Eine gedruckte Farbkarte gibt die Tintenfarbe nur ungefähr wieder. Eigene Farbmuster sind genauer.';
+
+  @override
+  String chartTapHint(String code) {
+    return 'Tippe auf das Farbmuster für $code. Ziehe zum Vergrößern und lass los, um die Farbe zuzuweisen.';
+  }
+
+  @override
+  String get chartTapOutside => 'Tippe ins Foto, nicht an den Rand.';
+
+  @override
+  String get chartTapDone =>
+      'Alle Marker haben eine Farbe. Speichere oder wähle einen Code, um die Farbe zu ändern.';
+
+  @override
+  String chartTapReplaces(String hex) {
+    return 'Ersetzt $hex';
+  }
+
+  @override
+  String chartTapLast(String code, String hex) {
+    return '$code ← $hex';
+  }
+
+  @override
+  String get chartTapNoMatch => 'Kein Marker passt.';
+
+  @override
+  String get chartTapAllDone => 'Alle Farben erfasst';
+
+  @override
+  String get shareAsImage => 'Als Bild';
+
+  @override
+  String get shareAsImageHint =>
+      'Eine Karte mit QR-Code zum Posten oder Senden.';
+
+  @override
+  String shareCard(int card, int total) {
+    return 'Karte $card von $total';
+  }
+
+  @override
+  String get shareLeaveOutNames => 'Namen weglassen';
+
+  @override
+  String shareLeaveOutNamesHint(int count, int before) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Passt auf $count Karten statt $before',
+      one: 'Passt auf 1 Karte statt $before',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareNamesLeftOut => 'Ohne Namen, damit es auf 8 Karten passt.';
+
+  @override
+  String get shareImages => 'Bilder teilen';
+
+  @override
+  String get shareTooBig =>
+      'Zu groß für Bilder. Teile es als Datei oder als Text.';
+
+  @override
+  String get shareCardFooter =>
+      'In Ink Lab importieren: Eigene Marker › Meine Sets › Set importieren';
+
+  @override
+  String get shareCardsMaking => 'Karten werden erstellt…';
+
+  @override
+  String get importFromImages => 'Aus Bildern';
+
+  @override
+  String get importFromImagesHint => 'Karten mit QR-Code, mehrere auf einmal.';
+
+  @override
+  String get importTakePhoto => 'Foto aufnehmen';
+
+  @override
+  String get importTakePhotoHint => 'Eine Karte auf einem anderen Bildschirm.';
+
+  @override
+  String importPartsRead(int read, int total) {
+    return 'Teile gelesen: $read/$total. Füge die übrigen Bilder hinzu.';
+  }
+
+  @override
+  String get importPartsAdd => 'Bilder hinzufügen';
+
+  @override
+  String get importPartsMixed => 'Diese Bilder gehören zu verschiedenen Sets.';
+
+  @override
+  String get importPartsBroken =>
+      'Diese Bilder gehören nicht zusammen, oder eines ist beschädigt.';
+
+  @override
+  String get importPartsDropped =>
+      'Zu viele Bilder auf einmal: Ein unvollständiges Set wurde verworfen.';
+
+  @override
+  String get importNoQr => 'In diesem Bild ist kein Ink-Lab-Set.';
+
+  @override
+  String importReading(int current, int total) {
+    return 'Bild $current von $total wird gelesen…';
+  }
+
+  @override
+  String importCardRead(int card) {
+    return 'Karte $card: gelesen';
+  }
+
+  @override
+  String importCardMissing(int card) {
+    return 'Karte $card: fehlt';
+  }
+
+  @override
+  String importImagesLimit(int count) {
+    return 'Du kannst bis zu $count Bilder auf einmal importieren. Geh zurück und starte für weitere Bilder einen neuen Import.';
+  }
+
+  @override
+  String get shareCardPrevious => 'Vorherige Karte';
+
+  @override
+  String get shareCardNext => 'Nächste Karte';
+
+  @override
+  String get importImageTooBig =>
+      'Dieses Bild ist zu groß zum Lesen. Nimm einen Screenshot oder eine kleinere Kopie.';
+
+  @override
+  String get onboardingBrandMissing => 'Meine Marke ist nicht dabei';
+
+  @override
+  String get onboardingBrandMissingHint => 'Leg dein eigenes Set an';
 }

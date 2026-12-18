@@ -8815,7 +8815,7 @@ abstract class AppLocalizations {
   /// No description provided for @matchPrivacyCaption.
   ///
   /// In en, this message translates to:
-  /// **'Photos stay on this phone.'**
+  /// **'Photos stay on this device.'**
   String get matchPrivacyCaption;
 
   /// No description provided for @matchCameraButton.
@@ -9382,7 +9382,7 @@ abstract class AppLocalizations {
   /// No description provided for @paletteUnknownCode.
   ///
   /// In en, this message translates to:
-  /// **'{brand, select, decoTime{{input} is not a DecoTime marker code. Try {example}.} copic{{input} is not a Copic marker code. Try {example}.} finecolour{{input} is not a Finecolour marker code. Try {example}.} touchTwin{{input} is not a Touch Twin marker code. Try {example}.} promarker{{input} is not a Promarker marker code. Try {example}.} prismacolor{{input} is not a Prismacolor Premier marker code. Try {example}.} spectrumNoir{{input} is not a Spectrum Noir marker code. Try {example}.} promarkerBrush{{input} is not a Promarker Brush marker code. Try {example}.} arrtx{{input} is not an Arrtx marker code. Try {example}.} kurecolor{{input} is not a ZIG Kurecolor marker code. Try {example}.} graphit{{input} is not a Graph\'it marker code. Try {example}.} marvyLePlume{{input} is not a Marvy Le Plume marker code. Try {example}.} blickBrush{{input} is not a Blick Studio Brush marker code. Try {example}.} artistsLoft{{input} is not an Artist\'s Loft marker code. Try {example}.} other{{input} is not an Ink Lab marker code. Try {example}.}}'**
+  /// **'{brand, select, decoTime{{input} is not a DecoTime marker code. Try {example}.} copic{{input} is not a Copic marker code. Try {example}.} finecolour{{input} is not a Finecolour marker code. Try {example}.} touchTwin{{input} is not a Touch Twin marker code. Try {example}.} promarker{{input} is not a Promarker marker code. Try {example}.} prismacolor{{input} is not a Prismacolor Premier marker code. Try {example}.} spectrumNoir{{input} is not a Spectrum Noir marker code. Try {example}.} promarkerBrush{{input} is not a Promarker Brush marker code. Try {example}.} arrtx{{input} is not an Arrtx marker code. Try {example}.} kurecolor{{input} is not a ZIG Kurecolor marker code. Try {example}.} graphit{{input} is not a Graph\'it marker code. Try {example}.} marvyLePlume{{input} is not a Marvy Le Plume marker code. Try {example}.} blickBrush{{input} is not a Blick Studio Brush marker code. Try {example}.} artistsLoft{{input} is not an Artist\'s Loft marker code. Try {example}.} custom{{input} is not one of your custom markers. Try {example}.} other{{input} is not an Ink Lab marker code. Try {example}.}}'**
   String paletteUnknownCode(String brand, String input, String example);
 
   /// No description provided for @paletteNotAvailable.
@@ -9394,7 +9394,7 @@ abstract class AppLocalizations {
   /// No description provided for @paletteNoAvailableColors.
   ///
   /// In en, this message translates to:
-  /// **'{brand, select, decoTime{There are no DecoTime markers in your collection yet. Add them in My collection.} copic{There are no Copic markers in your collection yet. Add them in My collection.} finecolour{There are no Finecolour markers in your collection yet. Add them in My collection.} touchTwin{There are no Touch Twin markers in your collection yet. Add them in My collection.} promarker{There are no Promarker markers in your collection yet. Add them in My collection.} prismacolor{There are no Prismacolor Premier markers in your collection yet. Add them in My collection.} spectrumNoir{There are no Spectrum Noir markers in your collection yet. Add them in My collection.} promarkerBrush{There are no Promarker Brush markers in your collection yet. Add them in My collection.} arrtx{There are no Arrtx markers in your collection yet. Add them in My collection.} kurecolor{There are no ZIG Kurecolor markers in your collection yet. Add them in My collection.} graphit{There are no Graph\'it markers in your collection yet. Add them in My collection.} marvyLePlume{There are no Marvy Le Plume markers in your collection yet. Add them in My collection.} blickBrush{There are no Blick Studio Brush markers in your collection yet. Add them in My collection.} artistsLoft{There are no Artist\'s Loft markers in your collection yet. Add them in My collection.} other{There are no markers in your collection yet. Add them in My collection.}}'**
+  /// **'{brand, select, decoTime{There are no DecoTime markers in your collection yet. Add them in My collection.} copic{There are no Copic markers in your collection yet. Add them in My collection.} finecolour{There are no Finecolour markers in your collection yet. Add them in My collection.} touchTwin{There are no Touch Twin markers in your collection yet. Add them in My collection.} promarker{There are no Promarker markers in your collection yet. Add them in My collection.} prismacolor{There are no Prismacolor Premier markers in your collection yet. Add them in My collection.} spectrumNoir{There are no Spectrum Noir markers in your collection yet. Add them in My collection.} promarkerBrush{There are no Promarker Brush markers in your collection yet. Add them in My collection.} arrtx{There are no Arrtx markers in your collection yet. Add them in My collection.} kurecolor{There are no ZIG Kurecolor markers in your collection yet. Add them in My collection.} graphit{There are no Graph\'it markers in your collection yet. Add them in My collection.} marvyLePlume{There are no Marvy Le Plume markers in your collection yet. Add them in My collection.} blickBrush{There are no Blick Studio Brush markers in your collection yet. Add them in My collection.} artistsLoft{There are no Artist\'s Loft markers in your collection yet. Add them in My collection.} custom{There are no custom markers with a colour in your collection yet. Add them in My collection.} other{There are no markers in your collection yet. Add them in My collection.}}'**
   String paletteNoAvailableColors(String brand);
 
   /// No description provided for @paletteMissingBase.
@@ -12700,7 +12700,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsOwnColorsCount.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No colours of your own yet} =1{1 colour of your own} other{{count} colours of your own}}'**
+  /// **'{count, plural, =0{No colours stored yet} =1{1 colour of your own} other{{count} colours of your own}}'**
   String settingsOwnColorsCount(int count);
 
   /// No description provided for @settingsOwnColorsReset.
@@ -14502,6 +14502,1416 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can find it in {path}'**
   String pageTryEntryHiddenNotice(String path);
+
+  /// Hint of My collection while the custom markers brand is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own markers, set by set. Untick the ones you don\'t have.'**
+  String get collectionCustomHint;
+
+  /// Second line of the custom markers row in the first-run setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own sets, with colours you read from paper'**
+  String get onboardingCustomLine;
+
+  /// No description provided for @brandCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom markers'**
+  String get brandCustom;
+
+  /// No description provided for @brandCustomShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get brandCustomShort;
+
+  /// No description provided for @paletteCustomNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your custom markers are not sent to the online AI, so it does not suggest them.'**
+  String get paletteCustomNotSent;
+
+  /// No description provided for @paletteCustomLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Made on this phone: custom markers are not sent to the online AI.'**
+  String get paletteCustomLocal;
+
+  /// Added to the restore confirmation for a backup made before custom markers existed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your custom markers stay: this backup was made before they existed. Your diary, recipes and palettes saved under other brands are replaced.'**
+  String get backupKeepsCustom;
+
+  /// A version 1 backup that refers to custom markers: refused.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is inconsistent and cannot be restored.'**
+  String get backupInconsistent;
+
+  /// After a restore: references to custom markers the backup does not hold were left out.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 reference to a deleted marker was left out.} other{{count} references to deleted markers were left out.}}'**
+  String backupDroppedRefs(int count);
+
+  /// A backup that this build could not read back is not made.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup could not be made: some saved data cannot be written to it.'**
+  String get backupExportFailed;
+
+  /// No description provided for @customBrandNotListed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the list?'**
+  String get customBrandNotListed;
+
+  /// No description provided for @customBrandCreateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your own sets'**
+  String get customBrandCreateHint;
+
+  /// No description provided for @customBrandSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{sets} · {markers}'**
+  String customBrandSummary(String sets, String markers);
+
+  /// No description provided for @customBrandOwnedWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'{owned} of {total} owned · {none} without colour'**
+  String customBrandOwnedWithout(int owned, int total, int none);
+
+  /// No description provided for @customSetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My sets'**
+  String get customSetsTitle;
+
+  /// No description provided for @customSetsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No sets} =1{1 set} other{{count} sets}}'**
+  String customSetsCount(int count);
+
+  /// No description provided for @customSetsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No sets yet'**
+  String get customSetsEmptyTitle;
+
+  /// No description provided for @customSetsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A set is a box of markers you own: give it a name, then add its codes.'**
+  String get customSetsEmptyBody;
+
+  /// No description provided for @customSetNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New set'**
+  String get customSetNew;
+
+  /// No description provided for @customSetImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a set'**
+  String get customSetImport;
+
+  /// No description provided for @customSetNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set name'**
+  String get customSetNameLabel;
+
+  /// No description provided for @customSetNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a set with this name'**
+  String get customSetNameTaken;
+
+  /// No description provided for @customSetCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get customSetCreate;
+
+  /// No description provided for @customSetMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'{markers, plural, =1{1 marker} other{{markers} markers}} · {coloured} with colour'**
+  String customSetMeta(int markers, int coloured);
+
+  /// No description provided for @customSetRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get customSetRename;
+
+  /// No description provided for @customSetDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete set'**
+  String get customSetDelete;
+
+  /// No description provided for @customSetFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String customSetFilterAll(int count);
+
+  /// No description provided for @customSetFilterNoColour.
+  ///
+  /// In en, this message translates to:
+  /// **'No colour ({count})'**
+  String customSetFilterNoColour(int count);
+
+  /// No description provided for @customNoColour.
+  ///
+  /// In en, this message translates to:
+  /// **'No colour'**
+  String get customNoColour;
+
+  /// No description provided for @customSetEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No markers yet'**
+  String get customSetEmptyTitle;
+
+  /// No description provided for @customSetEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the codes printed on the box, one per line.'**
+  String get customSetEmptyBody;
+
+  /// No description provided for @customSetsDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sets could not be read. They were kept aside; restoring a backup brings them back.'**
+  String get customSetsDamaged;
+
+  /// No description provided for @customAddMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add markers'**
+  String get customAddMarkers;
+
+  /// No description provided for @customAddOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one'**
+  String get customAddOne;
+
+  /// No description provided for @customPasteList.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a list'**
+  String get customPasteList;
+
+  /// No description provided for @customPasteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'One marker per line: the code, then the name. A colour like #E8A0A8 at the end works too.'**
+  String get customPasteHelp;
+
+  /// No description provided for @customPasteCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get customPasteCheck;
+
+  /// No description provided for @importPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before adding'**
+  String get importPreviewTitle;
+
+  /// No description provided for @importSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{newCount} new · {yoursCount} already yours · {failedCount} not read'**
+  String importSummary(int newCount, int yoursCount, int failedCount);
+
+  /// No description provided for @importSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all lines'**
+  String get importSeeAll;
+
+  /// No description provided for @importStatusNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get importStatusNew;
+
+  /// No description provided for @importStatusGetsColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets a colour'**
+  String get importStatusGetsColour;
+
+  /// No description provided for @importStatusSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same'**
+  String get importStatusSame;
+
+  /// No description provided for @importStatusDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Different colour'**
+  String get importStatusDifferent;
+
+  /// No description provided for @importStatusRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated'**
+  String get importStatusRepeated;
+
+  /// No description provided for @importStatusRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates name'**
+  String get importStatusRenamed;
+
+  /// No description provided for @importStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read'**
+  String get importStatusFailed;
+
+  /// No description provided for @importStatusNoFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t fit'**
+  String get importStatusNoFit;
+
+  /// No description provided for @importReasonCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: use letters, digits and . - _'**
+  String get importReasonCode;
+
+  /// No description provided for @importReasonTooClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Too close to {code}'**
+  String importReasonTooClose(String code);
+
+  /// No description provided for @importReasonQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: open quote'**
+  String get importReasonQuote;
+
+  /// No description provided for @importReasonPrefixLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: too long with the prefix'**
+  String get importReasonPrefixLong;
+
+  /// No description provided for @importReasonNoColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: the line must end with a colour'**
+  String get importReasonNoColour;
+
+  /// No description provided for @importReasonMergedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read: merged with the title'**
+  String get importReasonMergedTitle;
+
+  /// No description provided for @importSharedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 code already exists in \'{set}\'. It will be the same marker in both sets.} other{{count} codes already exist in \'{set}\'. They will be the same markers in both sets.}}'**
+  String importSharedNotice(int count, String set);
+
+  /// No description provided for @importPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a prefix instead'**
+  String get importPrefix;
+
+  /// No description provided for @importPrefixLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefix'**
+  String get importPrefixLabel;
+
+  /// No description provided for @importUseShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Use the shared colour} other{Use the {count} shared colours}}'**
+  String importUseShared(int count);
+
+  /// No description provided for @importOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'I own these markers'**
+  String get importOwn;
+
+  /// No description provided for @importLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {count} fit in this set.'**
+  String importLimit(int count);
+
+  /// No description provided for @importAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 marker} other{Add {count} markers}}'**
+  String importAdd(int count);
+
+  /// No description provided for @importNewSet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Import 1 marker} other{Import {count} markers}}'**
+  String importNewSet(int count);
+
+  /// No description provided for @importAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 marker added} other{{count} markers added}}'**
+  String importAdded(int count);
+
+  /// No description provided for @importNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No markers were found in this text.'**
+  String get importNothing;
+
+  /// No description provided for @importAddingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding to \'{set}\''**
+  String importAddingTo(String set);
+
+  /// No description provided for @importSetLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have 50 sets. Delete one to import another.'**
+  String get importSetLimit;
+
+  /// No description provided for @customOperationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Nothing was changed.'**
+  String get customOperationFailed;
+
+  /// No description provided for @customMarkerNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New marker'**
+  String get customMarkerNew;
+
+  /// No description provided for @customMarkerSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get customMarkerSave;
+
+  /// No description provided for @customCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get customCodeLabel;
+
+  /// No description provided for @customNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get customNameLabel;
+
+  /// No description provided for @customColourLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get customColourLabel;
+
+  /// No description provided for @customBlenderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colourless blender'**
+  String get customBlenderLabel;
+
+  /// No description provided for @customSetsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets'**
+  String get customSetsLabel;
+
+  /// No description provided for @customCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use letters, digits and . - _ (up to 12, no spaces).'**
+  String get customCodeInvalid;
+
+  /// No description provided for @customCodeExists.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} already exists in \'{set}\''**
+  String customCodeExists(String code, String set);
+
+  /// No description provided for @customCodeTooClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Too close to {code} in \'{set}\''**
+  String customCodeTooClose(String code, String set);
+
+  /// No description provided for @customUseExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Use that marker'**
+  String get customUseExisting;
+
+  /// No description provided for @customCodeLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'In use (palettes, diary, favourites…): to change the code, delete the marker and add it again.'**
+  String get customCodeLocked;
+
+  /// No description provided for @customCodeReused.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} was deleted before. Its old palettes and diary entries will show it again.'**
+  String customCodeReused(String code);
+
+  /// No description provided for @customCreateAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Create anyway'**
+  String get customCreateAnyway;
+
+  /// No description provided for @customEditMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit marker'**
+  String get customEditMarker;
+
+  /// No description provided for @customRemoveFromSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this set'**
+  String get customRemoveFromSet;
+
+  /// No description provided for @customDeleteMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete marker'**
+  String get customDeleteMarker;
+
+  /// No description provided for @customColourTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour for {code}'**
+  String customColourTitle(String code);
+
+  /// No description provided for @customColourHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the colour as a hex, or photograph a painted swatch and tap it.'**
+  String get customColourHelp;
+
+  /// No description provided for @customColourUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this colour'**
+  String get customColourUse;
+
+  /// No description provided for @customClearColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove colour'**
+  String get customClearColour;
+
+  /// No description provided for @customSetsNeedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one set.'**
+  String get customSetsNeedOne;
+
+  /// No description provided for @customDeleteMarkerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {code}?'**
+  String customDeleteMarkerTitle(String code);
+
+  /// No description provided for @customDeleteMarkerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves your collection.'**
+  String get customDeleteMarkerBody;
+
+  /// No description provided for @customDeleteSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \'{set}\'?'**
+  String customDeleteSetTitle(String set);
+
+  /// No description provided for @customDeleteSetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Its marker leaves your collection.} other{Its {count} markers leave your collection.}}'**
+  String customDeleteSetBody(int count);
+
+  /// No description provided for @customDeleteShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 is also in another set and stays.} other{{count} are also in another set and stay.}}'**
+  String customDeleteShared(int count);
+
+  /// No description provided for @customUsesPalettes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 palette} other{{count} palettes}}'**
+  String customUsesPalettes(int count);
+
+  /// No description provided for @customUsesEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 diary entry} other{{count} diary entries}}'**
+  String customUsesEntries(int count);
+
+  /// No description provided for @customUsesRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 blending recipe} other{{count} blending recipes}}'**
+  String customUsesRecipes(int count);
+
+  /// No description provided for @customUsesSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Used in {list}. Other markers are kept.'**
+  String customUsesSentence(String list);
+
+  /// No description provided for @customListTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'{a} and {b}'**
+  String customListTwo(String a, String b);
+
+  /// No description provided for @customListThree.
+  ///
+  /// In en, this message translates to:
+  /// **'{a}, {b} and {c}'**
+  String customListThree(String a, String b, String c);
+
+  /// No description provided for @customDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get customDeleteConfirm;
+
+  /// No description provided for @customDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted'**
+  String customDeleted(String name);
+
+  /// No description provided for @customRemovedFromSet.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} removed from this set'**
+  String customRemovedFromSet(String code);
+
+  /// No description provided for @customGetColours.
+  ///
+  /// In en, this message translates to:
+  /// **'Get colours'**
+  String get customGetColours;
+
+  /// No description provided for @customSetAllColoured.
+  ///
+  /// In en, this message translates to:
+  /// **'Every marker has a colour.'**
+  String get customSetAllColoured;
+
+  /// No description provided for @importNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Made by a newer Ink Lab. Update the app.'**
+  String get importNewer;
+
+  /// No description provided for @customErrorLastSet.
+  ///
+  /// In en, this message translates to:
+  /// **'A marker cannot leave its last set. Use Delete marker instead.'**
+  String get customErrorLastSet;
+
+  /// No description provided for @customCodeUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check where this code is used, so it stays locked. Try again later.'**
+  String get customCodeUnchecked;
+
+  /// No description provided for @swatchesNoColoursTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No colours yet'**
+  String get swatchesNoColoursTitle;
+
+  /// No description provided for @swatchesNoColoursBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your markers need a colour before they show here.'**
+  String get swatchesNoColoursBody;
+
+  /// No description provided for @swatchesOpenSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Open my sets'**
+  String get swatchesOpenSets;
+
+  /// No description provided for @customSetShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share set'**
+  String get customSetShare;
+
+  /// No description provided for @shareAsText.
+  ///
+  /// In en, this message translates to:
+  /// **'As text'**
+  String get shareAsText;
+
+  /// No description provided for @shareAsTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For Reddit, Discord or a note.'**
+  String get shareAsTextHint;
+
+  /// No description provided for @shareAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'As a file'**
+  String get shareAsFile;
+
+  /// No description provided for @shareAsFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps everything exactly.'**
+  String get shareAsFileHint;
+
+  /// No description provided for @shareTextSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{markers, plural, =1{1 marker} other{{markers} markers}} · {characters, plural, =1{1 character} other{{characters} characters}}'**
+  String shareTextSummary(int markers, int characters);
+
+  /// No description provided for @shareTextDiscordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Discord allows 2,000 characters per message.'**
+  String get shareTextDiscordNote;
+
+  /// No description provided for @shareCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get shareCopy;
+
+  /// No description provided for @shareCopyParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy in parts'**
+  String get shareCopyParts;
+
+  /// No description provided for @sharePart.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {part} of {total}'**
+  String sharePart(int part, int total);
+
+  /// No description provided for @sharePartsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste each part as its own message, in order.'**
+  String get sharePartsHint;
+
+  /// No description provided for @sharePartCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get sharePartCopied;
+
+  /// No description provided for @shareCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Set copied'**
+  String get shareCopied;
+
+  /// No description provided for @shareSetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the set.'**
+  String get shareSetFailed;
+
+  /// No description provided for @importEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is added before you have seen what it contains.'**
+  String get importEntryHint;
+
+  /// No description provided for @importPasteText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text'**
+  String get importPasteText;
+
+  /// No description provided for @importPasteTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A set posted as text, or a list of codes.'**
+  String get importPasteTextHint;
+
+  /// No description provided for @importOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a file'**
+  String get importOpenFile;
+
+  /// No description provided for @importOpenFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A file shared by another Ink Lab.'**
+  String get importOpenFileHint;
+
+  /// No description provided for @importFileInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not an Ink Lab set.'**
+  String get importFileInvalid;
+
+  /// No description provided for @importFileField.
+  ///
+  /// In en, this message translates to:
+  /// **'Problem in: {field}'**
+  String importFileField(String field);
+
+  /// No description provided for @importFileTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big to be an Ink Lab set.'**
+  String get importFileTooBig;
+
+  /// No description provided for @customSetPrintChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Print chart'**
+  String get customSetPrintChart;
+
+  /// No description provided for @customSetReadChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Read chart'**
+  String get customSetReadChart;
+
+  /// No description provided for @chartReadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart for {set}'**
+  String chartReadTitle(String set);
+
+  /// No description provided for @chartReadWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'Without colour ({count})'**
+  String chartReadWithout(int count);
+
+  /// No description provided for @chartReadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String chartReadAll(int count);
+
+  /// No description provided for @chartReadStepPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print on A4 white paper (on Letter, choose \'Fit to page\'). Keep the four black squares.'**
+  String get chartReadStepPrint;
+
+  /// No description provided for @chartReadStepPaint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint each box evenly, edge to edge.'**
+  String get chartReadStepPaint;
+
+  /// No description provided for @chartReadStepPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Let it dry, then photograph each page flat, in daylight, without shadows.'**
+  String get chartReadStepPhoto;
+
+  /// No description provided for @chartReadShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share chart'**
+  String get chartReadShare;
+
+  /// No description provided for @chartReadPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Read a page'**
+  String get chartReadPage;
+
+  /// No description provided for @chartReadCornersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the page upright, then put each corner on a black square.'**
+  String get chartReadCornersHint;
+
+  /// No description provided for @chartReadCornersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The black squares were found. Check each corner, then read the page.'**
+  String get chartReadCornersFound;
+
+  /// No description provided for @chartReadCheckCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the corners.'**
+  String get chartReadCheckCorners;
+
+  /// No description provided for @chartReadRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chartReadRead;
+
+  /// No description provided for @chartReadReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the page…'**
+  String get chartReadReading;
+
+  /// No description provided for @chartReadFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {total}'**
+  String chartReadFound(int page, int total);
+
+  /// No description provided for @chartReadOtherSet.
+  ///
+  /// In en, this message translates to:
+  /// **'This page belongs to \'{set}\'.'**
+  String chartReadOtherSet(String set);
+
+  /// No description provided for @chartReadOtherSetGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Read it there'**
+  String get chartReadOtherSetGo;
+
+  /// No description provided for @chartReadUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This chart was not printed from this phone, or it is too old. Print it again, or choose the page.'**
+  String get chartReadUnknown;
+
+  /// No description provided for @chartReadUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This page cannot be read. Check the corners, or choose the page.'**
+  String get chartReadUnreadable;
+
+  /// No description provided for @chartReadMarksNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The black squares were not found. Drag each corner onto a black square, then tap Read.'**
+  String get chartReadMarksNotFound;
+
+  /// No description provided for @chartReadChoosePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose page'**
+  String get chartReadChoosePage;
+
+  /// No description provided for @chartReadPrinted.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed {date} · {pages}'**
+  String chartReadPrinted(String date, String pages);
+
+  /// No description provided for @chartReadConfirmCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that these match the labels on your page, in this order.'**
+  String get chartReadConfirmCodes;
+
+  /// No description provided for @chartReadAsThisPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Read as this page'**
+  String get chartReadAsThisPage;
+
+  /// No description provided for @chartReadChosenByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Page chosen by hand'**
+  String get chartReadChosenByHand;
+
+  /// No description provided for @chartReadTooDark.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is too dark to read. Take it again in daylight.'**
+  String get chartReadTooDark;
+
+  /// No description provided for @chartReadBlurry.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is blurry. Hold still and take it again.'**
+  String get chartReadBlurry;
+
+  /// No description provided for @chartReadTooFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Too far away. Move closer so the page fills the photo.'**
+  String get chartReadTooFar;
+
+  /// No description provided for @chartReadBright.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is very bright.'**
+  String get chartReadBright;
+
+  /// No description provided for @chartReadStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get chartReadStatusReady;
+
+  /// No description provided for @chartReadStatusLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Very light'**
+  String get chartReadStatusLight;
+
+  /// No description provided for @chartReadStatusUneven.
+  ///
+  /// In en, this message translates to:
+  /// **'Uneven'**
+  String get chartReadStatusUneven;
+
+  /// No description provided for @chartReadStatusShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow'**
+  String get chartReadStatusShadow;
+
+  /// No description provided for @chartReadStatusTooBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Too bright'**
+  String get chartReadStatusTooBright;
+
+  /// No description provided for @chartReadStatusEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get chartReadStatusEmpty;
+
+  /// No description provided for @chartReadStatusOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in photo'**
+  String get chartReadStatusOutside;
+
+  /// No description provided for @chartReadStatusGone.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer in set'**
+  String get chartReadStatusGone;
+
+  /// No description provided for @chartReadToCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'To check ({count})'**
+  String chartReadToCheck(int count);
+
+  /// No description provided for @chartReadTapBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap inside the box of {code}.'**
+  String chartReadTapBox(String code);
+
+  /// No description provided for @chartReadSave.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Save 1 colour} other{Save {count} colours}}'**
+  String chartReadSave(int count);
+
+  /// No description provided for @chartReadReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 colour will replace one you already have.} other{{count} colours will replace ones you already have.}}'**
+  String chartReadReplaceTitle(int count);
+
+  /// No description provided for @chartReadReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get chartReadReplace;
+
+  /// No description provided for @chartReadKeepMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get chartReadKeepMine;
+
+  /// No description provided for @chartReadSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 colour saved} other{{count} colours saved}}'**
+  String chartReadSaved(int count);
+
+  /// No description provided for @chartReadNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Read next page'**
+  String get chartReadNextPage;
+
+  /// No description provided for @chartReadDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard these colours?'**
+  String get chartReadDiscardTitle;
+
+  /// No description provided for @chartReadDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get chartReadDiscard;
+
+  /// No description provided for @chartReadRereadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap inside the box to read its colour again.'**
+  String get chartReadRereadHint;
+
+  /// No description provided for @chartReadNoPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'No printed chart is saved on this phone yet. Share the chart first.'**
+  String get chartReadNoPrints;
+
+  /// No description provided for @chartReadSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 box skipped: its marker is gone.} other{{count} boxes skipped: their markers are gone.}}'**
+  String chartReadSkipped(int count);
+
+  /// No description provided for @chartReadLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your colours are not saved yet.'**
+  String get chartReadLeaveTitle;
+
+  /// No description provided for @chartReadPreviewSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of page 1 of the chart for {set}'**
+  String chartReadPreviewSemantics(String set);
+
+  /// No description provided for @chartReadNowOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Old and new colour'**
+  String get chartReadNowOld;
+
+  /// No description provided for @customMethodChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Print and read a chart'**
+  String get customMethodChart;
+
+  /// No description provided for @customMethodChartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Most accurate: paint a chart, take one photo per page.'**
+  String get customMethodChartHint;
+
+  /// No description provided for @customMethodPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'From a photo of a chart'**
+  String get customMethodPhoto;
+
+  /// No description provided for @customMethodPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The maker\'s chart or your own swatches: tap each one.'**
+  String get customMethodPhotoHint;
+
+  /// No description provided for @customMethodOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One by one'**
+  String get customMethodOne;
+
+  /// No description provided for @customMethodOneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a hex or photograph one swatch.'**
+  String get customMethodOneHint;
+
+  /// No description provided for @chartTapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap each swatch'**
+  String get chartTapTitle;
+
+  /// No description provided for @chartTapPickBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take or choose a photo of the maker\'s chart, or of your own swatches. Then tap the swatch of each marker.'**
+  String get chartTapPickBody;
+
+  /// No description provided for @chartTapNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {code}'**
+  String chartTapNext(String code);
+
+  /// No description provided for @chartTapSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get chartTapSkip;
+
+  /// No description provided for @chartTapChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose code'**
+  String get chartTapChoose;
+
+  /// No description provided for @chartTapPrintedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A printed chart only approximates the ink. Your own painted swatches are better.'**
+  String get chartTapPrintedNote;
+
+  /// No description provided for @chartTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the swatch of {code}. Drag to look closer; lift your finger to assign it.'**
+  String chartTapHint(String code);
+
+  /// No description provided for @chartTapOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap inside the photo, away from its edge.'**
+  String get chartTapOutside;
+
+  /// No description provided for @chartTapDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Every marker here has a colour. Save, or choose a code to change one.'**
+  String get chartTapDone;
+
+  /// No description provided for @chartTapReplaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces {hex}'**
+  String chartTapReplaces(String hex);
+
+  /// No description provided for @chartTapLast.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} ← {hex}'**
+  String chartTapLast(String code, String hex);
+
+  /// No description provided for @chartTapNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No marker matches.'**
+  String get chartTapNoMatch;
+
+  /// No description provided for @chartTapAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All markers done'**
+  String get chartTapAllDone;
+
+  /// No description provided for @shareAsImage.
+  ///
+  /// In en, this message translates to:
+  /// **'As an image'**
+  String get shareAsImage;
+
+  /// No description provided for @shareAsImageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A card with a QR code to post or send.'**
+  String get shareAsImageHint;
+
+  /// No description provided for @shareCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {card} of {total}'**
+  String shareCard(int card, int total);
+
+  /// No description provided for @shareLeaveOutNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out names'**
+  String get shareLeaveOutNames;
+
+  /// No description provided for @shareLeaveOutNamesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Fits in 1 card instead of {before}} other{Fits in {count} cards instead of {before}}}'**
+  String shareLeaveOutNamesHint(int count, int before);
+
+  /// No description provided for @shareNamesLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Names left out so it fits in 8 cards.'**
+  String get shareNamesLeftOut;
+
+  /// No description provided for @shareImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Share images'**
+  String get shareImages;
+
+  /// No description provided for @shareTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Too big for images. Share it as a file or as text.'**
+  String get shareTooBig;
+
+  /// No description provided for @shareCardFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Import in Ink Lab: Custom markers › My sets › Import a set'**
+  String get shareCardFooter;
+
+  /// No description provided for @shareCardsMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the cards…'**
+  String get shareCardsMaking;
+
+  /// No description provided for @importFromImages.
+  ///
+  /// In en, this message translates to:
+  /// **'From images'**
+  String get importFromImages;
+
+  /// No description provided for @importFromImagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards with a QR code, several at once.'**
+  String get importFromImagesHint;
+
+  /// No description provided for @importTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get importTakePhoto;
+
+  /// No description provided for @importTakePhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A card shown on another screen.'**
+  String get importTakePhotoHint;
+
+  /// No description provided for @importPartsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Parts read: {read}/{total}. Add the remaining images.'**
+  String importPartsRead(int read, int total);
+
+  /// No description provided for @importPartsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add images'**
+  String get importPartsAdd;
+
+  /// No description provided for @importPartsMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'These images belong to different sets.'**
+  String get importPartsMixed;
+
+  /// No description provided for @importPartsBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'These images don\'t belong together, or one is damaged.'**
+  String get importPartsBroken;
+
+  /// No description provided for @importPartsDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many images at once: an unfinished set was dropped.'**
+  String get importPartsDropped;
+
+  /// No description provided for @importNoQr.
+  ///
+  /// In en, this message translates to:
+  /// **'No Ink Lab set found in this image.'**
+  String get importNoQr;
+
+  /// No description provided for @importReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading image {current} of {total}…'**
+  String importReading(int current, int total);
+
+  /// No description provided for @importCardRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {card}: read'**
+  String importCardRead(int card);
+
+  /// No description provided for @importCardMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {card}: missing'**
+  String importCardMissing(int card);
+
+  /// No description provided for @importImagesLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'One import reads up to {count} images. Go back and start again for more.'**
+  String importImagesLimit(int count);
+
+  /// No description provided for @shareCardPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous card'**
+  String get shareCardPrevious;
+
+  /// No description provided for @shareCardNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next card'**
+  String get shareCardNext;
+
+  /// No description provided for @importImageTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'This image is too big to read. Use a screenshot or a smaller copy.'**
+  String get importImageTooBig;
+
+  /// No description provided for @onboardingBrandMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'My brand isn\'t here'**
+  String get onboardingBrandMissing;
+
+  /// No description provided for @onboardingBrandMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your own set of markers'**
+  String get onboardingBrandMissingHint;
 }
 
 class _AppLocalizationsDelegate

@@ -144,7 +144,9 @@ class _Slot extends StatelessWidget {
         swatchLinesHeight(context, AppTypography.code, 1) +
         swatchLinesHeight(context, AppTypography.secondary, 2) +
         2 * InkSpacing.s4;
-    final String name = color == null ? '' : swatchNameLine(color, marker);
+    final String name = color == null
+        ? ''
+        : swatchNameLine(color, marker, l10n: context.l10n);
     final Widget content = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight),
       child: Padding(

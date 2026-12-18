@@ -33,6 +33,28 @@ class BackupFormatException implements Exception {
       'BackupFormatException: $message${field == null ? '' : ' (field: $field)'}';
 }
 
+/// A backup document whose parts contradict each other: a version 1 document
+/// that refers to custom markers, which only version 2 carries
+/// (docs/ideas/custom-markers.md §5.7.3). No build writes one.
+class BackupInconsistentException extends BackupFormatException {
+  const BackupInconsistentException(super.message, {super.field});
+
+  @override
+  String toString() =>
+      'BackupInconsistentException: $message${field == null ? '' : ' (field: $field)'}';
+}
+
+/// A backup this build would write but could not read back: it is never
+/// handed out (the data that cannot be written is named in [message]).
+final class BackupExportException implements Exception {
+  const BackupExportException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'BackupExportException: $message';
+}
+
 /// What happened to a backup archive, when it is one of the known reasons.
 ///
 /// A screen maps a reason to its message without reading the text of the
@@ -64,6 +86,10 @@ enum BackupArchiveReason {
 
   /// The photos could not be written.
   writeFailed,
+
+  /// The backup document contradicts itself
+  /// ([BackupInconsistentException]).
+  inconsistent,
 }
 
 /// A backup archive that was refused, or whose photos could not be written.

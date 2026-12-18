@@ -14,6 +14,18 @@ void main() {
   final decoOther = color('R2', '0000aa', brandId: 'decotime', sets: []);
   final catalog = [classic, otherPack, deco, classicFirst, addon, decoOther];
 
+  test('mixed code uses the supplied brand label', () {
+    final custom = color('C1', '123456', brandId: 'custom', sets: []);
+    expect(
+      markerCodeLabel(custom, mixed: true, brandLabel: (_) => 'Propios'),
+      'Propios C1',
+    );
+    expect(
+      markerCodeLabel(custom, mixed: false, brandLabel: (_) => 'Propios'),
+      'C1',
+    );
+  });
+
   test('the brands that can be mixed are the ones with a usable marker', () {
     List<MarkerBrand> brands({Set<String> dried = const {}}) =>
         usableOwnedBrands(

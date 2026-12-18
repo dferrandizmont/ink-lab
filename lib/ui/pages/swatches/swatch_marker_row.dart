@@ -1,3 +1,6 @@
+import '../../../l10n/l10n.dart';
+import '../../widgets/brand_label.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models.dart';
@@ -37,7 +40,7 @@ class SwatchMarkerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    final String name = swatchNameLine(color, relativeTo);
+    final String name = swatchNameLine(color, relativeTo, l10n: context.l10n);
     return Semantics(
       button: onTap != null,
       excludeSemantics: true,
@@ -87,11 +90,15 @@ class SwatchMarkerRow extends StatelessWidget {
 
 /// The line under the code of [color] in a list about [relativeTo]: the name,
 /// led by the brand when [color] is of another brand.
-String swatchNameLine(MarkerColor color, MarkerColor? relativeTo) {
+String swatchNameLine(
+  MarkerColor color,
+  MarkerColor? relativeTo, {
+  AppLocalizations? l10n,
+}) {
   if (relativeTo == null || relativeTo.brandId == color.brandId) {
     return color.newName;
   }
-  return '${MarkerBrand.fromId(color.brandId).label} · ${color.newName}';
+  return '${l10n == null ? MarkerBrand.fromId(color.brandId).label : brandLabel(l10n, MarkerBrand.fromId(color.brandId))} · ${color.newName}';
 }
 
 /// A short note in the secondary type, for the sections of the detail sheet.

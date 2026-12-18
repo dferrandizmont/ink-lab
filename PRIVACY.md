@@ -17,6 +17,8 @@ primera semana ni más de tres veces) la app pide a la tienda (Google Play o App
 valoración, sin pasarle ningún dato tuyo: tu reseña la recibe Google o Apple con tu cuenta de la tienda; el modo
 caballete solo mantiene la pantalla encendida y los accesos directos no llevan datos.
 
+Las fotos de cartas y muestras para rotuladores personalizados se procesan en el móvil y no se guardan. Los sets solo se comparten cuando tú lo decides.
+
 **Ink Lab** has no accounts, analytics of its own, ads or tracking, and keeps your data on your phone. If you do not
 turn on AI, the app never uses the network. AI is optional and off by default: on the device (Gemini Nano, Android) your
 requests stay on the phone, but Google's ML Kit sends Google usage diagnostics (never your prompts, colours or photos);
@@ -30,6 +32,8 @@ your collection are only handed to the app you pick in the system share sheet (o
 backup includes your API key. Now and then (never in the first week, three times at most) the app asks the store
 (Google Play or the App Store) to show its review window, passing on no data of yours: Google or Apple receives your
 review with your store account; easel mode only keeps the screen on and the shortcuts carry no data.
+
+Chart and swatch photos for custom markers are processed on the phone and not stored. Sets are shared only when you choose.
 
 | | Español | English |
 |---|---|---|

@@ -345,7 +345,7 @@ void main() {
       );
     });
 
-    for (final brand in MarkerBrand.values.where(
+    for (final brand in MarkerBrand.bundled.where(
       (brand) => !brand.hasRetailSets,
     )) {
       test('${brand.label} with a few markers owned also gets a ranking', () {
@@ -390,6 +390,15 @@ void main() {
   });
 
   group('shoppingListText', () {
+    test('uses the supplied brand label', () {
+      final custom = color('C1', '123456', brandId: 'custom');
+      expect(
+        shoppingListText([custom], brandLabel: (_) => 'Propios'),
+        'Propios - C1 - Name C1',
+      );
+      expect(shoppingListText([custom]), 'Custom markers - C1 - Name C1');
+    });
+
     test('one line per marker: brand, code and name, in order', () {
       final MarkerColor b10 = color('B10', 'ff0000');
       final MarkerColor b2 = color('B2', '00ff00');

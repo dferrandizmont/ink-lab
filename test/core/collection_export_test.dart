@@ -26,6 +26,21 @@ void main() {
     marker('copic', 'B00', 'Frost Blue', 'ecf5fb'),
   ];
 
+  test('custom brand resolver is used in CSV and text exports', () {
+    final custom = marker('custom', 'C1', 'Blue', '123456');
+    String label(MarkerBrand brand) =>
+        brand == MarkerBrand.custom ? 'Rotuladores propios' : brand.label;
+    expect(
+      collectionCsv([custom], brandLabel: label),
+      contains('Rotuladores propios,C1,'),
+    );
+    expect(
+      collectionTextList([custom], brandLabel: label),
+      'Rotuladores propios (1): C1',
+    );
+    expect(collectionTextList([custom]), 'Custom markers (1): C1');
+  });
+
   group('collectionCsv', () {
     test(
       'a header, then the brands in the app order and codes in natural order',

@@ -1,7 +1,36 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:ink_lab/core/custom_marker_source.dart';
 import 'package:ink_lab/core/models.dart';
+
+import '../support/custom_markers.dart';
+
+const customFixtureCode = 'ZQX9';
+const customFixtureName = 'Zzyzx Fixture';
+const customFixtureHex = '0a1b2c';
+const customCompanionCode = 'ZQX8';
+const customCompanionName = 'Zzyzx Companion';
+const customCompanionHex = '0a2b3c';
+
+InMemoryCustomMarkerSource customPaletteSource() {
+  final catalog = customCatalogOf(1, {
+    customFixtureCode: customFixtureHex,
+    customCompanionCode: customCompanionHex,
+  });
+  return InMemoryCustomMarkerSource(
+    catalog.copyWith(
+      markers: {
+        customFixtureCode: catalog.markers[customFixtureCode]!.copyWith(
+          name: customFixtureName,
+        ),
+        customCompanionCode: catalog.markers[customCompanionCode]!.copyWith(
+          name: customCompanionName,
+        ),
+      },
+    ),
+  );
+}
 
 /// A synthetic Ohuhu colour in the default active set (`classic_160`), so the
 /// collection filter accepts it without extra configuration.

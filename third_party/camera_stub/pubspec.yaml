@@ -1,0 +1,9 @@
+# Stand-in for package:camera (see README.md). Pure Dart: no `flutter: plugin:`
+# block and no platform packages, so no camera code is linked into the app.
+name: camera
+description: Empty stand-in for package:camera, used only through a dependency override in Ink Lab.
+version: 0.12.2
+publish_to: none
+
+environment:
+  sdk: ^3.13.5

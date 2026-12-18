@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/ink_adaptive.dart' show InkLayout;
 import 'app_typography.dart';
 import 'tokens.dart';
 
@@ -132,6 +133,11 @@ abstract final class AppTheme {
         shadowColor: Colors.transparent,
         elevation: 0,
         barrierColor: c.scrim,
+        // A dialog is a short question: it never stretches over a tablet.
+        constraints: const BoxConstraints(
+          minWidth: 280,
+          maxWidth: InkLayout.dialogWidth,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: InkRadii.cardRadius,
           side: lineSide,

@@ -12,6 +12,7 @@ import 'package:ink_lab/ui/pages/onboarding/markers_preview_card.dart';
 import 'package:ink_lab/ui/pages/onboarding/onboarding_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/theme/tokens.dart';
+import 'package:ink_lab/ui/widgets/brand_list.dart' show brandSearchFieldKey;
 
 import '../../support/l10n.dart';
 import '../../support/layout_stability.dart';
@@ -480,6 +481,30 @@ void main() {
     });
   });
 
+  group('searching with the keyboard open', () {
+    testWidgets('"My brand isn\'t here" is shown whole without scrolling', (
+      tester,
+    ) async {
+      await _Harness.pump(tester, width: 1180, height: 820);
+      // An iPad keyboard in landscape.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 420);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(brandSearchFieldKey), 'zzqx');
+      await tester.pumpAndSettle();
+      final Finder row = find.byKey(
+        const ValueKey<String>('onboarding-brand-custom'),
+      );
+      expect(row, findsOneWidget);
+      final Rect list = tester.getRect(_key('onboarding-scroll'));
+      final Rect rect = tester.getRect(row);
+      // Whole row inside the list, above the fade over its foot.
+      expect(rect.top, greaterThanOrEqualTo(list.top));
+      expect(rect.bottom, lessThanOrEqualTo(list.bottom - InkSpacing.s24));
+      expect(row.hitTestable(), findsOneWidget);
+    });
+  });
+
   group('the draft', () {
     testWidgets(
       'repeat setup discards a stale draft and starts from the current collection on every visit',
@@ -626,6 +651,10 @@ void main() {
       (
         'an unknown step',
         OnboardingDraft(step: 'gone_step', brandId: 'ohuhu_oahu'),
+      ),
+      (
+        'the custom brand while custom markers are off',
+        OnboardingDraft(step: 'markers', brandId: 'custom'),
       ),
       (
         'a step the brand does not have',

@@ -1373,8 +1373,10 @@ void main() {
       await scrollSheetTo(tester, all);
       // Only the summary is on screen...
       expect(all, findsOneWidget);
-      expect(find.text(l10n.swatchesAllBrands(MarkerBrand.values.length - 1)),
-          findsOneWidget);
+      expect(
+        find.text(l10n.swatchesAllBrands(MarkerBrand.bundled.length - 1)),
+        findsOneWidget,
+      );
       // ...the rows of the brands are not.
       final Finder row = find.byKey(
         const ValueKey<String>('swatch-equivalents-row-copic'),

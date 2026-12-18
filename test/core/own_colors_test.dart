@@ -15,6 +15,9 @@ final class _Source implements OwnColorSource {
 
   @override
   int revision;
+
+  @override
+  Stream<void> get changes => const Stream<void>.empty();
 }
 
 String catalogue() => jsonEncode([
@@ -151,9 +154,17 @@ void main() {
       },
     );
 
-    test('colorRevision follows the source', () {
-      expect(repo(_Source(const {}, 7)).colorRevision, 7);
-      expect(repo(null).colorRevision, 0);
+    test('colorRevision moves with the source and never goes back', () {
+      expect(MarkerRepository(loadAsset: (_) => catalogue()).colorRevision, 0);
+      final source = _Source(const {}, 7);
+      final repository = repo(source);
+      final int first = repository.colorRevision;
+      expect(repository.colorRevision, first);
+      // The overlay's revision goes down when "Use my colours" is switched
+      // off: the repository's still goes up.
+      source.revision = 6;
+      expect(repository.colorRevision, greaterThan(first));
+      expect(repository.colorRevision, repository.catalogRevision);
     });
 
     test(

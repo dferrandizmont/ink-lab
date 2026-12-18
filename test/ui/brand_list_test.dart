@@ -4,12 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/core/model/custom_marker.dart'
+    show customMarkersEnabled;
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/icons/ink_icons.dart';
 import 'package:ink_lab/ui/pages/collection/brand_picker.dart';
 import 'package:ink_lab/ui/pages/collection/collection_summary.dart';
 import 'package:ink_lab/ui/pages/collection/owned_brands.dart';
+import 'package:ink_lab/ui/pages/custom/custom_sets_sheet.dart'
+    show newCustomSetRequest;
 import 'package:ink_lab/ui/pages/onboarding/onboarding_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/theme/tokens.dart';
@@ -46,11 +50,14 @@ Finder _tick(Finder within) => find.descendant(
   ),
 );
 
-/// The brands whose row is on screen, in the order they are drawn.
+/// The brands whose row is on screen, in the order they are drawn, not
+/// counting the custom markers: their row is a group of its own, always
+/// there (also while searching), and the group 'the custom markers group'
+/// checks it.
 List<MarkerBrand> _shown(WidgetTester tester) {
   final List<MarkerBrand> shown =
       <MarkerBrand>[
-        for (final MarkerBrand b in MarkerBrand.values)
+        for (final MarkerBrand b in MarkerBrand.bundled)
           if (_row(b).evaluate().isNotEmpty) b,
       ]..sort(
         (MarkerBrand a, MarkerBrand b) => tester
@@ -68,6 +75,7 @@ Future<ValueNotifier<MarkerBrand>> _pumpList(
   List<MarkerBrand>? tapped,
   Map<MarkerBrand, OwnedBrandCount> owned =
       const <MarkerBrand, OwnedBrandCount>{},
+  VoidCallback? onBrandMissing,
 }) async {
   tester.view.physicalSize = const Size(412, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -93,6 +101,7 @@ Future<ValueNotifier<MarkerBrand>> _pumpList(
                   BrandList(
                     selected: brand,
                     owned: owned,
+                    onBrandMissing: onBrandMissing,
                     rowKey: (MarkerBrand b) => ValueKey<String>('row-${b.id}'),
                     onSelected: (MarkerBrand b) {
                       tapped?.add(b);
@@ -198,8 +207,22 @@ void main() {
         ...popularBrands,
         ...moreBrands,
       ];
-      expect(all.toSet(), MarkerBrand.values.toSet());
-      expect(all, hasLength(MarkerBrand.values.length));
+      // The custom markers have a group of their own, after these two.
+      expect(all.toSet(), MarkerBrand.bundled.toSet());
+      expect(all, hasLength(MarkerBrand.bundled.length));
+      expect(MarkerBrand.pickable, <MarkerBrand>[
+        ...MarkerBrand.bundled,
+        MarkerBrand.custom,
+      ]);
+    });
+
+    test('custom markers are in neither group, and off when switched off', () {
+      expect(customMarkersEnabled, isTrue);
+      expect(popularBrands, isNot(contains(MarkerBrand.custom)));
+      expect(moreBrands, isNot(contains(MarkerBrand.custom)));
+      MarkerBrand.debugOfferCustom = false;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      expect(MarkerBrand.pickable, MarkerBrand.bundled);
     });
 
     testWidgets('are drawn under their heads, popular first', (tester) async {
@@ -228,7 +251,7 @@ void main() {
       tester,
     ) async {
       await _pumpList(tester);
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.bundled) {
         expect(
           find.descendant(of: _row(brand), matching: find.text(brand.label)),
           findsOneWidget,
@@ -248,6 +271,116 @@ void main() {
           reason: brand.label,
         );
       }
+    });
+  });
+
+  group('the custom markers group', () {
+    testWidgets('is the last group, with its own head and the create hint', (
+      tester,
+    ) async {
+      await _pumpList(tester);
+      expect(find.byKey(brandGroupCustomKey), findsOneWidget);
+      expect(
+        find.text(l10n.customBrandNotListed.toUpperCase()),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(brandGroupCustomKey)).dy,
+        greaterThan(tester.getTopLeft(_row(moreBrands.last)).dy),
+      );
+      expect(
+        find.descendant(
+          of: _row(MarkerBrand.custom),
+          matching: find.text(l10n.brandCustom),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _row(MarkerBrand.custom),
+          matching: find.text(l10n.customBrandCreateHint),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('stays while searching, and is the only row when nothing '
+        'matches', (tester) async {
+      await _pumpList(tester);
+      await _type(tester, 'copic');
+      expect(_shown(tester), <MarkerBrand>[MarkerBrand.copic]);
+      expect(_row(MarkerBrand.custom), findsOneWidget);
+      await _type(tester, 'xyz');
+      expect(_shown(tester), isEmpty);
+      expect(find.byKey(brandSearchEmptyKey), findsOneWidget);
+      expect(_row(MarkerBrand.custom), findsOneWidget);
+    });
+
+    testWidgets('is a choice like any brand in the brand picker', (
+      tester,
+    ) async {
+      final List<MarkerBrand> tapped = <MarkerBrand>[];
+      await _pumpList(tester, tapped: tapped);
+      await tester.tap(_row(MarkerBrand.custom));
+      await tester.pumpAndSettle();
+      expect(tapped, <MarkerBrand>[MarkerBrand.custom]);
+      expect(_tick(_row(MarkerBrand.custom)), findsOneWidget);
+    });
+
+    testWidgets('is left out when custom markers are switched off', (
+      tester,
+    ) async {
+      MarkerBrand.debugOfferCustom = false;
+      addTearDown(() => MarkerBrand.debugOfferCustom = null);
+      await _pumpList(tester);
+      expect(find.byKey(brandGroupCustomKey), findsNothing);
+      expect(_row(MarkerBrand.custom), findsNothing);
+      await _type(tester, 'xyz');
+      expect(_row(MarkerBrand.custom), findsNothing);
+    });
+
+    testWidgets('in the first-run setup the row is the action "My brand '
+        'isn\'t here": no tick, a chevron, also when the search finds '
+        'nothing', (tester) async {
+      int missing = 0;
+      final List<MarkerBrand> tapped = <MarkerBrand>[];
+      await _pumpList(
+        tester,
+        tapped: tapped,
+        selected: MarkerBrand.custom,
+        onBrandMissing: () => missing++,
+      );
+      final Finder row = _row(MarkerBrand.custom);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(l10n.onboardingBrandMissing),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(l10n.onboardingBrandMissingHint),
+        ),
+        findsOneWidget,
+      );
+      expect(_tick(row), findsNothing);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate(
+            (Widget w) => w is InkIcon && w.icon == InkIcons.chevronRight,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await _type(tester, 'xyz');
+      expect(_shown(tester), isEmpty);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(missing, 1);
+      expect(tapped, isEmpty);
     });
   });
 
@@ -279,28 +412,31 @@ void main() {
           ),
         };
 
-    test('the line says the sets for Ohuhu and "x of y owned" for the rest', () {
-      expect(owned[MarkerBrand.ohuhuOahu]!.line(l10n), '1 set · 161 markers');
-      expect(owned[MarkerBrand.copic]!.line(l10n), '284 of 313 owned');
-      expect(
-        const OwnedBrandCount(
-          brand: MarkerBrand.ohuhuOahu,
-          markerCount: 40,
-          rangeCount: 358,
-          setCount: 2,
-        ).line(l10n),
-        '2 sets · 40 markers',
-      );
-      // Ohuhu with loose markers only: no set to count.
-      expect(
-        const OwnedBrandCount(
-          brand: MarkerBrand.ohuhuOahu,
-          markerCount: 3,
-          rangeCount: 358,
-        ).line(l10n),
-        '3 markers',
-      );
-    });
+    test(
+      'the line says the sets for Ohuhu and "x of y owned" for the rest',
+      () {
+        expect(owned[MarkerBrand.ohuhuOahu]!.line(l10n), '1 set · 161 markers');
+        expect(owned[MarkerBrand.copic]!.line(l10n), '284 of 313 owned');
+        expect(
+          const OwnedBrandCount(
+            brand: MarkerBrand.ohuhuOahu,
+            markerCount: 40,
+            rangeCount: 358,
+            setCount: 2,
+          ).line(l10n),
+          '2 sets · 40 markers',
+        );
+        // Ohuhu with loose markers only: no set to count.
+        expect(
+          const OwnedBrandCount(
+            brand: MarkerBrand.ohuhuOahu,
+            markerCount: 3,
+            rangeCount: 358,
+          ).line(l10n),
+          '3 markers',
+        );
+      },
+    );
 
     test('the line is plural-aware in every language', () {
       for (final AppLocalizations t in <AppLocalizations>[
@@ -344,9 +480,11 @@ void main() {
         for (final MarkerBrand b in moreBrands)
           if (!owned.containsKey(b)) b,
       ]);
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.pickable) {
         expect(_row(brand), findsOneWidget, reason: brand.label);
       }
+      // Nothing is owned of custom markers: their own group, as always.
+      expect(_row(MarkerBrand.custom), findsOneWidget);
       final double ownedHead = tester
           .getTopLeft(find.byKey(brandGroupOwnedKey))
           .dy;
@@ -377,10 +515,7 @@ void main() {
       );
       expect(line(MarkerBrand.copic, '284 of 313 owned'), findsOneWidget);
       expect(line(MarkerBrand.decoTime, '1 of 313 owned'), findsOneWidget);
-      expect(
-        line(MarkerBrand.promarkerBrush, '5 of 48 owned'),
-        findsOneWidget,
-      );
+      expect(line(MarkerBrand.promarkerBrush, '5 of 48 owned'), findsOneWidget);
       // A brand with nothing owned keeps its generic line.
       expect(
         line(MarkerBrand.arrtx, l10n.onboardingBrandLine(MarkerBrand.arrtx)),
@@ -402,7 +537,7 @@ void main() {
       tester,
     ) async {
       await _pumpList(tester, owned: owned, selected: MarkerBrand.copic);
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.pickable) {
         expect(
           _tick(_row(brand)),
           brand == MarkerBrand.copic ? findsOneWidget : findsNothing,
@@ -419,9 +554,7 @@ void main() {
       expect(_tick(_row(MarkerBrand.copic)), findsNothing);
     });
 
-    testWidgets('is found by the search like the other groups', (
-      tester,
-    ) async {
+    testWidgets('is found by the search like the other groups', (tester) async {
       await _pumpList(tester, owned: owned);
       // Promarker (popular) and Promarker Brush (owned).
       await _type(tester, 'promar');
@@ -554,7 +687,7 @@ void main() {
     ) async {
       final List<MarkerBrand> tapped = <MarkerBrand>[];
       await _pumpList(tester, selected: MarkerBrand.kurecolor, tapped: tapped);
-      for (final MarkerBrand brand in MarkerBrand.values) {
+      for (final MarkerBrand brand in MarkerBrand.pickable) {
         expect(
           _tick(_row(brand)),
           brand == MarkerBrand.kurecolor ? findsOneWidget : findsNothing,
@@ -665,6 +798,108 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(scope.settings.brand, MarkerBrand.artistsLoft);
+    });
+
+    testWidgets('"My brand isn\'t here" ends the setup on the custom brand and '
+        'asks for "New set", keeping the collection', (tester) async {
+      addTearDown(() => newCustomSetRequest.value = false);
+      final AppScope scope = await pumpOnboarding(tester);
+      final Set<String> owned = <String>{
+        ...scope.settings.settings.ownedSetIds,
+      };
+      expect(owned, isNotEmpty);
+      await _type(tester, 'xyz');
+      // Also with nothing found: the row is the way out.
+      final Finder row = _key(onboardingBrandCardKey(MarkerBrand.custom));
+      expect(row, findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(scope.settings.onboardingCompleted, isTrue);
+      expect(scope.settings.brand, MarkerBrand.custom);
+      expect(scope.settings.onboardingDraft, isNull);
+      expect(scope.settings.settings.ownedSetIds, owned);
+      expect(newCustomSetRequest.value, isTrue);
+    });
+
+    testWidgets('run again from Settings, "My brand isn\'t here" switches the '
+        'brand, closes the page and keeps the collection', (tester) async {
+      addTearDown(() => newCustomSetRequest.value = false);
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      useEnglishDevice(tester);
+      final AppScope scope = AppScope.inMemory(
+        markers: MarkerRepository(
+          loadAsset: (String path) => File(path).readAsStringSync(),
+        ),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          theme: AppTheme.light(),
+          home: Builder(
+            builder: (BuildContext context) => Scaffold(
+              body: TextButton(
+                key: const ValueKey<String>('open-setup'),
+                onPressed: () => OnboardingPage.open(context),
+                child: const Text('setup'),
+              ),
+            ),
+          ),
+        ),
+        settingsState: AppScope.previewSettings(),
+      );
+      await tester.pumpWidget(scope);
+      final Set<String> owned = <String>{
+        ...scope.settings.settings.ownedSetIds,
+      };
+      expect(owned, isNotEmpty);
+      await tester.tap(_key('open-setup'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(OnboardingPage.pageKey), findsOneWidget);
+      final Finder missing = _key(onboardingBrandCardKey(MarkerBrand.custom));
+      await tester.ensureVisible(missing);
+      await tester.pumpAndSettle();
+      await tester.tap(missing);
+      await tester.pumpAndSettle();
+      // No "replace the collection?" question: nothing is replaced.
+      expect(find.text(l10n.collectionReplaceTitle), findsNothing);
+      expect(find.byKey(OnboardingPage.pageKey), findsNothing);
+      expect(scope.settings.brand, MarkerBrand.custom);
+      expect(scope.settings.settings.ownedSetIds, owned);
+      expect(newCustomSetRequest.value, isTrue);
+    });
+
+    testWidgets('a repeat setup opens on a bundled brand when custom is the '
+        'active one', (tester) async {
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      useEnglishDevice(tester);
+      final AppScope scope = AppScope.inMemory(
+        markers: MarkerRepository(
+          loadAsset: (String path) => File(path).readAsStringSync(),
+        ),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          theme: AppTheme.light(),
+          home: const OnboardingPage(),
+        ),
+        settingsState: AppScope.previewSettings().copyWith(
+          brand: MarkerBrand.custom,
+        ),
+      );
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      final Finder ohuhu = _key(onboardingBrandCardKey(MarkerBrand.ohuhuOahu));
+      await tester.ensureVisible(ohuhu);
+      expect(_tick(ohuhu), findsOneWidget);
+      expect(
+        _tick(_key(onboardingBrandCardKey(MarkerBrand.custom))),
+        findsNothing,
+      );
     });
 
     testWidgets('restores a draft that chose a new brand, marked in the list', (

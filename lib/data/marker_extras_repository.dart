@@ -94,6 +94,49 @@ abstract class MarkerExtrasRepository {
   /// Removes the photo of [colorId] and deletes its file.
   Future<void> removePhoto(String colorId);
 
+  /// Takes the photo off [colorId] **without** deleting its file, and returns
+  /// its file name (`null` when it had none). The name goes to a persisted
+  /// list of pending deletions ([pendingPhotoDeletes]) and still counts as in
+  /// use, so no other cleanup deletes the file, until [attachExistingPhoto]
+  /// puts it back or [deletePendingPhotos] lets it go. Used by deleting a
+  /// custom marker, whose Undo brings the photo back.
+  Future<String?> detachPhoto(String colorId);
+
+  /// Gives [colorId] the photo [fileName] again, a file kept by
+  /// [detachPhoto], and takes the name off the pending deletions. Answers
+  /// `true` when [colorId] has that photo afterwards; `false`, changing
+  /// nothing, when the name is not a swatch photo or [colorId] has another
+  /// photo now.
+  Future<bool> attachExistingPhoto(String colorId, String fileName);
+
+  /// The photo names [detachPhoto] kept for a possible Undo.
+  Set<String> get pendingPhotoDeletes;
+
+  /// Takes [names] off the pending deletions and deletes their files, unless
+  /// something still references them.
+  Future<void> deletePendingPhotos(Iterable<String> names);
+
+  /// Every stored running-out id, also the ones of markers that are dried
+  /// out now ([runningOutIds] leaves those out).
+  Set<String> get storedRunningOutIds;
+
+  /// Adds [add] to the stored running-out ids and takes out [remove], on the
+  /// ids as they are when the write runs (after the changes queued before
+  /// it), and answers what really changed. Written even when nothing
+  /// changes, so a rollback also repairs what is on disk.
+  Future<({Set<String> added, Set<String> removed})> updateRunningOut({
+    Set<String> add = const <String>{},
+    Set<String> remove = const <String>{},
+  });
+
+  /// Sets the refill note of each id of [notes] (`null` removes it), on the
+  /// notes as they are when the write runs, and answers each note that
+  /// really changed with its value before and after. Written even when
+  /// nothing changes.
+  Future<Map<String, (String?, String?)>> updateNotes(
+    Map<String, String?> notes,
+  );
+
   /// The store the photos live in, for the backup file that carries them.
   ArtworkPhotoStore get photoStore;
 
@@ -121,15 +164,23 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     Random? random,
   }) : _random = random ?? Random.secure(),
        _runningOut = StoredColorIdSetRepository(_store, runningOutKey) {
+    // A detached photo still counts as in use until its Undo is gone, except
+    // while [deletePendingPhotos] checks whether it can go.
     _photoReferences.register(
       ArtworkPhotoOwner.swatches,
-      () => photoNames.values,
+      () => <String>[
+        ...photoNames.values,
+        ..._pendingDeletes.difference(_releasing),
+      ],
     );
   }
 
   static const String runningOutKey = 'running_out_marker_ids';
   static const String notesKey = 'marker_refill_notes';
   static const String photosKey = 'marker_swatch_photos';
+
+  /// The photo names [detachPhoto] kept: a sorted JSON array of file names.
+  static const String pendingPhotoDeletesKey = 'custom_pending_photo_deletes';
 
   /// The dried-out markers: the third level lives there.
   final DriedMarkerRepository dried;
@@ -144,6 +195,12 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
 
   Map<String, String> _notes = const <String, String>{};
   Map<String, String> _photoNames = const <String, String>{};
+  Set<String> _pendingDeletes = const <String>{};
+
+  /// Pending names [deletePendingPhotos] is deleting now: still in the
+  /// stored list (so a kill keeps them for the next start), no longer
+  /// protected in memory.
+  Set<String> _releasing = const <String>{};
   int _revision = 0;
 
   @override
@@ -178,7 +235,149 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     _photoNames = _normalizePhotos(
       _decodeMap(await _store.getString(photosKey), photosKey),
     );
+    _pendingDeletes = _decodePending(
+      await _store.getString(pendingPhotoDeletesKey),
+    );
     _changed();
+  }
+
+  @override
+  Set<String> get storedRunningOutIds => _runningOut.ids;
+
+  @override
+  Future<({Set<String> added, Set<String> removed})> updateRunningOut({
+    Set<String> add = const <String>{},
+    Set<String> remove = const <String>{},
+  }) => _serial(() async {
+    final ({Set<String> added, Set<String> removed}) changed = await _runningOut
+        .update(add: add, remove: remove);
+    _changed();
+    return changed;
+  });
+
+  @override
+  Future<Map<String, (String?, String?)>> updateNotes(
+    Map<String, String?> notes,
+  ) => _serial(() async {
+    final Map<String, String> before = _notes;
+    final Map<String, String> next = <String, String>{...before};
+    for (final MapEntry<String, String?> e in notes.entries) {
+      final String? scoped = scopedColorId(e.key);
+      if (scoped == null) continue;
+      final String? clean = cleanRefillNote(e.value);
+      if (clean == null) {
+        next.remove(scoped);
+      } else {
+        next[scoped] = clean;
+      }
+    }
+    await _persistMap(
+      notesKey,
+      _normalizeNotes(next),
+      (Map<String, String> m) => _notes = m,
+    );
+    return <String, (String?, String?)>{
+      for (final String id in <String>{...before.keys, ..._notes.keys})
+        if (before[id] != _notes[id]) id: (before[id], _notes[id]),
+    };
+  });
+
+  @override
+  Set<String> get pendingPhotoDeletes => _pendingDeletes;
+
+  @override
+  Future<String?> detachPhoto(String colorId) => _serial(() async {
+    final String? scoped = scopedColorId(colorId);
+    final String? name = scoped == null ? null : _photoNames[scoped];
+    if (scoped == null || name == null) return null;
+    // The name is kept first: if the app stops in between, both lists name
+    // the file and the start-up sweep keeps it (it is still referenced).
+    await _persistPending(<String>{..._pendingDeletes, name});
+    await _persistMap(
+      photosKey,
+      _normalizePhotos(<String, String>{..._photoNames}..remove(scoped)),
+      (Map<String, String> m) => _photoNames = m,
+    );
+    return name;
+  });
+
+  @override
+  Future<bool> attachExistingPhoto(String colorId, String fileName) => _serial(
+    () async {
+      final String? scoped = scopedColorId(colorId);
+      if (scoped == null || !isSwatchPhotoName(fileName)) return false;
+      final String? current = _photoNames[scoped];
+      if (current != null && current != fileName) return false;
+      if (current == null) {
+        await _persistMap(
+          photosKey,
+          _normalizePhotos(<String, String>{..._photoNames, scoped: fileName}),
+          (Map<String, String> m) => _photoNames = m,
+        );
+      }
+      if (_pendingDeletes.contains(fileName)) {
+        await _persistPending(<String>{..._pendingDeletes}..remove(fileName));
+      }
+      return true;
+    },
+  );
+
+  @override
+  Future<void> deletePendingPhotos(Iterable<String> names) => _serial(() async {
+    final Set<String> candidates = names.toSet().intersection(_pendingDeletes);
+    if (candidates.isEmpty) return;
+    // The stored list keeps the names until the files are dealt with: a
+    // kill in between leaves them pending for the next start, never
+    // orphaned. Only the in-memory protection is lifted for the check.
+    _releasing = candidates;
+    final List<String> kept;
+    final Set<String> live;
+    try {
+      // Not deferred: a delete that ran later would find them protected
+      // again; they stay pending instead.
+      kept = await _photoReferences.deleteUnused(
+        candidates,
+        deferIfBusy: false,
+      );
+      live = _photoReferences.liveNames;
+    } finally {
+      _releasing = const <String>{};
+    }
+    // Gone, or still used by something else: no longer pending. A file
+    // that could not go yet (busy, or a failed delete) and that nothing
+    // else references stays pending, so the next start tries again.
+    final Set<String> retry = <String>{
+      for (final String name in kept)
+        if (!live.contains(name)) name,
+    };
+    await _persistPending(
+      <String>{..._pendingDeletes}..removeAll(candidates.difference(retry)),
+    );
+  });
+
+  Future<void> _persistPending(Set<String> next) async {
+    final List<String> sorted = next.toList()..sort();
+    if (sorted.isEmpty) {
+      await _store.remove(pendingPhotoDeletesKey);
+    } else {
+      await _store.setString(pendingPhotoDeletesKey, jsonEncode(sorted));
+    }
+    _pendingDeletes = Set<String>.unmodifiable(sorted);
+  }
+
+  static Set<String> _decodePending(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const <String>{};
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! List) return const <String>{};
+      return Set<String>.unmodifiable(<String>{
+        for (final Object? name in decoded)
+          if (name is String && isSwatchPhotoName(name)) name,
+      });
+    } on FormatException {
+      // Unreadable: the files stay on the device, nothing else is lost.
+      return const <String>{};
+    }
   }
 
   @override

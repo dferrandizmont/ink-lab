@@ -5439,7 +5439,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get matchTitle => 'Abbina';
 
   @override
-  String get matchPrivacyCaption => 'Le foto restano su questo telefono.';
+  String get matchPrivacyCaption => 'Le foto restano su questo dispositivo.';
 
   @override
   String get matchCameraButton => 'Camera';
@@ -5876,6 +5876,8 @@ class AppLocalizationsIt extends AppLocalizations {
           '$input non è un codice di pennarello Blick Studio Brush. Prova $example.',
       'artistsLoft':
           '$input non è un codice di pennarello Artist\'s Loft. Prova $example.',
+      'custom':
+          '$input non è uno dei tuoi pennarelli personali. Prova $example.',
       'other': '$input non è un codice di pennarello Ink Lab. Prova $example.',
     });
     return '$_temp0';
@@ -5913,6 +5915,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'marvyLePlume': 'Non hai ancora pennarelli Marvy Le Plume nella tua collezione. Aggiungili in La mia collezione.',
       'blickBrush': 'Non hai ancora pennarelli Blick Studio Brush nella tua collezione. Aggiungili in La mia collezione.',
       'artistsLoft': 'Non hai ancora pennarelli Artist\'s Loft nella tua collezione. Aggiungili in La mia collezione.',
+      'custom': 'Non hai ancora pennarelli personali con un colore nella tua collezione. Aggiungili in La mia collezione.',
       'other': 'Non hai ancora pennarelli nella tua collezione. Aggiungili in La mia collezione.',
     });
     return '$_temp0';
@@ -7934,7 +7937,7 @@ class AppLocalizationsIt extends AppLocalizations {
       locale: localeName,
       other: '$count colori tuoi',
       one: '1 colore tuo',
-      zero: 'Ancora nessun colore tuo',
+      zero: 'Nessun colore salvato',
     );
     return '$_temp0';
   }
@@ -9074,4 +9077,1015 @@ class AppLocalizationsIt extends AppLocalizations {
   String pageTryEntryHiddenNotice(String path) {
     return 'Trovi la funzione in $path';
   }
+
+  @override
+  String get collectionCustomHint =>
+      'I tuoi pennarelli, set per set. Togli la spunta a quelli che non hai.';
+
+  @override
+  String get onboardingCustomLine =>
+      'I tuoi set, con i colori letti dalla carta';
+
+  @override
+  String get brandCustom => 'Pennarelli personali';
+
+  @override
+  String get brandCustomShort => 'Personali';
+
+  @override
+  String get paletteCustomNotSent =>
+      'I tuoi pennarelli personali non vengono inviati all’IA online, quindi l’IA non li suggerisce.';
+
+  @override
+  String get paletteCustomLocal =>
+      'Creata su questo telefono: i pennarelli personali non vengono inviati all’IA online.';
+
+  @override
+  String get backupKeepsCustom =>
+      'I tuoi pennarelli personali vengono conservati perché questo backup precede l’introduzione della funzione. Il diario, le ricette e le palette salvate con altre marche vengono sostituiti.';
+
+  @override
+  String get backupInconsistent =>
+      'Questo backup è incoerente e non può essere ripristinato.';
+
+  @override
+  String backupDroppedRefs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sono stati esclusi $count riferimenti a pennarelli eliminati.',
+      one: 'È stato escluso 1 riferimento a un pennarello eliminato.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupExportFailed =>
+      'Impossibile creare il backup: alcuni dati salvati non si possono scrivere al suo interno.';
+
+  @override
+  String get customBrandNotListed => 'Non è nell’elenco?';
+
+  @override
+  String get customBrandCreateHint => 'Crea i tuoi set';
+
+  @override
+  String customBrandSummary(String sets, String markers) {
+    return '$sets · $markers';
+  }
+
+  @override
+  String customBrandOwnedWithout(int owned, int total, int none) {
+    return 'Ne hai $owned su $total · $none senza colore';
+  }
+
+  @override
+  String get customSetsTitle => 'I miei set';
+
+  @override
+  String customSetsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count set',
+      one: '1 set',
+      zero: 'Nessun set',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get customSetsEmptyTitle => 'Ancora nessun set';
+
+  @override
+  String get customSetsEmptyBody =>
+      'Un set è una scatola di pennarelli che hai: dagli un nome, poi aggiungi i suoi codici.';
+
+  @override
+  String get customSetNew => 'Nuovo set';
+
+  @override
+  String get customSetImport => 'Importa un set';
+
+  @override
+  String get customSetNameLabel => 'Nome del set';
+
+  @override
+  String get customSetNameTaken => 'Hai già un set con questo nome';
+
+  @override
+  String get customSetCreate => 'Crea';
+
+  @override
+  String customSetMeta(int markers, int coloured) {
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers pennarelli',
+      one: '1 pennarello',
+    );
+    return '$_temp0 · $coloured con colore';
+  }
+
+  @override
+  String get customSetRename => 'Rinomina';
+
+  @override
+  String get customSetDelete => 'Elimina set';
+
+  @override
+  String customSetFilterAll(int count) {
+    return 'Tutti ($count)';
+  }
+
+  @override
+  String customSetFilterNoColour(int count) {
+    return 'Senza colore ($count)';
+  }
+
+  @override
+  String get customNoColour => 'Senza colore';
+
+  @override
+  String get customSetEmptyTitle => 'Ancora nessun pennarello';
+
+  @override
+  String get customSetEmptyBody =>
+      'Incolla i codici stampati sulla scatola, uno per riga.';
+
+  @override
+  String get customSetsDamaged =>
+      'Non è stato possibile leggere i tuoi set. Sono stati conservati separatamente. Ripristina un backup per recuperarli.';
+
+  @override
+  String get customAddMarkers => 'Aggiungi pennarelli';
+
+  @override
+  String get customAddOne => 'Aggiungine uno';
+
+  @override
+  String get customPasteList => 'Incolla un elenco';
+
+  @override
+  String get customPasteHelp =>
+      'Un pennarello per riga: il codice, poi il nome. Funziona anche un colore come #E8A0A8 alla fine.';
+
+  @override
+  String get customPasteCheck => 'Controlla';
+
+  @override
+  String get importPreviewTitle => 'Prima di aggiungere';
+
+  @override
+  String importSummary(int newCount, int yoursCount, int failedCount) {
+    return 'Nuovi ($newCount) · Esistenti ($yoursCount) · Non letti ($failedCount)';
+  }
+
+  @override
+  String get importSeeAll => 'Vedi tutte le righe';
+
+  @override
+  String get importStatusNew => 'Nuovo';
+
+  @override
+  String get importStatusGetsColour => 'Riceve un colore';
+
+  @override
+  String get importStatusSame => 'Uguale';
+
+  @override
+  String get importStatusDifferent => 'Colore diverso';
+
+  @override
+  String get importStatusRepeated => 'Duplicato';
+
+  @override
+  String get importStatusRenamed => 'Nuovo nome';
+
+  @override
+  String get importStatusFailed => 'Non letto';
+
+  @override
+  String get importStatusNoFit => 'Non ci sta';
+
+  @override
+  String get importReasonCode => 'Non letto: usa lettere, cifre e . - _';
+
+  @override
+  String importReasonTooClose(String code) {
+    return 'Troppo simile a $code';
+  }
+
+  @override
+  String get importReasonQuote => 'Non letto: virgolette non chiuse';
+
+  @override
+  String get importReasonPrefixLong =>
+      'Non letto: troppo lungo con il prefisso';
+
+  @override
+  String get importReasonNoColour =>
+      'Non letto: la riga deve finire con un colore';
+
+  @override
+  String get importReasonMergedTitle => 'Non letto: unito al titolo';
+
+  @override
+  String importSharedNotice(int count, String set) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count codici esistono già in «$set». Saranno gli stessi pennarelli in entrambi i set.',
+      one:
+          '1 codice esiste già in «$set». Sarà lo stesso pennarello in entrambi i set.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPrefix => 'Aggiungi un prefisso';
+
+  @override
+  String get importPrefixLabel => 'Prefisso';
+
+  @override
+  String importUseShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Usa i $count colori condivisi',
+      one: 'Usa il colore condiviso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importOwn => 'Ho questi pennarelli';
+
+  @override
+  String importLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'C’è spazio solo per i primi $count pennarelli.',
+      one: 'C’è spazio solo per il primo pennarello.',
+      zero: 'Questo set è pieno.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aggiungi $count pennarelli',
+      one: 'Aggiungi 1 pennarello',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importNewSet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importa $count pennarelli',
+      one: 'Importa 1 pennarello',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pennarelli aggiunti',
+      one: '1 pennarello aggiunto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importNothing => 'Nessun pennarello trovato in questo testo.';
+
+  @override
+  String importAddingTo(String set) {
+    return 'Aggiunta a «$set»';
+  }
+
+  @override
+  String get importSetLimit =>
+      'Hai già 50 set. Eliminane uno per importarne un altro.';
+
+  @override
+  String get customOperationFailed =>
+      'Non ha funzionato. Non è cambiato nulla.';
+
+  @override
+  String get customMarkerNew => 'Nuovo pennarello';
+
+  @override
+  String get customMarkerSave => 'Salva';
+
+  @override
+  String get customCodeLabel => 'Codice';
+
+  @override
+  String get customNameLabel => 'Nome (facoltativo)';
+
+  @override
+  String get customColourLabel => 'Colore';
+
+  @override
+  String get customBlenderLabel => 'Blender incolore';
+
+  @override
+  String get customSetsLabel => 'Set';
+
+  @override
+  String get customCodeInvalid =>
+      'Usa lettere, cifre e . - _ (fino a 12, senza spazi).';
+
+  @override
+  String customCodeExists(String code, String set) {
+    return '$code esiste già in «$set»';
+  }
+
+  @override
+  String customCodeTooClose(String code, String set) {
+    return 'Troppo simile a $code in «$set»';
+  }
+
+  @override
+  String get customUseExisting => 'Usa quel pennarello';
+
+  @override
+  String get customCodeLocked =>
+      'In uso (palette, diario, preferiti…): per cambiare il codice, elimina il pennarello e aggiungilo di nuovo.';
+
+  @override
+  String customCodeReused(String code) {
+    return '$code era stato eliminato. Le sue vecchie palette e voci del diario lo mostreranno di nuovo.';
+  }
+
+  @override
+  String get customCreateAnyway => 'Crea comunque';
+
+  @override
+  String get customEditMarker => 'Modifica pennarello';
+
+  @override
+  String get customRemoveFromSet => 'Rimuovi da questo set';
+
+  @override
+  String get customDeleteMarker => 'Elimina pennarello';
+
+  @override
+  String customColourTitle(String code) {
+    return 'Colore per $code';
+  }
+
+  @override
+  String get customColourHelp =>
+      'Scrivi il colore in esadecimale o fotografa un campione dipinto e toccalo.';
+
+  @override
+  String get customColourUse => 'Usa questo colore';
+
+  @override
+  String get customClearColour => 'Rimuovi il colore';
+
+  @override
+  String get customSetsNeedOne => 'Scegli almeno un set.';
+
+  @override
+  String customDeleteMarkerTitle(String code) {
+    return 'Eliminare $code?';
+  }
+
+  @override
+  String get customDeleteMarkerBody => 'Verrà rimosso dalla tua collezione.';
+
+  @override
+  String customDeleteSetTitle(String set) {
+    return 'Eliminare «$set»?';
+  }
+
+  @override
+  String customDeleteSetBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Verranno rimossi $count pennarelli dalla tua collezione.',
+      one: 'Verrà rimosso 1 pennarello dalla tua collezione.',
+      zero: 'Nessun pennarello verrà rimosso dalla tua collezione.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customDeleteShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sono anche in un altro set e restano.',
+      one: '1 è anche in un altro set e resta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesPalettes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count palette',
+      one: '1 palette',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voci del diario',
+      one: '1 voce del diario',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesRecipes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ricette per sfumature',
+      one: '1 ricetta per sfumature',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customUsesSentence(String list) {
+    return 'Uso in $list. Gli altri pennarelli vengono conservati.';
+  }
+
+  @override
+  String customListTwo(String a, String b) {
+    return '$a e $b';
+  }
+
+  @override
+  String customListThree(String a, String b, String c) {
+    return '$a, $b e $c';
+  }
+
+  @override
+  String get customDeleteConfirm => 'Elimina';
+
+  @override
+  String customDeleted(String name) {
+    return '$name eliminato';
+  }
+
+  @override
+  String customRemovedFromSet(String code) {
+    return '$code rimosso da questo set';
+  }
+
+  @override
+  String get customGetColours => 'Ottieni i colori';
+
+  @override
+  String get customSetAllColoured => 'Tutti i pennarelli hanno un colore.';
+
+  @override
+  String get importNewer =>
+      'Creato con una versione più recente di Ink Lab. Aggiorna l’app.';
+
+  @override
+  String get customErrorLastSet =>
+      'Un pennarello non può lasciare il suo ultimo set. Usa invece Elimina pennarello.';
+
+  @override
+  String get customCodeUnchecked =>
+      'Non è stato possibile verificare dove si usa questo codice, quindi resta bloccato. Riprova più tardi.';
+
+  @override
+  String get swatchesNoColoursTitle => 'Ancora nessun colore';
+
+  @override
+  String get swatchesNoColoursBody =>
+      'I tuoi pennarelli hanno bisogno di un colore per apparire qui.';
+
+  @override
+  String get swatchesOpenSets => 'Apri i miei set';
+
+  @override
+  String get customSetShare => 'Condividi set';
+
+  @override
+  String get shareAsText => 'Come testo';
+
+  @override
+  String get shareAsTextHint => 'Per Reddit, Discord o una nota.';
+
+  @override
+  String get shareAsFile => 'Come file';
+
+  @override
+  String get shareAsFileHint => 'Conserva tutto com’è.';
+
+  @override
+  String shareTextSummary(int markers, int characters) {
+    final intl.NumberFormat charactersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String charactersString = charactersNumberFormat.format(characters);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '$markers pennarelli',
+      one: '1 pennarello',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      characters,
+      locale: localeName,
+      other: '$charactersString caratteri',
+      one: '1 carattere',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get shareTextDiscordNote =>
+      'Discord ammette 2.000 caratteri per messaggio.';
+
+  @override
+  String get shareCopy => 'Copia';
+
+  @override
+  String get shareCopyParts => 'Copia a blocchi';
+
+  @override
+  String sharePart(int part, int total) {
+    return 'Parte $part di $total';
+  }
+
+  @override
+  String get sharePartsHint =>
+      'Incolla ogni parte come messaggio a sé, in ordine.';
+
+  @override
+  String get sharePartCopied => 'Copiata';
+
+  @override
+  String get shareCopied => 'Set copiato';
+
+  @override
+  String get shareSetFailed => 'Impossibile condividere il set.';
+
+  @override
+  String get importEntryHint =>
+      'Non viene aggiunto nulla finché non hai visto cosa contiene.';
+
+  @override
+  String get importPasteText => 'Incolla testo';
+
+  @override
+  String get importPasteTextHint =>
+      'Un set pubblicato come testo, o un elenco di codici.';
+
+  @override
+  String get importOpenFile => 'Apri un file';
+
+  @override
+  String get importOpenFileHint => 'Un file condiviso da Ink Lab.';
+
+  @override
+  String get importFileInvalid => 'Questo file non è un set di Ink Lab.';
+
+  @override
+  String importFileField(String field) {
+    return 'Problema in: $field';
+  }
+
+  @override
+  String get importFileTooBig =>
+      'Questo file è troppo grande per essere un set di Ink Lab.';
+
+  @override
+  String get customSetPrintChart => 'Stampa cartella colori';
+
+  @override
+  String get customSetReadChart => 'Leggi cartella colori';
+
+  @override
+  String chartReadTitle(String set) {
+    return 'Cartella colori di $set';
+  }
+
+  @override
+  String chartReadWithout(int count) {
+    return 'Senza colore ($count)';
+  }
+
+  @override
+  String chartReadAll(int count) {
+    return 'Tutti ($count)';
+  }
+
+  @override
+  String get chartReadStepPrint =>
+      'Stampa su carta bianca A4 (su Letter, scegli «Adatta alla pagina»). Tieni i quattro quadrati neri.';
+
+  @override
+  String get chartReadStepPaint =>
+      'Colora ogni casella in modo uniforme, da bordo a bordo.';
+
+  @override
+  String get chartReadStepPhoto =>
+      'Lascia asciugare, poi stendi ogni pagina su un piano e fotografala alla luce del giorno, senza ombre.';
+
+  @override
+  String get chartReadShare => 'Condividi cartella colori';
+
+  @override
+  String get chartReadPage => 'Leggi una pagina';
+
+  @override
+  String get chartReadCornersHint =>
+      'Raddrizza la pagina, poi metti ogni angolo su un quadrato nero.';
+
+  @override
+  String get chartReadCornersFound =>
+      'I quadrati neri sono stati trovati. Controlla ogni angolo, poi leggi la pagina.';
+
+  @override
+  String get chartReadCheckCorners => 'Controlla gli angoli.';
+
+  @override
+  String get chartReadRead => 'Leggi';
+
+  @override
+  String get chartReadReading => 'Lettura della pagina…';
+
+  @override
+  String chartReadFound(int page, int total) {
+    return 'Pagina $page di $total';
+  }
+
+  @override
+  String chartReadOtherSet(String set) {
+    return 'Questa pagina appartiene a «$set».';
+  }
+
+  @override
+  String get chartReadOtherSetGo => 'Leggila lì';
+
+  @override
+  String get chartReadUnknown =>
+      'Questa cartella colori non è stata stampata da questo telefono o è troppo vecchia. Ristampala o scegli la pagina.';
+
+  @override
+  String get chartReadUnreadable =>
+      'Questa pagina non si legge. Controlla gli angoli o scegli la pagina.';
+
+  @override
+  String get chartReadMarksNotFound =>
+      'I quadrati neri non sono stati trovati. Trascina ogni angolo su un quadrato nero, poi tocca Leggi.';
+
+  @override
+  String get chartReadChoosePage => 'Scegli la pagina';
+
+  @override
+  String chartReadPrinted(String date, String pages) {
+    return 'Stampata il $date · $pages';
+  }
+
+  @override
+  String get chartReadConfirmCodes =>
+      'Controlla che corrispondano alle etichette della tua pagina, in quest\'ordine.';
+
+  @override
+  String get chartReadAsThisPage => 'Leggi come questa pagina';
+
+  @override
+  String get chartReadChosenByHand => 'Pagina scelta a mano';
+
+  @override
+  String get chartReadTooDark =>
+      'La foto è troppo scura. Scattala di nuovo con luce naturale.';
+
+  @override
+  String get chartReadBlurry =>
+      'La foto è sfocata. Tieni fermo il telefono e scattala di nuovo.';
+
+  @override
+  String get chartReadTooFar =>
+      'Troppo lontano. Avvicinati, così la pagina riempie la foto.';
+
+  @override
+  String get chartReadBright => 'La foto è molto luminosa.';
+
+  @override
+  String get chartReadStatusReady => 'Pronta';
+
+  @override
+  String get chartReadStatusLight => 'Molto chiara';
+
+  @override
+  String get chartReadStatusUneven => 'Irregolare';
+
+  @override
+  String get chartReadStatusShadow => 'Ombra';
+
+  @override
+  String get chartReadStatusTooBright => 'Troppa luce';
+
+  @override
+  String get chartReadStatusEmpty => 'Vuota';
+
+  @override
+  String get chartReadStatusOutside => 'Fuori dalla foto';
+
+  @override
+  String get chartReadStatusGone => 'Non è più nel set';
+
+  @override
+  String chartReadToCheck(int count) {
+    return 'Da verificare ($count)';
+  }
+
+  @override
+  String chartReadTapBox(String code) {
+    return 'Tocca dentro la casella di $code.';
+  }
+
+  @override
+  String chartReadSave(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Salva $count colori',
+      one: 'Salva 1 colore',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartReadReplaceTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colori sostituiranno quelli che hai già.',
+      one: '1 colore sostituirà un colore esistente.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadReplace => 'Sostituisci';
+
+  @override
+  String get chartReadKeepMine => 'Mantieni i miei';
+
+  @override
+  String chartReadSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colori salvati',
+      one: '1 colore salvato',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadNextPage => 'Pagina successiva';
+
+  @override
+  String get chartReadDiscardTitle => 'Scartare questi colori?';
+
+  @override
+  String get chartReadDiscard => 'Scarta';
+
+  @override
+  String get chartReadRereadHint =>
+      'Tocca dentro la casella per rileggere il suo colore.';
+
+  @override
+  String get chartReadNoPrints =>
+      'Su questo telefono non è ancora salvata nessuna cartella colori stampata. Condividi prima la cartella colori.';
+
+  @override
+  String chartReadSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count caselle saltate: i loro pennarelli non esistono più.',
+      one: '1 casella saltata: il suo pennarello non esiste più.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chartReadLeaveTitle => 'I tuoi colori non sono ancora salvati.';
+
+  @override
+  String chartReadPreviewSemantics(String set) {
+    return 'Anteprima della pagina 1 della cartella colori di $set';
+  }
+
+  @override
+  String get chartReadNowOld => 'Colore precedente e nuovo';
+
+  @override
+  String get customMethodChart => 'Stampa e leggi';
+
+  @override
+  String get customMethodChartHint =>
+      'Per la massima precisione, colora la cartella colori e fotografa ogni pagina.';
+
+  @override
+  String get customMethodPhoto => 'Da una foto';
+
+  @override
+  String get customMethodPhotoHint =>
+      'Tocca ogni campione nella cartella colori del produttore o tra i tuoi campioni.';
+
+  @override
+  String get customMethodOne => 'Uno alla volta';
+
+  @override
+  String get customMethodOneHint => 'Scrivi un hex o fotografa un campione.';
+
+  @override
+  String get chartTapTitle => 'Tocca ogni campione';
+
+  @override
+  String get chartTapPickBody =>
+      'Scatta o scegli una foto della cartella colori del produttore o dei tuoi campioni. Poi tocca il campione di ogni pennarello.';
+
+  @override
+  String chartTapNext(String code) {
+    return 'Prossimo: $code';
+  }
+
+  @override
+  String get chartTapSkip => 'Salta';
+
+  @override
+  String get chartTapChoose => 'Scegli codice';
+
+  @override
+  String get chartTapPrintedNote =>
+      'Una cartella colori stampata riproduce solo approssimativamente il colore dell’inchiostro. I tuoi campioni sono più fedeli.';
+
+  @override
+  String chartTapHint(String code) {
+    return 'Tocca il campione di $code. Trascina per ingrandire e solleva il dito per assegnare il colore.';
+  }
+
+  @override
+  String get chartTapOutside => 'Tocca dentro la foto, lontano dal bordo.';
+
+  @override
+  String get chartTapDone =>
+      'Tutti i pennarelli hanno un colore. Salva o scegli un codice per modificarne il colore.';
+
+  @override
+  String chartTapReplaces(String hex) {
+    return 'Sostituisce $hex';
+  }
+
+  @override
+  String chartTapLast(String code, String hex) {
+    return '$code ← $hex';
+  }
+
+  @override
+  String get chartTapNoMatch => 'Nessun pennarello corrisponde.';
+
+  @override
+  String get chartTapAllDone => 'Tutto pronto';
+
+  @override
+  String get shareAsImage => 'Come immagine';
+
+  @override
+  String get shareAsImageHint =>
+      'Una scheda con un codice QR da pubblicare o inviare.';
+
+  @override
+  String shareCard(int card, int total) {
+    return 'Scheda $card di $total';
+  }
+
+  @override
+  String get shareLeaveOutNames => 'Togli i nomi';
+
+  @override
+  String shareLeaveOutNamesHint(int count, int before) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sta in $count schede invece di $before',
+      one: 'Sta in 1 scheda invece di $before',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareNamesLeftOut => 'Senza i nomi, per stare in 8 schede.';
+
+  @override
+  String get shareImages => 'Condividi immagini';
+
+  @override
+  String get shareTooBig =>
+      'Troppo grande per le immagini. Condividilo come file o come testo.';
+
+  @override
+  String get shareCardFooter =>
+      'Importa in Ink Lab: Pennarelli personali › I miei set › Importa un set';
+
+  @override
+  String get shareCardsMaking => 'Preparazione delle schede…';
+
+  @override
+  String get importFromImages => 'Da immagini';
+
+  @override
+  String get importFromImagesHint =>
+      'Schede con un codice QR, anche più di una.';
+
+  @override
+  String get importTakePhoto => 'Scatta una foto';
+
+  @override
+  String get importTakePhotoHint => 'Una scheda mostrata su un altro schermo.';
+
+  @override
+  String importPartsRead(int read, int total) {
+    return 'Parti lette: $read/$total. Aggiungi le immagini mancanti.';
+  }
+
+  @override
+  String get importPartsAdd => 'Aggiungi immagini';
+
+  @override
+  String get importPartsMixed => 'Queste immagini sono di set diversi.';
+
+  @override
+  String get importPartsBroken =>
+      'Queste immagini non vanno insieme, oppure una è danneggiata.';
+
+  @override
+  String get importPartsDropped =>
+      'Troppe immagini insieme: un set incompleto è stato scartato.';
+
+  @override
+  String get importNoQr => 'Nessun set di Ink Lab in questa immagine.';
+
+  @override
+  String importReading(int current, int total) {
+    return 'Lettura dell’immagine $current di $total…';
+  }
+
+  @override
+  String importCardRead(int card) {
+    return 'Scheda $card: letta';
+  }
+
+  @override
+  String importCardMissing(int card) {
+    return 'Scheda $card: manca';
+  }
+
+  @override
+  String importImagesLimit(int count) {
+    return 'Un’importazione legge fino a $count immagini. Torna indietro e ricomincia per leggerne altre.';
+  }
+
+  @override
+  String get shareCardPrevious => 'Scheda precedente';
+
+  @override
+  String get shareCardNext => 'Scheda successiva';
+
+  @override
+  String get importImageTooBig =>
+      'Questa immagine è troppo grande da leggere. Usa uno screenshot o una copia più piccola.';
+
+  @override
+  String get onboardingBrandMissing => 'La mia marca non c’è';
+
+  @override
+  String get onboardingBrandMissingHint => 'Crea il tuo set di pennarelli';
 }

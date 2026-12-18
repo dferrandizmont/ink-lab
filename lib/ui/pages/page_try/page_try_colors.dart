@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/blending_chain.dart';
 import '../../../core/collection_selection.dart';
 import '../../../core/color_utils.dart';
+import '../../../core/model/custom_marker.dart';
 import '../../../core/models.dart';
 import '../tools/collection_snapshot.dart';
 
@@ -126,8 +127,9 @@ final class PageTryCollection {
       if (!isColourlessBlender(c)) c,
   ];
 
-  /// The brand "Whole brand" opens on: the one of Settings.
-  MarkerBrand get defaultRangeBrand => activeBrand;
+  /// The brand "Whole brand" opens on: the one of Settings, or a bundled
+  /// brand when that is the custom one (see [rangeBrandFor]).
+  MarkerBrand get defaultRangeBrand => rangeBrandFor(activeBrand, ownedBrands);
 
   /// Reads the catalogue of every brand and picks the markers the user can
   /// paint with. A brand whose catalogue cannot be read counts as empty.
@@ -184,10 +186,9 @@ List<MarkerColor> pageTrySourceColors(
     mineFilter,
   ),
   PageTrySource.range => switch ((collection, rangeFilter.brand)) {
-    (final catalogue?, final brand?) => pageTryFilterColors(
-      catalogue.rangeOf(brand),
-      rangeFilter,
-    ),
+    // Custom markers are never a whole range.
+    (final catalogue?, final brand?) when !brand.isCustom =>
+      pageTryFilterColors(catalogue.rangeOf(brand), rangeFilter),
     _ => const [],
   },
   PageTrySource.palette => palette?.colors ?? const [],
@@ -199,10 +200,14 @@ List<MarkerColor> pageTrySourceColors(
 /// With [onlySets] only those Ohuhu sets are named: the user's own sets
 /// when the list is theirs, since a set they do not own can still contain
 /// markers they have.
+///
+/// For custom markers the groups are the user's own sets ([customCatalog]),
+/// named as the user named them.
 List<PageTryGroup> pageTryGroups(
   MarkerBrand brand,
   List<MarkerColor> colors, {
   Set<String>? onlySets,
+  CustomCatalog? customCatalog,
 }) {
   final List<MarkerColor> of = <MarkerColor>[
     for (final MarkerColor c in colors)
@@ -218,7 +223,10 @@ List<PageTryGroup> pageTryGroups(
     ];
   }
   return <PageTryGroup>[
-    for (final BrandLine line in brand.productLines)
+    for (final BrandLine line in brandGroups(
+      brand,
+      customCatalog ?? CustomCatalog.empty,
+    ))
       if (of.where((MarkerColor c) => c.lines.contains(line.id)).length
           case final int count when count > 0)
         PageTryGroup(id: line.id, count: count, lineLabel: line.label),

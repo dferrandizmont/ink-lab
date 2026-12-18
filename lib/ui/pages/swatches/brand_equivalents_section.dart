@@ -1,3 +1,7 @@
+import '../../widgets/brand_label.dart';
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/brand_equivalents.dart';
@@ -43,6 +47,8 @@ class BrandEquivalentsSection extends StatefulWidget {
     required this.loader,
     required this.onSelect,
     this.ownedBrands,
+    this.catalogChanges,
+    this.catalogRevision,
   });
 
   /// The marker the section is about.
@@ -58,6 +64,14 @@ class BrandEquivalentsSection extends StatefulWidget {
   /// every brand is in the list of all brands.
   final OwnedBrandsLoader? ownedBrands;
 
+  /// Fires when the colours of the catalogue may have changed
+  /// (`MarkerRepository.catalogChanges`); with [catalogRevision], the section
+  /// measures again when the revision moved, even while its marker stays.
+  final Stream<void>? catalogChanges;
+
+  /// The catalogue revision now (`MarkerRepository.catalogRevision`).
+  final int Function()? catalogRevision;
+
   @override
   State<BrandEquivalentsSection> createState() =>
       _BrandEquivalentsSectionState();
@@ -65,7 +79,39 @@ class BrandEquivalentsSection extends StatefulWidget {
 
 class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
   bool _onlyMine = false;
-  late Future<_Loaded> _future = _load();
+  late Future<_Loaded> _future;
+
+  /// The catalogue revision [_future] was started at.
+  int? _revision;
+  StreamSubscription<void>? _catalogWatch;
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+    _watchCatalog();
+  }
+
+  /// Starts measuring, and remembers the catalogue revision it starts from.
+  void _measure() {
+    _revision = widget.catalogRevision?.call();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_catalogWatch?.cancel());
+    super.dispose();
+  }
+
+  void _watchCatalog() {
+    unawaited(_catalogWatch?.cancel());
+    _catalogWatch = widget.catalogChanges?.listen((_) {
+      final int? revision = widget.catalogRevision?.call();
+      if (!mounted || revision == _revision) return;
+      setState(_measure);
+    });
+  }
 
   /// The brands whose group is open.
   final Set<String> _open = <String>{};
@@ -92,11 +138,16 @@ class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
   @override
   void didUpdateWidget(BrandEquivalentsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.catalogChanges, widget.catalogChanges)) {
+      // Another source: what was measured may belong to the old one.
+      _watchCatalog();
+      _measure();
+    }
     // Another marker, or the same one with another colour (its own colour was
     // set or dropped): measure again. Anything else keeps the answer.
     if (oldWidget.marker.colorId != widget.marker.colorId ||
         oldWidget.marker.hex != widget.marker.hex) {
-      _future = _load();
+      _measure();
       // The groups of the old marker are closed: the new ones start closed.
       _open.clear();
       _allOpen = false;
@@ -106,7 +157,7 @@ class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
   void _setOnlyMine(bool value) {
     setState(() {
       _onlyMine = value;
-      _future = _load();
+      _measure();
     });
   }
 
@@ -297,7 +348,7 @@ class _BrandRow extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label:
-          '${group.brand.label}, ${color.newCode}, '
+          '${brandLabel(context.l10n, group.brand)}, ${color.newCode}, '
           '${l10n.commonDeltaE(best.deltaE)}, $quality',
       child: InkWell(
         key: ValueKey<String>('swatch-equivalents-row-${group.brandId}'),
@@ -320,7 +371,7 @@ class _BrandRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        group.brand.label,
+                        brandLabel(context.l10n, group.brand),
                         style: AppTypography.secondary.copyWith(color: ink.fg),
                       ),
                       Wrap(
@@ -371,7 +422,7 @@ class _BrandGroup extends StatelessWidget {
     final MarkerColor color = best.color;
     return InkDisclosure(
       key: ValueKey<String>('swatch-equivalents-${group.brandId}'),
-      title: AppTypography.caps(group.brand.label),
+      title: AppTypography.caps(brandLabel(context.l10n, group.brand)),
       leading: SwatchBlock(
         hex: color.hex,
         size: InkGeometry.swatchInline,
@@ -388,7 +439,7 @@ class _BrandGroup extends StatelessWidget {
         ],
       ),
       semanticLabel:
-          '${group.brand.label}, ${color.newCode}, '
+          '${brandLabel(context.l10n, group.brand)}, ${color.newCode}, '
           '${l10n.commonDeltaE(best.deltaE)}',
       expanded: expanded,
       onToggle: onToggle,
@@ -420,7 +471,7 @@ class _EquivalentRow extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label:
-          '${MarkerBrand.fromId(color.brandId).label}, '
+          '${brandLabel(context.l10n, MarkerBrand.fromId(color.brandId))}, '
           '${context.l10n.swatchesAlternativeSemantics(color.newCode, color.newName, match.deltaE)}, '
           '$quality',
       child: InkWell(

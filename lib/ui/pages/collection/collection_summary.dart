@@ -1,4 +1,6 @@
+import '../../widgets/brand_label.dart';
 import '../../../core/collection_selection.dart';
+import '../../../core/model/custom_marker.dart';
 import '../../../core/models.dart';
 import '../../../data/data.dart';
 import '../../../l10n/l10n.dart';
@@ -31,6 +33,7 @@ extension CollectionLabels on AppLocalizations {
     MarkerBrand.marvyLePlume => collectionMarvyLePlumeHint,
     MarkerBrand.blickBrush => collectionBlickBrushHint,
     MarkerBrand.artistsLoft => collectionArtistsLoftHint,
+    MarkerBrand.custom => collectionCustomHint,
   };
 
   /// The second line of a brand's card in the first-run setup ("358 colours
@@ -52,6 +55,7 @@ extension CollectionLabels on AppLocalizations {
     MarkerBrand.marvyLePlume => onboardingMarvyLePlumeLine,
     MarkerBrand.blickBrush => onboardingBlickBrushLine,
     MarkerBrand.artistsLoft => onboardingArtistsLoftLine,
+    MarkerBrand.custom => onboardingCustomLine,
   };
 
   /// What the tips of an Ohuhu series are ("Fine and chisel tips").
@@ -93,12 +97,24 @@ final class CollectionSummary {
   });
 
   /// Summarises [state]'s collection of its active brand over [colors] (the
-  /// catalogue of that brand).
+  /// catalogue of that brand). For the custom brand the numbers are the
+  /// user's: their sets and all their markers, with and without colour, from
+  /// [custom].
   factory CollectionSummary.of(
     AppSettingsState state,
-    List<MarkerColor> colors,
-  ) {
+    List<MarkerColor> colors, {
+    CustomCatalog? custom,
+  }) {
     final MarkerBrand brand = state.brand;
+    if (brand.isCustom) {
+      final CustomCatalog catalog = custom ?? CustomCatalog.empty;
+      return CollectionSummary(
+        brand: brand,
+        series: const <MarkerLine>[],
+        setCount: catalog.sets.length,
+        markerCount: catalog.markers.length,
+      );
+    }
     final List<OahuSet> sets = brand.hasRetailSets
         ? <OahuSet>[
             for (final OahuSet set in OahuSet.values)
@@ -132,13 +148,18 @@ final class CollectionSummary {
 
   bool get isEmpty => markerCount == 0;
 
+  /// A custom brand whose sets exist but hold no marker yet: it still has
+  /// something to count ("1 set · 0 markers"), not "No sets yet".
+  bool get _onlyEmptyCustomSets => brand.isCustom && setCount > 0;
+
   /// "Oahu + Honolulu · 3 sets · 214 markers", "40 markers" (DecoTime), or
   /// what is true while nothing is owned yet: a brand with retail sets uses
   /// its whole range ("Whole range · no sets yet"), any other has no markers
   /// ticked ("No markers ticked yet"). An active brand is always available
   /// (Ohuhu by default).
   String detail(AppLocalizations l10n) {
-    if (isEmpty) {
+    if (isEmpty && !_onlyEmptyCustomSets) {
+      if (brand.isCustom) return l10n.customSetsEmptyTitle;
       return brand.hasRetailSets
           ? l10n.collectionDetailWholeRange
           : l10n.collectionDetailNoMarkers;
@@ -152,8 +173,8 @@ final class CollectionSummary {
   }
 
   /// "Ohuhu · Oahu + Honolulu": the brand and, for Ohuhu, the series.
-  String headline() => <String>[
-    brand.label,
+  String headline([AppLocalizations? l10n]) => <String>[
+    l10n == null ? brand.label : brandLabel(l10n, brand),
     if (series.isNotEmpty) series.map((MarkerLine l) => l.label).join(' + '),
   ].join(' · ');
 
@@ -162,14 +183,17 @@ final class CollectionSummary {
   String counts(AppLocalizations l10n) {
     final List<String> parts = <String>[
       if (setCount > 0) l10n.collectionSets(setCount),
-      if (markerCount > 0) l10n.collectionMarkers(markerCount),
+      if (markerCount > 0 || _onlyEmptyCustomSets)
+        l10n.collectionMarkers(markerCount),
     ];
     if (parts.isNotEmpty) return parts.join(' · ');
+    if (brand.isCustom) return l10n.customSetsEmptyTitle;
     return brand.hasRetailSets
         ? l10n.collectionSummaryNoSets
         : l10n.collectionSummaryNoMarkers;
   }
 
   /// "Ohuhu · Oahu + Honolulu · 3 sets · 214 markers".
-  String full(AppLocalizations l10n) => '${brand.label} · ${detail(l10n)}';
+  String full(AppLocalizations l10n) =>
+      '${brandLabel(l10n, brand)} · ${detail(l10n)}';
 }

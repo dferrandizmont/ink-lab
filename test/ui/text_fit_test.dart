@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' as zip;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +16,23 @@ import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/ideas_engine.dart';
 import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/core/custom_marker_source.dart';
+import 'package:ink_lab/core/model/custom_marker.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/set_sharing/set_qr_payload.dart';
+import 'package:ink_lab/core/set_sharing/shared_set.dart';
 import 'package:ink_lab/data/data.dart';
+import 'package:ink_lab/ui/pages/collection/brand_picker.dart';
+import 'package:ink_lab/core/chart_reading/chart_manifest.dart';
+import 'package:ink_lab/core/chart_reading/chart_reader.dart';
+import 'package:ink_lab/core/chart_reading/readable_chart_layout.dart';
+import 'package:ink_lab/ui/pages/custom/chart_read/chart_print_page.dart';
+import 'package:ink_lab/ui/pages/custom/chart_read/chart_read_page.dart';
+import 'package:ink_lab/ui/pages/custom/chart_read/chart_review.dart';
+import 'package:ink_lab/ui/pages/custom/chart_read/chart_review_view.dart';
+import 'package:ink_lab/ui/pages/custom/chart_tap_page.dart';
+import 'package:ink_lab/ui/pages/custom/custom_set_page.dart';
+import 'package:ink_lab/ui/pages/custom/custom_sets_sheet.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
 import 'package:ink_lab/ui/pages/collection/loose_markers_page.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
@@ -52,11 +69,22 @@ import 'package:ink_lab/ui/widgets/empty_state.dart';
 import '../ai/ai_test_support.dart';
 import '../ai/fake_on_device_platform.dart';
 import '../support/fake_backup_file_io.dart';
+import '../support/fake_share_sink.dart';
 import '../support/layout_stability.dart';
+import '../support/maker_chart.dart';
 import '../support/l10n.dart';
 import '../support/pill_shapes.dart';
 import '../support/tap_targets.dart';
 import '../support/truncation.dart';
+import 'custom/custom_ui_support.dart'
+    show Launcher, seedCatalog, seedMarker, seedSet;
+import 'custom/share/set_share_support.dart'
+    show
+        FakeOriginalPicker,
+        FakeQrReader,
+        FakeSetFileIo,
+        fakeQrTools,
+        setFileJson;
 import 'match/match_test_support.dart';
 import 'palette/palette_test_support.dart' show chooseBase, markerColor;
 
@@ -110,10 +138,14 @@ Future<AppScope> _pump(
   AiSettingsRepository? aiSettings,
   SecretStore? secrets,
   AiService? aiService,
+  CustomMarkerSource? customMarkers,
+  AppSettingsState? settingsState,
 }) async {
   _size(tester, env);
   final AppScope scope = AppScope.inMemory(
     markers: markers ?? _markers(),
+    customMarkers: customMarkers,
+    settingsState: settingsState,
     aiSettings: aiSettings,
     secrets: secrets,
     aiService: aiService,
@@ -686,7 +718,610 @@ class _FoundationDemoState extends State<_FoundationDemo> {
   }
 }
 
+/// The custom markers of the scenarios below: two sets, one marker with no
+/// colour, a long name and a long set name; with [withLongSet], a third set
+/// too long for one chat message.
+Future<StoredCustomMarkerRepository> _customRepository({
+  bool withLongSet = false,
+  bool withCardSet = false,
+}) async {
+  // Random names compress badly: several cards with names, fewer without.
+  final math.Random random = math.Random(3);
+  final List<String> cardNames = <String>[
+    for (int i = 0; i < 230; i++)
+      String.fromCharCodes(<int>[
+        for (int j = 0; j < 14; j++) 97 + random.nextInt(26),
+      ]),
+  ];
+  final StoredCustomMarkerRepository repository = StoredCustomMarkerRepository(
+    InMemoryKeyValueStore(),
+  );
+  await repository.load();
+  await repository.restore(
+    seedCatalog(
+      <CustomMarkerSet>[
+        seedSet('sbox00001', 'Ohuhu Amazon 80', <String>['3572', '193', 'S1']),
+        seedSet(
+          'sstudio01',
+          'A set with a really long name, all of it',
+          <String>['193', 'T9'],
+        ),
+        if (withLongSet)
+          seedSet('slongshr1', 'Long to share', <String>[
+            for (int i = 0; i < 90; i++) 'L${i.toString().padLeft(3, '0')}',
+          ]),
+        if (withCardSet)
+          seedSet(
+            'scardset1',
+            'A set with a really long name, for cards',
+            <String>[for (int i = 0; i < cardNames.length; i++) 'C$i'],
+          ),
+      ],
+      <CustomMarker>[
+        seedMarker('3572', hex: 'e8a0a8', name: 'Incarnadine Pink'),
+        seedMarker('193', hex: 'cc2222', name: 'Red'),
+        seedMarker('S1', name: 'A marker name of forty characters, exact'),
+        seedMarker('T9', hex: '112233', name: 'Night'),
+        if (withLongSet)
+          for (int i = 0; i < 90; i++)
+            seedMarker(
+              'L${i.toString().padLeft(3, '0')}',
+              hex: '${(i * 2).toRadixString(16).padLeft(2, '0')}80ff',
+              name: 'A marker with a fairly long name $i',
+            ),
+        if (withCardSet)
+          for (int i = 0; i < cardNames.length; i++)
+            seedMarker(
+              'C$i',
+              hex: (i * 40503 % 0x1000000).toRadixString(16).padLeft(6, '0'),
+              name: cardNames[i],
+            ),
+      ],
+    ).toJson(),
+  );
+  return repository;
+}
+
+/// The print page, the read page and the rows of the review of a chart.
+Future<void> _chartScenario(WidgetTester tester, _Env env) async {
+  MarkerBrand.debugOfferCustom = true;
+  addTearDown(() => MarkerBrand.debugOfferCustom = null);
+  final StoredCustomMarkerRepository repository = await _customRepository();
+  final AppSettingsState custom = AppScope.previewSettings().copyWith(
+    brand: MarkerBrand.custom,
+  );
+  await _pump(
+    tester,
+    env,
+    const ChartPrintPage(setId: 'sbox00001'),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  _check(tester, 'print a chart');
+  await _tap(
+    tester,
+    find.byKey(const ValueKey<String>('chart-print-mode')).first,
+  );
+  _check(tester, 'print a chart, modes');
+  await _pump(
+    tester,
+    env,
+    ChartReadPage(
+      setId: 'sbox00001',
+      imagePicker: FakeImagePickerService(
+        const PhotoPickDenied(PhotoSource.camera),
+      ),
+    ),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  _check(tester, 'read a page');
+  await _tap(tester, find.byKey(const ValueKey<String>('chart-read-camera')));
+  _check(tester, 'read a page, photo refused');
+  // The rows of the review, one of every status.
+  final ChartManifest manifest = ChartManifest.print(
+    id: 'a1b2c3d4e5f6',
+    setId: 'sbox00001',
+    createdAtEpochMs: 1,
+    mode: ChartPrintMode.all,
+    entries: <ReadableChartEntry>[
+      for (int i = 0; i < 8; i++)
+        ReadableChartEntry(
+          code: 'T$i',
+          name: 'A marker name of forty characters, exact',
+          uid: 'uid${i.toString().padLeft(10, '0')}',
+        ),
+    ],
+  );
+  final List<(ChartBoxStatus, ChartBoxReason?, String?)> kinds =
+      <(ChartBoxStatus, ChartBoxReason?, String?)>[
+        (ChartBoxStatus.ready, null, '3366aa'),
+        (ChartBoxStatus.check, ChartBoxReason.veryLight, 'f1ebe0'),
+        (ChartBoxStatus.check, ChartBoxReason.uneven, 'aa6633'),
+        (ChartBoxStatus.check, ChartBoxReason.shadow, '556677'),
+        (ChartBoxStatus.check, ChartBoxReason.tooBright, 'ffffff'),
+        (ChartBoxStatus.empty, null, 'fffffe'),
+        (ChartBoxStatus.notInPhoto, null, null),
+        (ChartBoxStatus.noLongerInSet, null, null),
+      ];
+  final List<ChartReviewRow> rows = <ChartReviewRow>[
+    for (int i = 0; i < kinds.length; i++)
+      ChartReviewRow(
+        ChartBoxReading(
+          index: i,
+          ref: manifest.pages.single[i],
+          marker: kinds[i].$1 == ChartBoxStatus.noLongerInSet
+              ? null
+              : seedMarker(
+                  'T$i',
+                  hex: i.isEven ? 'e8a0a8' : null,
+                  name: 'A marker name of forty characters, exact',
+                ),
+          hex: kinds[i].$3,
+          status: kinds[i].$1,
+          reason: kinds[i].$2,
+          spread: 0,
+          deltaE: 0,
+          useByDefault: i < 2,
+        ),
+      ),
+  ];
+  await _pump(
+    tester,
+    env,
+    ListView(
+      children: <Widget>[
+        for (final ChartReviewRow row in rows)
+          ChartReviewTile(
+            row: row,
+            statusWidth: chartStatusSlotWidth(
+              tester.element(find.byType(Scaffold).first),
+            ),
+            onTap: () {},
+            onTick: (_) {},
+          ),
+      ],
+    ),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  _check(tester, 'review rows');
+}
+
+/// "Get colours" on the page of a set, and method B: the photo to tap, the
+/// dock under it and the sheet that chooses a code.
+Future<void> _tapScenario(WidgetTester tester, _Env env) async {
+  MarkerBrand.debugOfferCustom = true;
+  addTearDown(() => MarkerBrand.debugOfferCustom = null);
+  final StoredCustomMarkerRepository repository = await _customRepository();
+  final AppSettingsState custom = AppScope.previewSettings().copyWith(
+    brand: MarkerBrand.custom,
+  );
+  await _pump(
+    tester,
+    env,
+    const CustomSetPage(setId: 'sbox00001'),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  await _tap(tester, find.byKey(const ValueKey<String>('custom-get-colours')));
+  _check(tester, 'get colours');
+  await _close(tester);
+  await _pump(
+    tester,
+    env,
+    ChartTapPage(
+      setId: 'sbox00001',
+      imagePicker: FakeImagePickerService(
+        const PhotoPickDenied(PhotoSource.camera),
+      ),
+    ),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  _check(tester, 'tap a photo');
+  await _tap(tester, find.byKey(const ValueKey<String>('chart-tap-camera')));
+  _check(tester, 'tap a photo, photo refused');
+  final MakerChart chart = MakerChart.make(<String>[
+    'e63946',
+    '457b9d',
+    '2a9d8f',
+    'f4a261',
+  ]);
+  final DecodedPhoto decoded = (await tester.runAsync(
+    () => decodePhotoForCrop(chart.png),
+  ))!;
+  await _pump(
+    tester,
+    env,
+    ChartTapPage(
+      // A new page, not the one with the refused camera.
+      key: UniqueKey(),
+      setId: 'sbox00001',
+      imagePicker: FakeImagePickerService(PhotoPicked(chart.png)),
+      decoder: (Uint8List _) async => decoded,
+    ),
+    customMarkers: repository,
+    settingsState: custom,
+  );
+  await _tap(tester, find.byKey(const ValueKey<String>('chart-tap-gallery')));
+  _check(tester, 'tap each swatch');
+  final Finder photo = find.byKey(ChartTapPage.photoKey);
+  await tester.tapAt(tester.getCenter(photo));
+  await tester.pumpAndSettle();
+  _check(tester, 'tap each swatch, one given');
+  await tester.tapAt(tester.getTopLeft(photo) + const Offset(40, 0.5));
+  await tester.pumpAndSettle();
+  _check(tester, 'tap each swatch, refused');
+  await _tap(tester, find.byKey(const ValueKey<String>('chart-tap-choose')));
+  _check(tester, 'choose a code');
+}
+
 final Map<String, _Scenario> _scenarios = <String, _Scenario>{
+  'custom markers: collection, brand picker and Swatches':
+      (WidgetTester tester, _Env env) async {
+        MarkerBrand.debugOfferCustom = true;
+        addTearDown(() => MarkerBrand.debugOfferCustom = null);
+        final StoredCustomMarkerRepository repository =
+            await _customRepository();
+        final AppSettingsState custom = AppScope.previewSettings().copyWith(
+          brand: MarkerBrand.custom,
+        );
+        await _pump(
+          tester,
+          env,
+          const CollectionPage(),
+          customMarkers: repository,
+          settingsState: custom,
+        );
+        _check(tester, 'collection');
+        await _scroll(tester, 'collection');
+        await _pump(
+          tester,
+          env,
+          Launcher(
+            onOpen: (BuildContext c) =>
+                showBrandPicker(c, scope: AppScope.of(c)),
+          ),
+          customMarkers: repository,
+          settingsState: AppScope.previewSettings(),
+        );
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        await _scroll(
+          tester,
+          'brand picker',
+          within: find.descendant(
+            of: find.byKey(const ValueKey<String>('brand-list')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await _close(tester);
+        await _pump(
+          tester,
+          env,
+          const SwatchesPage(),
+          customMarkers: repository,
+          settingsState: custom,
+        );
+        _check(tester, 'swatches');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('swatches-filters')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('swatches-filter-sets')),
+        );
+        _check(tester, 'swatches filters with sets');
+        await _close(tester);
+        await _tap(tester, find.text('3572').first);
+        _check(tester, 'custom marker detail');
+        await _scroll(tester, 'custom marker detail');
+      },
+  'custom markers: print a chart, read a page and the rows of the review':
+      _chartScenario,
+  'custom markers: get colours and tap a photo': _tapScenario,
+  'custom markers: sets, set page, editor, paste and preview':
+      (WidgetTester tester, _Env env) async {
+        MarkerBrand.debugOfferCustom = true;
+        addTearDown(() => MarkerBrand.debugOfferCustom = null);
+        final StoredCustomMarkerRepository repository =
+            await _customRepository();
+        await _pump(
+          tester,
+          env,
+          Launcher(onOpen: (BuildContext c) => showCustomSetsSheet(c)),
+          customMarkers: repository,
+          settingsState: AppScope.previewSettings().copyWith(
+            brand: MarkerBrand.custom,
+          ),
+        );
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        _check(tester, 'sets sheet');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-new')),
+        );
+        _check(tester, 'new set sheet');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('custom-set-name')),
+          'Ohuhu Amazon 80',
+        );
+        await tester.pumpAndSettle();
+        _check(tester, 'new set sheet, name taken');
+        await _close(tester);
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-sbox00001')),
+        );
+        _check(tester, 'set page');
+        await _scroll(tester, 'set page list');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-filter')).first,
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-marker-S1')),
+        );
+        _check(tester, 'marker editor');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('custom-code-field')),
+          '193',
+        );
+        await tester.pumpAndSettle();
+        _check(tester, 'marker editor, code exists');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('custom-code-field')),
+          '.A',
+        );
+        await tester.pumpAndSettle();
+        _check(tester, 'marker editor, code invalid');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('custom-code-field')),
+          'S1',
+        );
+        await tester.pumpAndSettle();
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-colour-row')),
+        );
+        _check(tester, 'colour page');
+        await _scroll(tester, 'colour page list');
+        await _close(tester);
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-sets-row')),
+        );
+        _check(tester, 'sets of a marker');
+        await _close(tester);
+        await _scroll(tester, 'marker editor list');
+        await _close(tester);
+        // Paste a list, check it, see its lines.
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-add-markers')),
+        );
+        _check(tester, 'add markers sheet');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-add-paste')),
+        );
+        _check(tester, 'paste page');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('custom-paste-field')),
+          '3572 Pink\n193 Red\nNEW1 A new one #aabbcc\nBAD/CODE x\nN2 Two',
+        );
+        await tester.pumpAndSettle();
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-paste-check')),
+        );
+        _check(tester, 'import preview');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-prefix-button')),
+        );
+        _check(tester, 'import preview, prefix');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-see-all')),
+        );
+        _check(tester, 'import lines');
+      },
+  'custom markers: share as images and import from images':
+      (WidgetTester tester, _Env env) async {
+        MarkerBrand.debugOfferCustom = true;
+        addTearDown(() => MarkerBrand.debugOfferCustom = null);
+        final StoredCustomMarkerRepository repository = await _customRepository(
+          withCardSet: true,
+        );
+        final SharedSet shared = SharedSet.fromCatalog(
+          repository.snapshot,
+          'scardset1',
+        );
+        final List<String> parts = encodeSetQr(shared).parts;
+        final FakeOriginalPicker picker = FakeOriginalPicker();
+        final FakeQrReader reader = FakeQrReader(<int, List<String>>{
+          1: <String>[parts.first],
+          2: <String>['not a set'],
+          3: <String>[encodeSetQr(shared).parts.last],
+        });
+        await _pump(
+          tester,
+          env,
+          Launcher(
+            onOpen: (BuildContext c) => showCustomSetsSheet(
+              c,
+              fileIo: FakeSetFileIo(),
+              shareSink: FakeShareSink(),
+              qrTools: fakeQrTools(reader: reader, picker: picker),
+            ),
+          ),
+          customMarkers: repository,
+          settingsState: AppScope.previewSettings().copyWith(
+            brand: MarkerBrand.custom,
+          ),
+        );
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-scardset1')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-overflow')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-share')),
+        );
+        _check(tester, 'share sheet with images');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('share-as-image')),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pumpAndSettle();
+        _check(tester, 'share as images');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('share-image-names-switch')),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pumpAndSettle();
+        _check(tester, 'share as images, names left out');
+        await _close(tester);
+        await _close(tester);
+        // Import: a part of three, then an image with no set, then another
+        // set's part.
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-import')),
+        );
+        _check(tester, 'import entry with images');
+        picker.offer(<int>[1]);
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-from-images')),
+        );
+        _check(tester, 'import from images, parts missing');
+        picker.offer(<int>[2]);
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-parts-add')),
+        );
+        _check(tester, 'import from images, no set');
+        picker.offer(<int>[3]);
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-parts-add')),
+        );
+        _check(tester, 'import from images, different sets');
+      },
+  'custom markers: share a set and import a set from a file':
+      (WidgetTester tester, _Env env) async {
+        MarkerBrand.debugOfferCustom = true;
+        addTearDown(() => MarkerBrand.debugOfferCustom = null);
+        final StoredCustomMarkerRepository repository = await _customRepository(
+          withLongSet: true,
+        );
+        final FakeSetFileIo io = FakeSetFileIo();
+        final FakeShareSink sink = FakeShareSink();
+        await _pump(
+          tester,
+          env,
+          Launcher(
+            onOpen: (BuildContext c) =>
+                showCustomSetsSheet(c, fileIo: io, shareSink: sink),
+          ),
+          customMarkers: repository,
+          settingsState: AppScope.previewSettings().copyWith(
+            brand: MarkerBrand.custom,
+          ),
+        );
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        // A short set: the share sheet and its text.
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-sbox00001')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-overflow')),
+        );
+        _check(tester, 'set menu with Share set');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-share')),
+        );
+        _check(tester, 'share sheet');
+        await _tap(tester, find.byKey(const ValueKey<String>('share-as-text')));
+        _check(tester, 'share as text');
+        await _close(tester);
+        // A set too long for one message: the note and the parts.
+        await _close(tester);
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-slongshr1')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-overflow')),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-share')),
+        );
+        await _tap(tester, find.byKey(const ValueKey<String>('share-as-text')));
+        _check(tester, 'share as text, long');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('share-text-parts')),
+        );
+        _check(tester, 'share in parts');
+        await _tap(tester, find.byKey(const ValueKey<String>('share-part-1')));
+        _check(tester, 'share in parts, one copied');
+        await _close(tester);
+        await _close(tester);
+        await _close(tester);
+        // Import: the entry, a file that is not a set, a valid one.
+        await _tap(tester, find.byKey(const ValueKey<String>('launch')));
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('custom-set-import')),
+        );
+        _check(tester, 'import a set entry');
+        io.offerText(
+          setFileJson(
+            markers: <Map<String, Object?>>[
+              <String, Object?>{'code': 'A1', 'hex': 'NOTHEX'},
+            ],
+          ),
+        );
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-open-file')),
+        );
+        _check(tester, 'import a set entry, file refused');
+        io.offerText(setFileJson());
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-open-file')),
+        );
+        _check(tester, 'import preview from a file');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('import-see-all')),
+        );
+        _check(tester, 'import lines from a file');
+      },
   'shell: five tabs and the bottom bar': (WidgetTester tester, _Env env) async {
     _size(tester, env);
     useDeviceLocales(tester, <Locale>[env.locale]);
@@ -1668,9 +2303,8 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         await _scroll(tester, 'diary form, filled');
         // Going back with the entry unsaved asks first.
         unawaited(
-          Navigator.of(
-            tester.element(find.byKey(ArtworkEntryPage.pageKey)),
-          ).maybePop(),
+          Navigator.of(tester.element(find.byKey(ArtworkEntryPage.pageKey)))
+              .maybePop(),
         );
         await tester.pumpAndSettle();
         expect(find.text(env.t.diaryDiscardTitle), findsOneWidget);
@@ -1897,8 +2531,21 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         await _close(tester);
       },
   'settings: backup file': (WidgetTester tester, _Env env) async {
+    // A readable archive first: the restore question comes only after the
+    // whole archive is checked.
     final FakeBackupFileIo io = FakeBackupFileIo()
-      ..pick = pickOf(Uint8List.fromList(<int>[0x50, 0x4B, 3, 4, 0, 0]));
+      ..pick = pickOf(
+        zip.ZipEncoder().encodeBytes(
+          zip.Archive()
+            ..addFile(
+              zip.ArchiveFile.string(
+                'manifest.json',
+                '{"format":"ink-lab-backup","version":1,"photos":0}',
+              ),
+            )
+            ..addFile(zip.ArchiveFile.string('backup.json', '{"version":1}')),
+        ),
+      );
     await _pump(
       tester,
       env,
@@ -1930,17 +2577,12 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
     _check(tester, 'backup file progress');
     io.shareGate!.complete();
     await tester.pumpAndSettle();
-    // A refusal message in the snackbar.
+    // A refusal message in the snackbar: an archive that cannot be read is
+    // refused before any question.
+    io.pick = pickOf(Uint8List.fromList(<int>[0x50, 0x4B, 3, 4, 0, 0]));
     await _tap(
       tester,
       find.byKey(const ValueKey<String>('settings-backup-file-restore')),
-    );
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text(env.t.settingsImportConfirm),
-      ),
     );
     _check(tester, 'backup file refusal');
   },
@@ -2121,8 +2763,8 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           topOnly: <String>{'summary'},
           segments: <StabilitySegment>[
             for (final MarkerBrand brand in <MarkerBrand>[
-              ...MarkerBrand.values,
-              MarkerBrand.values.first,
+              ...MarkerBrand.pickable,
+              MarkerBrand.pickable.first,
             ])
               (
                 name: brand.id,
@@ -2260,7 +2902,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         await tester.pumpAndSettle();
         _check(tester, 'chart card, copic');
         expect(find.text(env.t.collectionChartEmpty), findsOneWidget);
-        for (final MarkerBrand brand in MarkerBrand.values.skip(3)) {
+        for (final MarkerBrand brand in MarkerBrand.pickable.skip(3)) {
           await scope.settings.setBrand(brand);
           await tester.pumpAndSettle();
           await tester.ensureVisible(card);
@@ -2326,7 +2968,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         _check(tester, 'loose markers, copic');
         await _scroll(tester, 'loose markers, copic');
         // Finecolour and every brand added after it (15 brands in all).
-        for (final MarkerBrand brand in MarkerBrand.values.skip(3)) {
+        for (final MarkerBrand brand in MarkerBrand.pickable.skip(3)) {
           await scope.settings.setBrand(brand);
           await tester.pumpAndSettle();
           _check(tester, 'loose markers, ${brand.id}');
@@ -2932,6 +3574,10 @@ const List<String> _tabletPhoneScenarios = <String>[
   'settings: backup file',
   'settings: OpenRouter, model sheets, dialogs',
   'settings: Language row and picker',
+  'custom markers: sets, set page, editor, paste and preview',
+  'custom markers: share a set and import a set from a file',
+  'custom markers: share as images and import from images',
+  'custom markers: collection, brand picker and Swatches',
   'collection: Ohuhu series, sets, older sets and the marker list',
   'collection: printable swatch chart card, all brands and the empty state',
   'onboarding: every step of all brands',
@@ -3003,6 +3649,9 @@ final Map<String, _Scenario> _tabletScenarios = <String, _Scenario>{
           _check(tester, 'tab ${d.id}');
         }
       },
+  'custom markers: print a chart, read a page and the rows of the review':
+      _chartScenario,
+  'custom markers: get colours and tap a photo': _tapScenario,
   'swatches: page and the detail of a marker':
       (WidgetTester tester, _Env env) async {
         await _pump(tester, env, SwatchesPage(onBlendingChain: (_) {}));

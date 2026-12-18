@@ -10,6 +10,12 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.8.0 · 2026-12-18
+
+- Custom markers: create sets for brands outside Ink Lab, with a code, name and colour for each marker. Read colours from a photographed printed Ink Lab chart, tap swatches on any chart photo, or enter them one by one.
+- Share and import sets as text, a `.json` file or QR image cards. Backups include your custom sets; chart photos stay on your phone and are not stored, and your own colours never go to online AI.
+- My colour: the «Save my colour» button stays in view while you scroll.
+
 ## 1.7.5 · 2026-12-14
 
 - On Android, a photo with a small fault at the start of the file (a stray byte before a JPEG marker) is no longer

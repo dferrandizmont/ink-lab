@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_scope.dart';
 import 'data/data.dart';
 import 'l10n/l10n.dart';
+import 'ui/pages/custom/custom_widgets.dart' show CustomUndoNoticeObserver;
 import 'ui/pages/onboarding/onboarding_page.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/app_shortcuts.dart';
@@ -146,7 +147,10 @@ class _InkLabAppState extends State<InkLabApp> {
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
     themeMode: mode,
-    navigatorObservers: <NavigatorObserver>[_routeObserver],
+    navigatorObservers: <NavigatorObserver>[
+      _routeObserver,
+      CustomUndoNoticeObserver(),
+    ],
     home: home,
   );
 }

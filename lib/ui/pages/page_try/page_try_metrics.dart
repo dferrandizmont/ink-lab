@@ -1,3 +1,6 @@
+import '../../../l10n/l10n.dart';
+import '../../widgets/brand_label.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -127,7 +130,10 @@ double pageTryMarkerLabelHeight(
   double width,
 ) {
   final String code = marker.displayCode(mode);
-  final String brand = MarkerBrand.fromId(marker.brandId).shortLabel;
+  final String brand = brandShortLabel(
+    context.l10n,
+    MarkerBrand.fromId(marker.brandId),
+  );
   final String name = marker.displayName(mode);
   return _measured(
     ('label', code, brand, name, width, _scope(context, AppTypography.code)),

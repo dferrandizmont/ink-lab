@@ -108,6 +108,8 @@ class SwatchDetailSheet extends StatefulWidget {
     this.cardLocation,
     this.onSetOwnColor,
     this.onResetOwnColor,
+    this.onEditCustom,
+    this.onDeleteCustom,
     this.onToggleWishlist,
     this.onToggleDried,
     this.inkLevel = InkLevel.full,
@@ -168,6 +170,19 @@ class SwatchDetailSheet extends StatefulWidget {
   /// Called when the user wants to set (or change) their own colour for the
   /// marker. Without it the "My colour" row is not shown.
   final VoidCallback? onSetOwnColor;
+
+  /// For a custom marker ([MarkerColor.brandId] `custom`): opens its editor
+  /// ("Edit marker" in the "⋯" menu; the colour row opens it too, through
+  /// [onSetOwnColor]).
+  final VoidCallback? onEditCustom;
+
+  /// For a custom marker: deletes it ("Delete marker" in the "⋯" menu).
+  final VoidCallback? onDeleteCustom;
+
+  /// Whether the sheet describes one of the user's own custom markers: its
+  /// colour is theirs alone (no catalogue colour, no "my colour"), and the
+  /// marker can be edited and deleted.
+  bool get isCustom => color.brandId == 'custom';
 
   /// Called when the user drops their own colour and goes back to the
   /// catalogue's. Only offered while the marker has an own colour.
@@ -366,6 +381,21 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
           icon: InkIcons.rotateCcw,
           onSelected: widget.onResetOwnColor!,
         ),
+      if (widget.isCustom && widget.onEditCustom != null)
+        InkMenuItem(
+          key: const ValueKey<String>('swatch-custom-edit'),
+          label: l10n.customEditMarker,
+          icon: InkIcons.edit3,
+          onSelected: widget.onEditCustom!,
+        ),
+      if (widget.isCustom && widget.onDeleteCustom != null)
+        InkMenuItem(
+          key: const ValueKey<String>('swatch-custom-delete'),
+          label: l10n.customDeleteMarker,
+          icon: InkIcons.trash2,
+          destructive: true,
+          onSelected: widget.onDeleteCustom!,
+        ),
     ];
   }
 
@@ -555,6 +585,7 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
     final MarkerColor color = widget.color;
+    final bool custom = widget.isCustom;
     return InkWell(
       key: const ValueKey<String>('swatch-my-colour-row'),
       onTap: widget.onSetOwnColor,
@@ -563,7 +594,15 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
         constraints: const BoxConstraints(minHeight: InkGeometry.rowTall),
         child: Row(
           children: <Widget>[
-            if (color.hasOwnColor)
+            // A custom marker has one colour, its own: no catalogue to split
+            // it from.
+            if (custom)
+              SwatchBlock(
+                hex: color.hex,
+                size: InkGeometry.swatchRow,
+                radius: InkRadii.control,
+              )
+            else if (color.hasOwnColor)
               _splitSwatch(context)
             else
               SizedBox.square(
@@ -589,11 +628,15 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    l10n.swatchesMyColourTitle,
+                    custom
+                        ? l10n.customColourLabel
+                        : l10n.swatchesMyColourTitle,
                     style: AppTypography.body.copyWith(color: ink.fg),
                   ),
                   Text(
-                    color.hasOwnColor
+                    custom
+                        ? SwatchDetailSheet.displayHexOf(color.hex)
+                        : color.hasOwnColor
                         ? l10n.swatchesMyColourValue(
                             SwatchDetailSheet.displayHexOf(color.hex),
                           )
@@ -800,7 +843,10 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
       if (widget.brandLabel != null)
         (l10n.settingsBrandTitle, widget.brandLabel!),
       if (widget.lineLabels.isNotEmpty)
-        (l10n.swatchesLines, widget.lineLabels.join(', ')),
+        (
+          widget.isCustom ? l10n.customSetsLabel : l10n.swatchesLines,
+          widget.lineLabels.join(', '),
+        ),
       if (widget.packLabels.isNotEmpty)
         (l10n.swatchesInPacks, widget._packsText(context)),
       if (widget.cardLocation != null)
