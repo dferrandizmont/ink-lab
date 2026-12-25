@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../core/palette_card_layout.dart';
+import 'compact_chart_renderer.dart';
 import 'diary_entry_card_layout.dart';
 import 'diary_entry_renderer.dart';
 import 'palette_card_renderer.dart';
@@ -28,8 +29,16 @@ Future<void> shareDiaryEntryCard(
 
 /// Renders every page of [spec] and opens the share sheet with all of them at
 /// once, so the user can print or save the whole chart.
-Future<void> shareSwatchChart(ShareSink sink, SwatchChartSpec spec) async {
+///
+/// [wanted] is asked once the pages are ready: the person may have left the
+/// screen by then, and a sheet over another one would come out of nowhere.
+Future<void> shareSwatchChart(
+  ShareSink sink,
+  SwatchChartSpec spec, {
+  bool Function()? wanted,
+}) async {
   final List<Uint8List> pages = await renderSwatchChart(spec);
+  if (wanted != null && !wanted()) return;
   final String brand = _slug(spec.brand);
   await sink.shareImages(<ShareImage>[
     for (int i = 0; i < pages.length; i++)
@@ -38,6 +47,26 @@ Future<void> shareSwatchChart(ShareSink sink, SwatchChartSpec spec) async {
         name: 'ink-lab-$brand-chart-${i + 1}-of-${pages.length}.png',
       ),
   ], subject: '${spec.brand} · ${spec.title}');
+}
+
+/// Renders the one-sheet chart as a PDF of the chosen paper and opens the
+/// share sheet with it, to print or save.
+/// [wanted] as in [shareSwatchChart].
+Future<void> shareCompactChart(
+  ShareSink sink,
+  CompactChartSpec spec, {
+  bool Function()? wanted,
+}) async {
+  final Uint8List pdf = await renderCompactChartPdf(spec);
+  if (wanted != null && !wanted()) return;
+  await sink.shareFile(
+    pdf,
+    name:
+        'ink-lab-${_slug(spec.fileSlugSource)}'
+        '-sheet-${spec.chart.paper.id}.pdf',
+    mimeType: 'application/pdf',
+    subject: '${spec.title} · ${spec.subtitle}',
+  );
 }
 
 String _slug(String text) {

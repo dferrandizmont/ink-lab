@@ -13,6 +13,26 @@ Future<Uint8List> renderPng({
   required int width,
   required int height,
   required void Function(Canvas canvas) paint,
+}) => withPainted(
+  width: width,
+  height: height,
+  paint: paint,
+  use: (ui.Image image) async {
+    final ByteData? data = await image.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    if (data == null) throw StateError('The image could not be encoded.');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  },
+);
+
+/// Draws [paint] like [renderPng] and hands the image to [use]; it is disposed
+/// when [use] completes.
+Future<T> withPainted<T>({
+  required int width,
+  required int height,
+  required void Function(Canvas canvas) paint,
+  required Future<T> Function(ui.Image image) use,
 }) async {
   final ui.PictureRecorder recorder = ui.PictureRecorder();
   final Canvas canvas = Canvas(
@@ -24,11 +44,7 @@ Future<Uint8List> renderPng({
   ui.Image? image;
   try {
     image = await picture.toImage(width, height);
-    final ByteData? data = await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    );
-    if (data == null) throw StateError('The image could not be encoded.');
-    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return await use(image);
   } finally {
     image?.dispose();
     picture.dispose();

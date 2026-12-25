@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
 import '../theme/text_size.dart';
 import '../theme/tokens.dart';
+import 'choice_semantics.dart';
 
 /// One option of an [InkSegmented] control.
 @immutable
@@ -127,15 +128,16 @@ class InkSegmented<T> extends StatelessWidget {
 
     Widget segment(InkSegment<T> s, {bool stacked = false}) {
       final bool on = selected != null && s.value == selected;
-      final Widget child = Semantics(
-        inMutuallyExclusiveGroup: true,
-        checked: on,
-        button: true,
-        enabled: onChanged != null,
+      final VoidCallback? onTap = onChanged == null || on
+          ? null
+          : () => onChanged!(s.value);
+      final Widget child = ChoiceSemantics(
         label: s.semantic ?? s.label,
-        excludeSemantics: true,
+        selected: on,
+        enabled: onChanged != null,
+        onTap: onTap,
         child: InkWell(
-          onTap: onChanged == null || on ? null : () => onChanged!(s.value),
+          onTap: onTap,
           customBorder: const RoundedRectangleBorder(
             borderRadius: InkRadii.segmentRadius,
           ),

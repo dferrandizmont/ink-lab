@@ -309,10 +309,10 @@ class _CollectionPageState extends State<CollectionPage> {
                   // mixed ("Ohuhu + DecoTime", "Ohuhu, DecoTime and 1 more"),
                   // or how many when their names do not fit ("3 brands").
                   subtitle: mixable.length == 2
-                      ? '${mixable[0].label} + ${mixable[1].label}'
+                      ? '${brandLabel(context.l10n, mixable[0])} + ${brandLabel(context.l10n, mixable[1])}'
                       : context.l10n.collectionMoreBrands(
-                          mixable[0].label,
-                          mixable[1].label,
+                          brandLabel(context.l10n, mixable[0]),
+                          brandLabel(context.l10n, mixable[1]),
                           mixable.length - 2,
                         ),
                   singleLine: true,
@@ -494,12 +494,9 @@ class _CollectionPageState extends State<CollectionPage> {
             children: <Widget>[
               SwatchChartCard(
                 brand: brand,
-                markers: ownedColors(
-                  colors: catalog,
-                  brand: brand,
-                  ownedSetIds: settings.ownedSetIds,
-                  ownedMarkerCodes: settings.extraMarkerIds,
-                ),
+                catalog: catalog,
+                ownedCatalog: ownedCatalog,
+                settings: settings,
                 nameDisplay: state.nameDisplayMode,
                 shareSink: widget.shareSink,
               ),

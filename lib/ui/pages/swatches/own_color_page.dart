@@ -119,6 +119,7 @@ class OwnColorPage extends StatefulWidget {
 }
 
 class _OwnColorPageState extends State<OwnColorPage> {
+  final GlobalKey _whiteBalanceKey = GlobalKey();
   late final TextEditingController _hex = TextEditingController(
     text: widget.isCustom
         ? _bare(widget.initialHex ?? '').toUpperCase()
@@ -210,6 +211,18 @@ class _OwnColorPageState extends State<OwnColorPage> {
       _picking = false;
       _error = null;
     });
+    final Size size = MediaQuery.sizeOf(context);
+    if (InkLayout.isSplit(size) && size.shortestSide >= 600) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final BuildContext? control = _whiteBalanceKey.currentContext;
+        if (control != null) {
+          Scrollable.ensureVisible(
+            control,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        }
+      });
+    }
   }
 
   int _colorAt(SampledImage sampled, Offset fraction) {
@@ -384,6 +397,7 @@ class _OwnColorPageState extends State<OwnColorPage> {
                       if (_bytes != null && _sampled != null) ...<Widget>[
                         const SizedBox(height: InkSpacing.group),
                         WhiteBalanceBar(
+                          key: _whiteBalanceKey,
                           balance: _balance,
                           choosing: _choosingWhite,
                           rejection: _whiteRejection,

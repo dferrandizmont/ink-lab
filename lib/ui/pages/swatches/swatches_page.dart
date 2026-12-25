@@ -317,7 +317,7 @@ class _SwatchesPageState extends State<SwatchesPage> {
   /// * wide page, a marker remembered and no pane: it opens in the pane.
   void _syncDetailWithLayout(AppScope scope, {required bool twoPane}) {
     if (!twoPane) {
-      if (_pane == null) return;
+      if (_pane == null || !Visibility.of(context)) return;
       final ({MarkerColor color, List<MarkerColor> pool})? shown = _selection;
       _hidePane();
       // The marker on screen goes on in a sheet instead of being closed.
@@ -402,11 +402,12 @@ class _SwatchesPageState extends State<SwatchesPage> {
     // keeps its scroll position and the search text.
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        final bool visible = Visibility.of(context);
         final bool twoPane = InkLayout.isTwoPane(constraints.maxWidth);
         final bool detailOutOfStep = twoPane
             ? _selection != null && _pane == null
             : _pane != null;
-        if (detailOutOfStep) {
+        if (visible && detailOutOfStep) {
           // The page changed width (rotation, Split View): the detail moves
           // between the sheet and the pane, keeping its marker.
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -420,9 +421,9 @@ class _SwatchesPageState extends State<SwatchesPage> {
           // Back closes the detail in the pane first; only a second Back
           // leaves the app. Every visited tab lives in the shell, so a hidden
           // Swatches tab must not take the Back of the tab on screen.
-          canPop: _pane == null || !Visibility.of(context),
+          canPop: _pane == null || !visible,
           onPopInvokedWithResult: (bool didPop, Object? result) {
-            if (!didPop) _closePane();
+            if (!didPop && visible) _closePane();
           },
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

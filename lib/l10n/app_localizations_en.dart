@@ -7294,7 +7294,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsBlendsPhotoTitle => 'Photo of the result';
 
   @override
-  String get toolsBlendsPhotoHelp => 'Optional. It stays on this phone.';
+  String get toolsBlendsPhotoHelp => 'Optional. It stays on this device.';
 
   @override
   String get toolsBlendsPhotoSemantic => 'Photo of the recipe';
@@ -7310,7 +7310,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsBlendsDeleteBody =>
-      'The recipe and its photo will be removed from this phone.';
+      'The recipe and its photo will be removed from this device.';
 
   @override
   String get toolsTransferExport => 'Export';
@@ -8013,7 +8013,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String diaryPhotosHelp(int count) {
-    return 'Up to $count photos. They stay on this phone.';
+    return 'Up to $count photos. They stay on this device.';
   }
 
   @override
@@ -8047,7 +8047,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryDeleteBody =>
-      'The entry and its photos are removed from this phone. This cannot be undone.';
+      'The entry and its photos are removed from this device. This cannot be undone.';
 
   @override
   String get diaryDeleteConfirm => 'Delete';
@@ -9021,7 +9021,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paletteCustomLocal =>
-      'Made on this phone: custom markers are not sent to the online AI.';
+      'Made on this device: custom markers are not sent to the online AI.';
 
   @override
   String get backupKeepsCustom =>
@@ -9279,6 +9279,28 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count markers added',
       one: '1 marker added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Update $count markers',
+      one: 'Update 1 marker',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count markers updated',
+      one: '1 marker updated',
     );
     return '$_temp0';
   }
@@ -9658,7 +9680,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chartReadUnknown =>
-      'This chart was not printed from this phone, or it is too old. Print it again, or choose the page.';
+      'This chart was not printed from this device, or it is too old. Print it again, or choose the page.';
 
   @override
   String get chartReadUnreadable =>
@@ -9789,7 +9811,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chartReadNoPrints =>
-      'No printed chart is saved on this phone yet. Share the chart first.';
+      'No printed chart is saved on this device yet. Share the chart first.';
 
   @override
   String chartReadSkipped(int count) {
@@ -9994,4 +10016,86 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingBrandMissingHint => 'Create your own set of markers';
+
+  @override
+  String get collectionChartFormat => 'Format';
+
+  @override
+  String get collectionChartDetailed => 'Detailed';
+
+  @override
+  String get collectionChartOneSheet => 'One sheet';
+
+  @override
+  String get collectionChartPaper => 'Paper';
+
+  @override
+  String get collectionChartAllBrands => 'All my brands';
+
+  @override
+  String collectionChartSheetHint(String paper) {
+    return 'Print at actual size on $paper, landscape.';
+  }
+
+  @override
+  String get collectionChartDetailedHint =>
+      'Print at actual size on A4, portrait.';
+
+  @override
+  String get chartSheetTitle => 'My markers';
+
+  @override
+  String chartSheetColours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colours',
+      one: '1 colour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartSheetBrandPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String chartSheetNoMark(String brand) {
+    return 'no mark: $brand';
+  }
+
+  @override
+  String get chartSheetSpare =>
+      'Cells without a code are for the ones you add.';
+
+  @override
+  String get chartSheetFamilyPinks => 'Pinks';
+
+  @override
+  String get chartSheetFamilyReds => 'Reds';
+
+  @override
+  String get chartSheetFamilyOranges => 'Oranges';
+
+  @override
+  String get chartSheetFamilyBrowns => 'Browns';
+
+  @override
+  String get chartSheetFamilyYellows => 'Yellows';
+
+  @override
+  String get chartSheetFamilyGreens => 'Greens';
+
+  @override
+  String get chartSheetFamilyTurquoises => 'Turquoises';
+
+  @override
+  String get chartSheetFamilyBlues => 'Blues';
+
+  @override
+  String get chartSheetFamilyViolets => 'Violets';
+
+  @override
+  String get chartSheetFamilyGreys => 'Greys';
 }

@@ -337,25 +337,62 @@ void main() {
       expect(h.catalog.markers.containsKey('006'), isFalse);
     });
 
-    testWidgets('a repeated line is counted in the header', (tester) async {
+    testWidgets('only unread lines count as not read', (tester) async {
       await openPaste(tester, _twoSets(), setId: 'sbox00001');
-      await check(tester, '006 Black\n006 Black\n3572 Incarnadine Pink');
-      // One new, one already yours, and the repeated line is not lost.
+      await check(
+        tester,
+        '006 Black\n006 Black\n3572 Incarnadine Pink\nBAD/CODE',
+      );
       expect(find.text(l10n.importSummary(1, 1, 1)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('import-see-all')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.importStatusRepeated), findsOneWidget);
     });
 
-    testWidgets('the notice says what the import really did', (tester) async {
+    testWidgets('an identical paste cannot be applied', (tester) async {
+      await openPaste(tester, _twoSets(), setId: 'sbox00001');
+      await check(tester, '3572 Incarnadine Pink\n193 Red');
+      expect(pressable(tester, 'import-apply'), isFalse);
+    });
+
+    testWidgets('the notice counts new and updated markers separately', (
+      tester,
+    ) async {
       final CustomHarness h = await openPaste(
         tester,
         _twoSets(),
         setId: 'sbox00001',
       );
-      // Nothing joins the set (its codes are in it) but one name changes.
-      await check(tester, '3572 Pinker\n193 Red');
+      await check(tester, '006 Black #1a1b1c\n3572 Pinker\n193 Red #112233');
+      await tester.tap(find.byKey(const ValueKey<String>('import-use-shared')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
       await tester.pumpAndSettle();
-      expect(h.catalog.setById('sbox00001')!.codes, hasLength(3));
-      expect(find.text(l10n.importAdded(1)), findsOneWidget);
+      expect(h.catalog.markers['006']?.hex, '1a1b1c');
+      expect(h.catalog.markers['3572']?.name, 'Pinker');
+      expect(h.catalog.markers['193']?.hex, '112233');
+      expect(
+        find.text('${l10n.importAdded(1)}\n2 markers updated'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.paletteUndoButton));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(h.catalog.setById('sbox00001')!.codes, <String>[
+        '3572',
+        '193',
+        '0',
+      ]);
+      expect(h.catalog.markers.containsKey('006'), isFalse);
+      expect(h.catalog.markers['3572']?.name, 'Incarnadine Pink');
+      expect(h.catalog.markers['193']?.hex, 'cc2222');
+      expect(
+        h.scope.settings.settings.extraMarkerIds,
+        isNot(contains('custom:006')),
+      );
     });
 
     testWidgets('a pasted list into a new set opens its page', (tester) async {
@@ -428,19 +465,17 @@ void main() {
         find.byKey(const ValueKey<String>('import-use-shared')),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
-      await tester.pumpAndSettle();
+      expect(pressable(tester, 'import-apply'), isFalse);
       expect(h.catalog.markers['3572']?.hex, 'e8a0a8');
 
-      // Again, taking the shared colours.
-      await tester.tap(find.byKey(const ValueKey<String>('launch')));
-      await tester.pumpAndSettle();
-      await check(tester, '3572 Incarnadine Pink #112233');
+      // Taking the shared colour makes the update actionable.
       await tester.tap(find.byKey(const ValueKey<String>('import-use-shared')));
       await tester.pump();
+      expect(pressable(tester, 'import-apply'), isTrue);
       await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
       await tester.pumpAndSettle();
       expect(h.catalog.markers['3572']?.hex, '112233');
+      expect(find.text('1 marker updated'), findsOneWidget);
     });
 
     testWidgets('"I own these markers" is ticked; unticked, nothing is owned', (

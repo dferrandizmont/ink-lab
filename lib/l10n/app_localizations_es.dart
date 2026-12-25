@@ -7332,7 +7332,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get toolsBlendsPhotoTitle => 'Foto del resultado';
 
   @override
-  String get toolsBlendsPhotoHelp => 'Opcional. Se queda en este móvil.';
+  String get toolsBlendsPhotoHelp => 'Opcional. Se queda en este dispositivo.';
 
   @override
   String get toolsBlendsPhotoSemantic => 'Foto de la receta';
@@ -7348,7 +7348,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toolsBlendsDeleteBody =>
-      'La receta y su foto se quitarán de este móvil.';
+      'La receta y su foto se quitarán de este dispositivo.';
 
   @override
   String get toolsTransferExport => 'Exportar';
@@ -8054,7 +8054,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String diaryPhotosHelp(int count) {
-    return 'Hasta $count fotos. Se quedan en este móvil.';
+    return 'Hasta $count fotos. Se quedan en este dispositivo.';
   }
 
   @override
@@ -8088,7 +8088,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get diaryDeleteBody =>
-      'La entrada y sus fotos se borran de este móvil. No se puede deshacer.';
+      'La entrada y sus fotos se borran de este dispositivo. No se puede deshacer.';
 
   @override
   String get diaryDeleteConfirm => 'Borrar';
@@ -9084,7 +9084,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get paletteCustomLocal =>
-      'Creada en este móvil: tus rotuladores propios no se envían a la IA en línea.';
+      'Creada en este dispositivo: tus rotuladores propios no se envían a la IA en línea.';
 
   @override
   String get backupKeepsCustom =>
@@ -9350,6 +9350,28 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other: '$count rotuladores añadidos',
       one: '1 rotulador añadido',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Actualizar $count rotuladores',
+      one: 'Actualizar 1 rotulador',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rotuladores actualizados',
+      one: '1 rotulador actualizado',
     );
     return '$_temp0';
   }
@@ -9736,7 +9758,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chartReadUnknown =>
-      'Esta carta no se imprimió desde este móvil o es demasiado antigua. Vuelve a imprimirla o elige la página.';
+      'Esta carta no se imprimió desde este dispositivo o es demasiado antigua. Vuelve a imprimirla o elige la página.';
 
   @override
   String get chartReadUnreadable =>
@@ -9867,7 +9889,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chartReadNoPrints =>
-      'Aún no hay ninguna carta impresa guardada en este móvil. Comparte la carta primero.';
+      'Aún no hay ninguna carta impresa guardada en este dispositivo. Comparte la carta primero.';
 
   @override
   String chartReadSkipped(int count) {
@@ -10075,4 +10097,86 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingBrandMissingHint => 'Crea tu propio set de rotuladores';
+
+  @override
+  String get collectionChartFormat => 'Formato';
+
+  @override
+  String get collectionChartDetailed => 'Detallada';
+
+  @override
+  String get collectionChartOneSheet => 'Una hoja';
+
+  @override
+  String get collectionChartPaper => 'Papel';
+
+  @override
+  String get collectionChartAllBrands => 'Todas mis marcas';
+
+  @override
+  String collectionChartSheetHint(String paper) {
+    return 'Imprímela a tamaño real en $paper, en horizontal.';
+  }
+
+  @override
+  String get collectionChartDetailedHint =>
+      'Imprímela a tamaño real en A4, en vertical.';
+
+  @override
+  String get chartSheetTitle => 'Mis rotuladores';
+
+  @override
+  String chartSheetColours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colores',
+      one: '1 color',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartSheetBrandPair(String first, String second) {
+    return '$first y $second';
+  }
+
+  @override
+  String chartSheetNoMark(String brand) {
+    return 'sin símbolo: $brand';
+  }
+
+  @override
+  String get chartSheetSpare =>
+      'Las casillas sin código son para los que quieras añadir.';
+
+  @override
+  String get chartSheetFamilyPinks => 'Rosas';
+
+  @override
+  String get chartSheetFamilyReds => 'Rojos';
+
+  @override
+  String get chartSheetFamilyOranges => 'Naranjas';
+
+  @override
+  String get chartSheetFamilyBrowns => 'Marrones';
+
+  @override
+  String get chartSheetFamilyYellows => 'Amarillos';
+
+  @override
+  String get chartSheetFamilyGreens => 'Verdes';
+
+  @override
+  String get chartSheetFamilyTurquoises => 'Turquesas';
+
+  @override
+  String get chartSheetFamilyBlues => 'Azules';
+
+  @override
+  String get chartSheetFamilyViolets => 'Violetas';
+
+  @override
+  String get chartSheetFamilyGreys => 'Grises';
 }

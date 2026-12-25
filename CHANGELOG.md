@@ -10,6 +10,22 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.9.0 · 2026-12-25
+
+- My collection › Printable swatch chart: a new «One sheet» format puts every marker you own on one landscape PDF page (A4 or
+  A3), grouped by colour family, with the code above each cell. It can hold all your brands, each with its own small
+  symbol, and cells grow when you have fewer markers. Very large collections take more than one page.
+- Accessibility: the button rows and lists that choose one option (language, Settings, tools) can now be used with a
+  screen reader, and on iPhone and iPad they say which option is chosen.
+- My collection: «Mix my brands» names your custom markers in the language of the app, and leaving the page while a chart
+  is being prepared no longer opens the share menu over another screen.
+- Diary, blend recipes and Palette say «this device» instead of «this phone».
+- Custom markers: importing a list counts added and updated markers separately, does not count repeated lines as «not
+  read», and cannot be applied when it changes nothing.
+- Custom markers: going back from the marker editor with unsaved changes now asks before discarding them.
+- Reading a printed chart: the «colours saved» notice no longer covers «Read next page».
+- iPad: a marker's detail no longer opens over another tab after rotating, and «Fix white balance» is fully visible.
+
 ## 1.8.0 · 2026-12-18
 
 - Custom markers: create sets for brands outside Ink Lab, with a code, name and colour for each marker. Read colours from a photographed printed Ink Lab chart, tap swatches on any chart photo, or enter them one by one.

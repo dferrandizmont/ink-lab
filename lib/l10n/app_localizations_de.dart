@@ -7330,7 +7330,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolsBlendsPhotoTitle => 'Foto des Ergebnisses';
 
   @override
-  String get toolsBlendsPhotoHelp => 'Optional. Es bleibt auf diesem Handy.';
+  String get toolsBlendsPhotoHelp => 'Optional. Es bleibt auf diesem Gerät.';
 
   @override
   String get toolsBlendsPhotoSemantic => 'Foto des Rezepts';
@@ -7346,7 +7346,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get toolsBlendsDeleteBody =>
-      'Das Rezept und sein Foto werden von diesem Handy entfernt.';
+      'Das Rezept und sein Foto werden von diesem Gerät entfernt.';
 
   @override
   String get toolsTransferExport => 'Exportieren';
@@ -8054,7 +8054,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String diaryPhotosHelp(int count) {
-    return 'Bis zu $count Fotos. Sie bleiben auf diesem Handy.';
+    return 'Bis zu $count Fotos. Sie bleiben auf diesem Gerät.';
   }
 
   @override
@@ -8089,7 +8089,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diaryDeleteBody =>
-      'Der Eintrag und seine Fotos werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.';
+      'Der Eintrag und seine Fotos werden von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.';
 
   @override
   String get diaryDeleteConfirm => 'Löschen';
@@ -9353,6 +9353,28 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importUpdate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker aktualisieren',
+      one: '1 Marker aktualisieren',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Marker aktualisiert',
+      one: '1 Marker aktualisiert',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importNothing => 'In diesem Text wurden keine Marker gefunden.';
 
   @override
@@ -10071,4 +10093,85 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboardingBrandMissingHint => 'Leg dein eigenes Set an';
+
+  @override
+  String get collectionChartFormat => 'Format';
+
+  @override
+  String get collectionChartDetailed => 'Ausführlich';
+
+  @override
+  String get collectionChartOneSheet => 'Ein Blatt';
+
+  @override
+  String get collectionChartPaper => 'Papier';
+
+  @override
+  String get collectionChartAllBrands => 'Alle meine Marken';
+
+  @override
+  String collectionChartSheetHint(String paper) {
+    return 'In Originalgröße auf $paper im Querformat drucken.';
+  }
+
+  @override
+  String get collectionChartDetailedHint =>
+      'In Originalgröße auf A4 im Hochformat drucken.';
+
+  @override
+  String get chartSheetTitle => 'Meine Marker';
+
+  @override
+  String chartSheetColours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Farben',
+      one: '1 Farbe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartSheetBrandPair(String first, String second) {
+    return '$first und $second';
+  }
+
+  @override
+  String chartSheetNoMark(String brand) {
+    return 'ohne Zeichen: $brand';
+  }
+
+  @override
+  String get chartSheetSpare => 'Felder ohne Code sind für neue Marker.';
+
+  @override
+  String get chartSheetFamilyPinks => 'Rosa';
+
+  @override
+  String get chartSheetFamilyReds => 'Rot';
+
+  @override
+  String get chartSheetFamilyOranges => 'Orange';
+
+  @override
+  String get chartSheetFamilyBrowns => 'Braun';
+
+  @override
+  String get chartSheetFamilyYellows => 'Gelb';
+
+  @override
+  String get chartSheetFamilyGreens => 'Grün';
+
+  @override
+  String get chartSheetFamilyTurquoises => 'Türkis';
+
+  @override
+  String get chartSheetFamilyBlues => 'Blau';
+
+  @override
+  String get chartSheetFamilyViolets => 'Violett';
+
+  @override
+  String get chartSheetFamilyGreys => 'Grau';
 }

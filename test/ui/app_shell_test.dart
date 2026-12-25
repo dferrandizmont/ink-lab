@@ -17,9 +17,12 @@ import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/match_page.dart';
 import 'package:ink_lab/ui/pages/palette/palette_page.dart';
 import 'package:ink_lab/ui/pages/settings/settings_page.dart';
+import 'package:ink_lab/ui/pages/swatches/swatch_detail_sheet.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
 import 'package:ink_lab/ui/shell/app_shell.dart';
 import 'package:ink_lab/ui/theme/tokens.dart';
+import 'package:ink_lab/ui/widgets/color_swatch_tile.dart';
+import 'package:ink_lab/ui/widgets/ink_sheet.dart';
 import 'package:ink_lab/ui/widgets/page_header.dart';
 
 import '../support/l10n.dart';
@@ -114,6 +117,51 @@ void main() {
     await tester.tap(navItem('Swatches'));
     await tester.pumpAndSettle();
     expect(find.byKey(SwatchesPage.pageKey), findsOneWidget);
+  });
+
+  testWidgets('rotation only opens the swatch sheet on the Swatches tab', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    useEnglishDevice(tester);
+    await tester.pumpWidget(
+      AppScope.inMemory(
+        markers: MarkerRepository(
+          loadAsset: (String path) => File(path).readAsStringSync(),
+        ),
+        child: const InkLabApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.swatchesAllFilter));
+    await tester.pumpAndSettle();
+    final Finder tile = find.byType(ColorSwatchTile).first;
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    final String selected = tester
+        .widget<SwatchDetailSheet>(find.byType(SwatchDetailSheet))
+        .color
+        .colorId;
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(960, 1280);
+    await tester.pumpAndSettle();
+    expect(find.byKey(SettingsPage.pageKey), findsOneWidget);
+    expect(find.byType(InkSheet), findsNothing);
+
+    await tester.tap(find.text('Swatches'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InkSheet), findsOneWidget);
+    expect(
+      tester
+          .widget<SwatchDetailSheet>(find.byType(SwatchDetailSheet))
+          .color
+          .colorId,
+      selected,
+    );
   });
 
   group('system Back', () {

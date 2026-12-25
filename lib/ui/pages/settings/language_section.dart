@@ -6,6 +6,7 @@ import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/choice_semantics.dart';
 import '../../widgets/ink_sheet.dart';
 import '../../widgets/section_card.dart';
 
@@ -137,12 +138,10 @@ class _LanguageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      button: true,
-      excludeSemantics: true,
+    return ChoiceSemantics(
       label: label,
+      selected: selected,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ink_lab/ui/share/share_sink.dart';
@@ -49,7 +50,35 @@ class FakeShareSink implements ShareSink {
     sharedMimeTypes.add(mimeType);
     subjects.add(subject);
   }
+
+  /// One entry per [shareFile] call.
+  final List<({String name, String mimeType, Uint8List bytes})> sharedFiles =
+      <({String name, String mimeType, Uint8List bytes})>[];
+
+  @override
+  Future<void> shareFile(
+    Uint8List bytes, {
+    required String name,
+    required String mimeType,
+    String? subject,
+  }) async {
+    if (fail) throw StateError('no share sheet');
+    sharedFiles.add((name: name, mimeType: mimeType, bytes: bytes));
+    subjects.add(subject);
+  }
 }
+
+/// The page sizes of a PDF in whole millimetres.
+List<({int width, int height})> pdfPages(Uint8List bytes) =>
+    <({int width, int height})>[
+      for (final RegExpMatch m in RegExp(
+        r'/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]',
+      ).allMatches(latin1.decode(bytes)))
+        (
+          width: (double.parse(m[1]!) * 25.4 / 72).round(),
+          height: (double.parse(m[2]!) * 25.4 / 72).round(),
+        ),
+    ];
 
 /// Width and height of a PNG, read from its IHDR chunk; `null` if [bytes] is
 /// not a PNG.

@@ -109,6 +109,37 @@ Future<void> _pickPhoto(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'a photo opens with white balance fully visible on a wide tablet',
+    (tester) async {
+      await _open(
+        tester,
+        size: const Size(1180, 820),
+        picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+        decoder: fixedDecoder(_paperAndInk()),
+      );
+      await _pickPhoto(tester);
+      final Finder whiteBalance = find.byKey(
+        const ValueKey<String>('white-balance-start'),
+      );
+      final Finder page = find.byKey(const ValueKey<String>('own-color-page'));
+      expect(
+        tester.getRect(page).contains(tester.getTopLeft(whiteBalance)),
+        isTrue,
+      );
+      expect(
+        tester.getBottomLeft(whiteBalance).dy,
+        lessThanOrEqualTo(tester.getBottomLeft(page).dy),
+      );
+      await tester.tap(whiteBalance);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('white-balance-cancel')),
+        findsOneWidget,
+      );
+    },
+  );
+
   for (final locale in testSupportedLocales) {
     testWidgets('hint space follows sampling state (${locale.languageCode})', (
       tester,

@@ -102,6 +102,10 @@ void main() {
     expect(find.text(l10n.chartReadSaved(ticked)), findsOneWidget);
     // One page of two saved: the next one is offered.
     expect(byKey('chart-review-next'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byType(SnackBar)).dy,
+      lessThanOrEqualTo(tester.getTopLeft(byKey('chart-review-next')).dy),
+    );
 
     await tester.tap(find.text(l10n.paletteUndoButton));
     await tester.pumpAndSettle();

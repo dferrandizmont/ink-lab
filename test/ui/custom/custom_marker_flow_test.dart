@@ -213,6 +213,33 @@ void main() {
   });
 
   group('the colour page of a custom marker', () {
+    testWidgets('Back asks before discarding a colour chosen in the editor', (
+      tester,
+    ) async {
+      final CustomHarness h = await _open(tester, code: 'K2');
+      await tester.tap(find.byKey(_k('custom-colour-row')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_k('own-color-hex')), 'E8A0A8');
+      await tester.pump();
+      await tester.tap(find.byKey(_k('own-color-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('#E8A0A8'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diaryDiscardTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.diaryKeepEditing));
+      await tester.pumpAndSettle();
+      expect(find.text('#E8A0A8'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diaryDiscardConfirm));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomMarkerPage), findsNothing);
+      expect(h.catalog.markers['K2']!.hex, 'ccaa00');
+    });
+
     testWidgets('a hex typed comes back as typed, a sample as photo', (
       tester,
     ) async {

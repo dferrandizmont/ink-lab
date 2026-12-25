@@ -100,6 +100,13 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
     );
   }
 
+  int _updateCount(CustomImportPreview preview) => preview.rows
+      .where(
+        (CustomImportRow row) =>
+            row.updatesExisting(useSharedColors: _useShared),
+      )
+      .length;
+
   Future<void> _apply() async {
     if (_busy) return;
     final AppScope scope = AppScope.of(context);
@@ -109,6 +116,7 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
     final CustomImportPreview preview = _preview(
       scope.customRepository.snapshot,
     );
+    if (preview.addCount == 0 && (_isNew || _updateCount(preview) == 0)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -138,10 +146,19 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
               ),
             )
           : null;
+      // The same count as the button: what joined the set. A marker that also
+      // changed counts once.
+      final Set<String> added = applied.result.addedCodes.toSet();
+      final int updated = applied.result.previous.keys
+          .where((String code) => !added.contains(code))
+          .length;
       showCustomUndoNotice(
         messenger,
         scope.customService,
-        message: l10n.importAdded(_changedCount(applied.result)),
+        message: <String>[
+          if (added.isNotEmpty) l10n.importAdded(added.length),
+          if (updated > 0) l10n.importUpdated(updated),
+        ].join('\n'),
         undoLabel: l10n.paletteUndoButton,
         undo: applied.undo,
       );
@@ -154,15 +171,6 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
       });
     }
   }
-
-  /// What the import really did, from its result: markers that joined the
-  /// set, were created, or took a colour or name. Not the preview's lines: a
-  /// marker already in the set that nothing touched is not "added".
-  static int _changedCount(CustomImportResult result) => <String>{
-    ...result.addedCodes,
-    ...result.createdCodes,
-    ...result.previous.keys,
-  }.length;
 
   @override
   Widget build(BuildContext context) {
@@ -184,12 +192,12 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
     final CustomImportPreview preview = _preview(catalog);
     final bool nameOk = !_isNew || isValidCustomSetName(_name.text.trim());
     final bool nothing = preview.rows.isEmpty;
+    final int updateCount = _updateCount(preview);
     final bool canApply =
         !_busy &&
         nameOk &&
         !preview.setLimitReached &&
-        preview.fitCount > 0 &&
-        (_isNew ? preview.addCount > 0 : true);
+        (preview.addCount > 0 || (!_isNew && updateCount > 0));
     final MapEntry<String, int>? shared = _largestShared(preview);
     final String? sharedSetName = shared == null
         ? null
@@ -258,9 +266,7 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
                   : l10n.importSummary(
                       preview.newCount,
                       preview.yoursCount,
-                      // A repeated line is not read either: the counts add
-                      // up to the lines of the list.
-                      preview.failedCount + preview.repeatedCount,
+                      preview.failedCount,
                     ),
               key: const ValueKey<String>('import-summary'),
               style: AppTypography.body.copyWith(color: ink.fg),
@@ -323,6 +329,8 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
             key: const ValueKey<String>('import-apply'),
             label: _isNew
                 ? l10n.importNewSet(preview.addCount)
+                : preview.addCount == 0 && updateCount > 0
+                ? l10n.importUpdate(updateCount)
                 : l10n.importAdd(preview.addCount),
             expand: true,
             loading: _busy,

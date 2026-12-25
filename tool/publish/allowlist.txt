@@ -330,6 +330,7 @@ lib/core/set_sharing/shared_set.dart
 lib/core/shopping_list.dart
 lib/core/swatch_card_location.dart
 lib/core/swatch_chart_layout.dart
+lib/core/compact_chart_layout.dart
 lib/data/ai_settings.dart
 lib/data/ai_settings_repository.dart
 lib/data/app_settings_repository.dart
@@ -415,6 +416,8 @@ lib/ui/share/set_qr_zxing.dart
 lib/ui/share/share_actions.dart
 lib/ui/share/share_sink.dart
 lib/ui/share/swatch_chart_renderer.dart
+lib/ui/share/compact_chart_renderer.dart
+lib/ui/share/image_pdf.dart
 lib/ui/shell/app_shell.dart
 lib/ui/theme/app_colors.dart
 lib/ui/theme/app_shapes.dart
@@ -431,6 +434,7 @@ lib/ui/widgets/ink_disclosure.dart
 lib/ui/widgets/ink_header_page.dart
 lib/ui/widgets/ink_overflow_menu.dart
 lib/ui/widgets/ink_search_field.dart
+lib/ui/widgets/choice_semantics.dart
 lib/ui/widgets/ink_segmented.dart
 lib/ui/widgets/ink_sheet.dart
 lib/ui/widgets/ink_switch.dart
@@ -491,6 +495,9 @@ test/core/set_sharing/set_qr_capacity_test.dart
 test/core/set_sharing/set_qr_payload_test.dart
 test/core/set_sharing/set_text_format_test.dart
 test/core/swatch_chart_layout_test.dart
+test/core/compact_chart_layout_test.dart
+test/ui/share/compact_chart_card_test.dart
+test/ui/share/compact_chart_share_test.dart
 test/data/ai_settings_repository_test.dart
 test/data/app_settings_repository_test.dart
 test/data/backup_archive_test.dart
@@ -539,6 +546,7 @@ test/ui/custom/share/set_qr_flows_test.dart
 test/ui/custom/share/set_share_flows_test.dart
 test/ui/custom/share/set_share_support.dart
 test/ui/dialog_width_test.dart
+test/ui/choice_semantics_test.dart
 test/ui/foundation_widgets_test.dart
 test/ui/ideas/ideas_favorites_test.dart
 test/ui/ideas/ideas_page_test.dart

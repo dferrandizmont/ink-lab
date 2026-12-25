@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,6 +18,7 @@ import '../../widgets/ink_sheet.dart';
 import '../../widgets/section_card.dart';
 import '../match/image_picker_service.dart';
 import '../match/color_sampling.dart' show PhotoDecoder;
+import '../settings/dialogs.dart';
 import '../settings/settings_widgets.dart';
 import '../swatches/own_color_page.dart';
 import 'custom_delete.dart';
@@ -90,6 +92,8 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
   bool _blender = false;
   bool _blenderTouched = false;
   Set<String> _sets = <String>{};
+  late final CustomMarker? _initialMarker;
+  late final Set<String> _initialSets;
 
   /// Whether the code is held by history or favourites (Q2); known for an
   /// existing marker once the inventory has been read.
@@ -143,20 +147,18 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
     final AppScope scope = AppScope.of(context);
     final CustomCatalog catalog = scope.customRepository.snapshot;
     final String? code = widget.code;
-    if (code == null) {
-      _sets = <String>{?widget.setId ?? catalog.sets.firstOrNull?.id};
-      return;
-    }
-    final CustomMarker? marker = catalog.markers[code];
-    if (marker == null) return;
+    final CustomMarker? marker = _initialMarker = catalog.markers[code];
+    _initialSets = _sets = code == null
+        ? <String>{?widget.setId ?? catalog.sets.firstOrNull?.id}
+        : <String>{
+            for (final CustomMarkerSet s in catalog.setsHolding(code)) s.id,
+          };
+    if (code == null || marker == null) return;
     _name.text = marker.name;
     _hex = marker.hex;
     _source = marker.source;
     _blender = marker.blender;
     _blenderTouched = true;
-    _sets = <String>{
-      for (final CustomMarkerSet s in catalog.setsHolding(code)) s.id,
-    };
     scope.customService.usageOf(<String>[code]).then((CustomUsage usage) {
       if (!mounted) return;
       setState(() {
@@ -175,6 +177,31 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
           name: _name.text.trim(),
           hex: _hex,
         );
+
+  bool get _hasUnsavedChanges {
+    final CustomMarker? marker = _initialMarker;
+    final bool blender = _blenderNow();
+    final String? hex = blender ? 'ffffff' : _hex;
+    return _rawCode.toUpperCase() != (widget.code ?? '') ||
+        _name.text.trim() != (marker?.name ?? '') ||
+        blender != (marker?.blender ?? false) ||
+        hex != marker?.hex ||
+        (!blender && _source != marker?.source) ||
+        !setEquals(_sets, _initialSets);
+  }
+
+  Future<void> _confirmDiscard(BuildContext context) async {
+    final NavigatorState navigator = Navigator.of(context);
+    final AppLocalizations l10n = context.l10n;
+    final bool discard = await confirmAction(
+      context,
+      title: l10n.diaryDiscardTitle,
+      body: l10n.diaryDiscardBody,
+      confirmLabel: l10n.diaryDiscardConfirm,
+      cancelLabel: l10n.diaryKeepEditing,
+    );
+    if (discard && mounted && !_busy) navigator.pop();
+  }
 
   /// What is wrong with the code in the field, if anything.
   _CodeIssue _issue(CustomCatalog catalog) {
@@ -378,7 +405,13 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
           }
           return const Scaffold(body: SizedBox.shrink());
         }
-        return _scaffold(context, catalog);
+        return PopScope<Object?>(
+          canPop: !_busy && !_hasUnsavedChanges,
+          onPopInvokedWithResult: (bool didPop, Object? result) async {
+            if (!didPop && !_busy) await _confirmDiscard(context);
+          },
+          child: _scaffold(context, catalog),
+        );
       },
     );
   }

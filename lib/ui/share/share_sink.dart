@@ -33,6 +33,15 @@ abstract interface class ShareSink {
     String? subject,
     String mimeType = 'text/plain',
   });
+
+  /// Opens the share sheet with a file called [name] of media type [mimeType];
+  /// completes when it closes.
+  Future<void> shareFile(
+    Uint8List bytes, {
+    required String name,
+    required String mimeType,
+    String? subject,
+  });
 }
 
 /// The system share sheet, through `share_plus`. The images are handed over as
@@ -80,16 +89,23 @@ final class SystemShareSink implements ShareSink {
     required String name,
     String? subject,
     String mimeType = 'text/plain',
+  }) => shareFile(
+    Uint8List.fromList(utf8.encode(text)),
+    name: name,
+    mimeType: mimeType,
+    subject: subject,
+  );
+
+  @override
+  Future<void> shareFile(
+    Uint8List bytes, {
+    required String name,
+    required String mimeType,
+    String? subject,
   }) async {
     await SharePlus.instance.share(
       ShareParams(
-        files: <XFile>[
-          XFile.fromData(
-            Uint8List.fromList(utf8.encode(text)),
-            mimeType: mimeType,
-            name: name,
-          ),
-        ],
+        files: <XFile>[XFile.fromData(bytes, mimeType: mimeType, name: name)],
         fileNameOverrides: <String>[name],
         subject: subject,
         sharePositionOrigin: systemShareOrigin(),

@@ -7342,7 +7342,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get toolsBlendsPhotoTitle => 'Foto del risultato';
 
   @override
-  String get toolsBlendsPhotoHelp => 'Facoltativa. Resta su questo telefono.';
+  String get toolsBlendsPhotoHelp =>
+      'Facoltativa. Resta su questo dispositivo.';
 
   @override
   String get toolsBlendsPhotoSemantic => 'Foto della ricetta';
@@ -7358,7 +7359,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get toolsBlendsDeleteBody =>
-      'La ricetta e la sua foto saranno rimosse da questo telefono.';
+      'La ricetta e la sua foto saranno rimosse da questo dispositivo.';
 
   @override
   String get toolsTransferExport => 'Esporta';
@@ -8066,7 +8067,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String diaryPhotosHelp(int count) {
-    return 'Fino a $count foto. Restano su questo telefono.';
+    return 'Fino a $count foto. Restano su questo dispositivo.';
   }
 
   @override
@@ -8100,7 +8101,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get diaryDeleteBody =>
-      'La voce e le sue foto vengono rimosse da questo telefono. Questa azione non si può annullare.';
+      'La voce e le sue foto vengono rimosse da questo dispositivo. Questa azione non si può annullare.';
 
   @override
   String get diaryDeleteConfirm => 'Elimina';
@@ -9098,7 +9099,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get paletteCustomLocal =>
-      'Creata su questo telefono: i pennarelli personali non vengono inviati all’IA online.';
+      'Creata su questo dispositivo: i pennarelli personali non vengono inviati all’IA online.';
 
   @override
   String get backupKeepsCustom =>
@@ -9364,6 +9365,28 @@ class AppLocalizationsIt extends AppLocalizations {
       locale: localeName,
       other: '$count pennarelli aggiunti',
       one: '1 pennarello aggiunto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aggiorna $count pennarelli',
+      one: 'Aggiorna 1 pennarello',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importUpdated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pennarelli aggiornati',
+      one: '1 pennarello aggiornato',
     );
     return '$_temp0';
   }
@@ -9750,7 +9773,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chartReadUnknown =>
-      'Questa cartella colori non è stata stampata da questo telefono o è troppo vecchia. Ristampala o scegli la pagina.';
+      'Questa cartella colori non è stata stampata da questo dispositivo o è troppo vecchia. Ristampala o scegli la pagina.';
 
   @override
   String get chartReadUnreadable =>
@@ -9881,7 +9904,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chartReadNoPrints =>
-      'Su questo telefono non è ancora salvata nessuna cartella colori stampata. Condividi prima la cartella colori.';
+      'Su questo dispositivo non è ancora salvata nessuna cartella colori stampata. Condividi prima la cartella colori.';
 
   @override
   String chartReadSkipped(int count) {
@@ -10088,4 +10111,86 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get onboardingBrandMissingHint => 'Crea il tuo set di pennarelli';
+
+  @override
+  String get collectionChartFormat => 'Formato';
+
+  @override
+  String get collectionChartDetailed => 'Dettagliata';
+
+  @override
+  String get collectionChartOneSheet => 'Un foglio';
+
+  @override
+  String get collectionChartPaper => 'Carta';
+
+  @override
+  String get collectionChartAllBrands => 'Tutte le mie marche';
+
+  @override
+  String collectionChartSheetHint(String paper) {
+    return 'Stampala a grandezza reale su $paper, in orizzontale.';
+  }
+
+  @override
+  String get collectionChartDetailedHint =>
+      'Stampala a grandezza reale su A4, in verticale.';
+
+  @override
+  String get chartSheetTitle => 'I miei pennarelli';
+
+  @override
+  String chartSheetColours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colori',
+      one: '1 colore',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chartSheetBrandPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String chartSheetNoMark(String brand) {
+    return 'senza simbolo: $brand';
+  }
+
+  @override
+  String get chartSheetSpare =>
+      'Le caselle senza codice sono per quelli che aggiungerai.';
+
+  @override
+  String get chartSheetFamilyPinks => 'Rosa';
+
+  @override
+  String get chartSheetFamilyReds => 'Rossi';
+
+  @override
+  String get chartSheetFamilyOranges => 'Arancioni';
+
+  @override
+  String get chartSheetFamilyBrowns => 'Marroni';
+
+  @override
+  String get chartSheetFamilyYellows => 'Gialli';
+
+  @override
+  String get chartSheetFamilyGreens => 'Verdi';
+
+  @override
+  String get chartSheetFamilyTurquoises => 'Turchesi';
+
+  @override
+  String get chartSheetFamilyBlues => 'Blu';
+
+  @override
+  String get chartSheetFamilyViolets => 'Viola';
+
+  @override
+  String get chartSheetFamilyGreys => 'Grigi';
 }

@@ -91,6 +91,35 @@ void main() {
     expect(three.style?.color, InkColors.dark.onAction);
   });
 
+  testWidgets('a screen reader can choose a segment', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    int size = 4;
+    Widget control({required bool enabled}) => StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          InkSegmented<int>(
+            selected: size,
+            onChanged: enabled ? (int v) => setState(() => size = v) : null,
+            segments: const <InkSegment<int>>[
+              InkSegment<int>(value: 3, label: '3'),
+              InkSegment<int>(value: 4, label: '4'),
+            ],
+          ),
+    );
+    await pumpIn(tester, control(enabled: true));
+    tester.semantics.tap(find.semantics.byLabel('3'));
+    await tester.pumpAndSettle();
+    expect(size, 3);
+
+    await pumpIn(tester, control(enabled: false));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('4')),
+      isNot(isSemantics(hasTapAction: true)),
+    );
+    handle.dispose();
+  });
+
   testWidgets('switch toggles and buttons are 44 high pills', (
     WidgetTester tester,
   ) async {

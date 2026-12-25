@@ -13,6 +13,7 @@ import '../pages/collection/collection_summary.dart';
 import '../pages/collection/owned_brands.dart';
 import '../theme/app_typography.dart';
 import '../theme/tokens.dart';
+import 'choice_semantics.dart';
 import 'ink_search_field.dart';
 import 'section_card.dart';
 
@@ -470,72 +471,78 @@ class _BrandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    return Semantics(
-      inMutuallyExclusiveGroup: !action,
-      checked: action ? null : selected,
-      button: true,
-      excludeSemantics: true,
-      label: '$label, $line',
-      onTap: onTap,
-      child: Material(
-        color: selected ? ink.pale : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: InkGeometry.rowTall),
-            child: Padding(
-              padding: InkSpacing.card,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          label,
-                          // A brand's name is one word or two; the action
-                          // row is a sentence, which may take two lines in a
-                          // long language at a large text size.
-                          maxLines: action ? 2 : 1,
-                          softWrap: action,
-                          style: AppTypography.body.copyWith(color: ink.fg),
-                        ),
-                        Text(
-                          line,
-                          style: AppTypography.secondary.copyWith(
+    final String spoken = '$label, $line';
+    final Widget row = Material(
+      color: selected ? ink.pale : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: InkGeometry.rowTall),
+          child: Padding(
+            padding: InkSpacing.card,
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        label,
+                        // A brand's name is one word or two; the action
+                        // row is a sentence, which may take two lines in a
+                        // long language at a large text size.
+                        maxLines: action ? 2 : 1,
+                        softWrap: action,
+                        style: AppTypography.body.copyWith(color: ink.fg),
+                      ),
+                      Text(
+                        line,
+                        style: AppTypography.secondary.copyWith(color: ink.fg2),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: InkSpacing.s12),
+                SizedBox.square(
+                  dimension: InkGeometry.mediumIcon,
+                  child: action
+                      // The size of the chevron of the other navigation
+                      // rows, centred in the slot of the tick.
+                      ? Center(
+                          child: InkIcon(
+                            InkIcons.chevronRight,
+                            size: InkGeometry.smallIcon,
                             color: ink.fg2,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: InkSpacing.s12),
-                  SizedBox.square(
-                    dimension: InkGeometry.mediumIcon,
-                    child: action
-                        // The size of the chevron of the other navigation
-                        // rows, centred in the slot of the tick.
-                        ? Center(
-                            child: InkIcon(
-                              InkIcons.chevronRight,
-                              size: InkGeometry.smallIcon,
-                              color: ink.fg2,
-                            ),
-                          )
-                        : selected
-                        ? InkIcon(
-                            InkIcons.check,
-                            size: InkGeometry.mediumIcon,
-                            color: ink.action,
-                          )
-                        : null,
-                  ),
-                ],
-              ),
+                        )
+                      : selected
+                      ? InkIcon(
+                          InkIcons.check,
+                          size: InkGeometry.mediumIcon,
+                          color: ink.action,
+                        )
+                      : null,
+                ),
+              ],
             ),
           ),
         ),
       ),
+    );
+    if (action) {
+      return Semantics(
+        button: true,
+        excludeSemantics: true,
+        label: spoken,
+        onTap: onTap,
+        child: row,
+      );
+    }
+    return ChoiceSemantics(
+      label: spoken,
+      selected: selected,
+      onTap: onTap,
+      child: row,
     );
   }
 }

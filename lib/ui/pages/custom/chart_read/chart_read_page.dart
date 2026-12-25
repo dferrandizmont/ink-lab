@@ -483,6 +483,9 @@ class _ChartReadPageState extends State<ChartReadPage> {
       },
       child: Scaffold(
         appBar: AppBar(title: CustomBarTitle(title)),
+        bottomNavigationBar: _stage == _Stage.review && review != null
+            ? _reviewBar(context, l10n, review)
+            : null,
         body: SafeArea(
           top: false,
           child: switch (_stage) {
@@ -911,16 +914,6 @@ class _ChartReadPageState extends State<ChartReadPage> {
             children: <Widget>[notes, filter],
           ),
         );
-        final Widget actions = _reviewActions(l10n, review);
-        final Widget pinned = Padding(
-          padding: EdgeInsets.fromLTRB(
-            InkSpacing.gutter,
-            InkSpacing.s8,
-            InkSpacing.gutter,
-            math.max(InkSpacing.s16, InkSpacing.pageBottomOf(context)),
-          ),
-          child: actions,
-        );
         if (InkLayout.isSplit(MediaQuery.sizeOf(context))) {
           return Row(
             key: ChartReadPage.pageKey,
@@ -935,7 +928,6 @@ class _ChartReadPageState extends State<ChartReadPage> {
                     const SizedBox(height: InkSpacing.gutter),
                     head,
                     Expanded(child: list),
-                    pinned,
                   ],
                 ),
               ),
@@ -953,10 +945,39 @@ class _ChartReadPageState extends State<ChartReadPage> {
             ),
             head,
             Expanded(child: list),
-            pinned,
           ],
         );
       },
+    );
+  }
+
+  Widget _reviewBar(
+    BuildContext context,
+    AppLocalizations l10n,
+    ChartReview review,
+  ) {
+    final Widget actions = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        InkSpacing.gutter,
+        InkSpacing.s8,
+        InkSpacing.gutter,
+        InkSpacing.pageBottom,
+      ),
+      child: ListenableBuilder(
+        listenable: review,
+        builder: (BuildContext context, Widget? child) =>
+            _reviewActions(l10n, review),
+      ),
+    );
+    return SafeArea(
+      top: false,
+      child: InkLayout.isSplit(MediaQuery.sizeOf(context))
+          ? Align(
+              alignment: Alignment.centerRight,
+              heightFactor: 1,
+              child: SizedBox(width: InkGeometry.sidePanel, child: actions),
+            )
+          : actions,
     );
   }
 

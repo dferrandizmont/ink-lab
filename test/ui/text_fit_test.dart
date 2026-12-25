@@ -2890,6 +2890,29 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           find.byKey(const ValueKey<String>('collection-chart-colour')),
         );
         _check(tester, 'chart card, catalogue colour on');
+        // The one-sheet format, both papers, with and without a second brand.
+        await _tap(tester, find.text(env.t.collectionChartOneSheet));
+        _check(tester, 'chart card, one sheet');
+        await _tap(tester, find.text('A3'));
+        _check(tester, 'chart card, one sheet A3');
+        final Set<String> extras = scope.settings.settings.extraMarkerIds;
+        await scope.settings.setOwnedMarkerCodes(<String>{
+          ...extras,
+          'decotime:01',
+        });
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        _check(tester, 'chart card, two brands');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('collection-chart-brands')),
+        );
+        _check(tester, 'chart card, one brand of two');
+        await _tap(tester, find.text(env.t.collectionChartDetailed));
+        _check(tester, 'chart card, detailed with two brands');
+        await scope.settings.setOwnedMarkerCodes(extras);
+        await tester.pumpAndSettle();
         await scope.settings.setBrand(MarkerBrand.decoTime);
         await tester.pumpAndSettle();
         await tester.ensureVisible(card);

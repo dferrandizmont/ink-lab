@@ -141,6 +141,13 @@ final class CustomImportRow {
   /// Whether a non-blank incoming name replaces yours.
   bool get renames =>
       existing != null && name.isNotEmpty && name != existing!.name;
+
+  /// Whether this row changes a marker that already exists.
+  bool updatesExisting({required bool useSharedColors}) => switch (status) {
+    CustomImportStatus.getsColor || CustomImportStatus.updatesName => true,
+    CustomImportStatus.differentColor => useSharedColors,
+    _ => false,
+  };
 }
 
 /// What an import would do, computed against one catalogue snapshot.
@@ -475,7 +482,7 @@ final class CustomImportResult {
   /// The set the markers went into (new or existing).
   final String targetSetId;
 
-  /// Codes added to the target set, in order ("64 markers added").
+  /// Codes that joined the target set, in order.
   final List<String> addedCodes;
 
   /// Codes of the markers the import created.
@@ -542,11 +549,11 @@ CustomImportResult applyCustomImport(
       );
       created.add(code);
       if (preview.ownNew && hex != null) owned.add(code);
-    } else {
+    } else if (row.updatesExisting(useSharedColors: useSharedColors)) {
       CustomMarker next = existing;
       final bool recolor =
           row.status == CustomImportStatus.getsColor ||
-          (row.status == CustomImportStatus.differentColor && useSharedColors);
+          row.status == CustomImportStatus.differentColor;
       if (recolor) {
         final CustomColoring coloring = colorCustomMarker(
           next,
@@ -558,11 +565,7 @@ CustomImportResult applyCustomImport(
         next = coloring.marker;
         if (coloring.takesOwnership) owned.add(code);
       }
-      // A different colour kept as yours keeps your name too: the row only
-      // shows "Different colour", so nothing else changes behind it.
-      final bool keepsYours =
-          row.status == CustomImportStatus.differentColor && !useSharedColors;
-      if (row.renames && !keepsYours) {
+      if (row.renames) {
         next = next.copyWith(name: row.name, updatedAtEpochMs: nowEpochMs);
       }
       if (!identical(next, existing)) {

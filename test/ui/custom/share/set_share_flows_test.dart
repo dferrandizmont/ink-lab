@@ -473,30 +473,44 @@ void main() {
       expect(h.catalog.markers['N2']!.ownPending, isFalse);
     });
 
-    testWidgets('an export, imported again, is the same set', (tester) async {
-      final FakeShareSink sink = FakeShareSink();
-      final FakeSetFileIo io = FakeSetFileIo();
-      final CustomHarness h = await _openSets(tester, io: io, sink: sink);
-      await tester.tap(find.byKey(_k('custom-set-sbox00001')));
-      await tester.pumpAndSettle();
-      await _openMenuItem(tester, 'custom-set-share');
-      await tester.tap(find.byKey(_k('share-as-file')));
-      await _settle(tester);
-      io.offerText(sink.sharedTexts.single.text);
-      // Back to the sets sheet's page: pop the set page, reopen the entry.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(_k('launch')));
-      await tester.pumpAndSettle();
-      await _importFile(tester);
-      // Every code is yours already, with the same colour or none.
-      expect(find.text(l10n.importSummary(0, 4, 0)), findsOneWidget);
-      expect(
-        find.text(l10n.importSharedNotice(4, 'Ohuhu Amazon 80')),
-        findsOneWidget,
-      );
-      expect(h.catalog.sets, hasLength(3));
-    });
+    testWidgets(
+      'reimporting an export creates a suffixed set with the same markers',
+      (tester) async {
+        final FakeShareSink sink = FakeShareSink();
+        final FakeSetFileIo io = FakeSetFileIo();
+        final CustomHarness h = await _openSets(tester, io: io, sink: sink);
+        await tester.tap(find.byKey(_k('custom-set-sbox00001')));
+        await tester.pumpAndSettle();
+        await _openMenuItem(tester, 'custom-set-share');
+        await tester.tap(find.byKey(_k('share-as-file')));
+        await _settle(tester);
+        io.offerText(sink.sharedTexts.single.text);
+        // Back to the sets sheet's page: pop the set page, reopen the entry.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(_k('launch')));
+        await tester.pumpAndSettle();
+        await _importFile(tester);
+        // Every code is yours already, with the same colour or none.
+        expect(find.text(l10n.importSummary(0, 4, 0)), findsOneWidget);
+        expect(
+          find.text(l10n.importSharedNotice(4, 'Ohuhu Amazon 80')),
+          findsOneWidget,
+        );
+        expect(h.catalog.sets, hasLength(3));
+        await tester.tap(find.byKey(_k('import-apply')));
+        await _settle(tester);
+        expect(h.catalog.sets.last.name, 'Ohuhu Amazon 80 (2)');
+        expect(
+          h.catalog.sets.last.codes,
+          h.catalog.setById('sbox00001')!.codes,
+        );
+        expect(find.text(l10n.importAdded(4)), findsOneWidget);
+        await tester.tap(find.text(l10n.paletteUndoButton));
+        await _settle(tester);
+        expect(h.catalog.sets, hasLength(3));
+      },
+    );
 
     testWidgets('a file with codes of another set: notice and prefix', (
       tester,

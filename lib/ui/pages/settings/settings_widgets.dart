@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/choice_semantics.dart';
 import '../../widgets/ink_switch.dart';
 import '../../widgets/one_line_text.dart';
 import '../../widgets/section_card.dart';
@@ -156,15 +157,14 @@ class SettingsRadioRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      button: true,
-      enabled: onTap != null,
+    final VoidCallback? choose = selected ? null : onTap;
+    return ChoiceSemantics(
       label: semantic ?? label,
-      excludeSemantics: true,
+      selected: selected,
+      enabled: onTap != null,
+      onTap: choose,
       child: InkWell(
-        onTap: onTap == null || selected ? null : onTap,
+        onTap: choose,
         borderRadius: InkRadii.cellRadius,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: InkGeometry.target),
@@ -240,7 +240,7 @@ class SettingsSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
-    return InkWell(
+    final Widget row = InkWell(
       onTap: onChanged == null ? null : () => onChanged!(!value),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
@@ -293,6 +293,17 @@ class SettingsSwitchRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (onChanged != null) return row;
+    // Without a tap the row is no node of its own: its label and switch would
+    // join the text of the rows around it.
+    return Semantics(
+      container: true,
+      toggled: value,
+      enabled: false,
+      label: subtitle == null ? label : '$label\n$subtitle',
+      excludeSemantics: true,
+      child: row,
     );
   }
 

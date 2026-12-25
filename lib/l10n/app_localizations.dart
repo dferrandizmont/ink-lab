@@ -11836,7 +11836,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsBlendsPhotoHelp.
   ///
   /// In en, this message translates to:
-  /// **'Optional. It stays on this phone.'**
+  /// **'Optional. It stays on this device.'**
   String get toolsBlendsPhotoHelp;
 
   /// No description provided for @toolsBlendsPhotoSemantic.
@@ -11866,7 +11866,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolsBlendsDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'The recipe and its photo will be removed from this phone.'**
+  /// **'The recipe and its photo will be removed from this device.'**
   String get toolsBlendsDeleteBody;
 
   /// No description provided for @toolsTransferExport.
@@ -12928,7 +12928,7 @@ abstract class AppLocalizations {
   /// No description provided for @diaryPhotosHelp.
   ///
   /// In en, this message translates to:
-  /// **'Up to {count} photos. They stay on this phone.'**
+  /// **'Up to {count} photos. They stay on this device.'**
   String diaryPhotosHelp(int count);
 
   /// No description provided for @diaryPhotoRemove.
@@ -12988,7 +12988,7 @@ abstract class AppLocalizations {
   /// No description provided for @diaryDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'The entry and its photos are removed from this phone. This cannot be undone.'**
+  /// **'The entry and its photos are removed from this device. This cannot be undone.'**
   String get diaryDeleteBody;
 
   /// No description provided for @diaryDeleteConfirm.
@@ -14536,7 +14536,7 @@ abstract class AppLocalizations {
   /// No description provided for @paletteCustomLocal.
   ///
   /// In en, this message translates to:
-  /// **'Made on this phone: custom markers are not sent to the online AI.'**
+  /// **'Made on this device: custom markers are not sent to the online AI.'**
   String get paletteCustomLocal;
 
   /// Added to the restore confirmation for a backup made before custom markers existed.
@@ -14880,6 +14880,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 marker added} other{{count} markers added}}'**
   String importAdded(int count);
+
+  /// No description provided for @importUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Update 1 marker} other{Update {count} markers}}'**
+  String importUpdate(int count);
+
+  /// No description provided for @importUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 marker updated} other{{count} markers updated}}'**
+  String importUpdated(int count);
 
   /// No description provided for @importNothing.
   ///
@@ -15412,7 +15424,7 @@ abstract class AppLocalizations {
   /// No description provided for @chartReadUnknown.
   ///
   /// In en, this message translates to:
-  /// **'This chart was not printed from this phone, or it is too old. Print it again, or choose the page.'**
+  /// **'This chart was not printed from this device, or it is too old. Print it again, or choose the page.'**
   String get chartReadUnknown;
 
   /// No description provided for @chartReadUnreadable.
@@ -15598,7 +15610,7 @@ abstract class AppLocalizations {
   /// No description provided for @chartReadNoPrints.
   ///
   /// In en, this message translates to:
-  /// **'No printed chart is saved on this phone yet. Share the chart first.'**
+  /// **'No printed chart is saved on this device yet. Share the chart first.'**
   String get chartReadNoPrints;
 
   /// No description provided for @chartReadSkipped.
@@ -15912,6 +15924,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create your own set of markers'**
   String get onboardingBrandMissingHint;
+
+  /// No description provided for @collectionChartFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get collectionChartFormat;
+
+  /// Format choice of the printable swatch chart: the A4 portrait chart with large boxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed'**
+  String get collectionChartDetailed;
+
+  /// Format choice of the printable swatch chart: the whole collection on one landscape sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'One sheet'**
+  String get collectionChartOneSheet;
+
+  /// No description provided for @collectionChartPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get collectionChartPaper;
+
+  /// No description provided for @collectionChartAllBrands.
+  ///
+  /// In en, this message translates to:
+  /// **'All my brands'**
+  String get collectionChartAllBrands;
+
+  /// No description provided for @collectionChartSheetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print at actual size on {paper}, landscape.'**
+  String collectionChartSheetHint(String paper);
+
+  /// No description provided for @collectionChartDetailedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print at actual size on A4, portrait.'**
+  String get collectionChartDetailedHint;
+
+  /// Title drawn on the one-sheet swatch chart image.
+  ///
+  /// In en, this message translates to:
+  /// **'My markers'**
+  String get chartSheetTitle;
+
+  /// No description provided for @chartSheetColours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 colour} other{{count} colours}}'**
+  String chartSheetColours(int count);
+
+  /// No description provided for @chartSheetBrandPair.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String chartSheetBrandPair(String first, String second);
+
+  /// Legend of the one-sheet chart: the brand whose cells carry no shape.
+  ///
+  /// In en, this message translates to:
+  /// **'no mark: {brand}'**
+  String chartSheetNoMark(String brand);
+
+  /// Footer of the one-sheet chart, about its dashed empty cells.
+  ///
+  /// In en, this message translates to:
+  /// **'Cells without a code are for the ones you add.'**
+  String get chartSheetSpare;
+
+  /// No description provided for @chartSheetFamilyPinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinks'**
+  String get chartSheetFamilyPinks;
+
+  /// No description provided for @chartSheetFamilyReds.
+  ///
+  /// In en, this message translates to:
+  /// **'Reds'**
+  String get chartSheetFamilyReds;
+
+  /// No description provided for @chartSheetFamilyOranges.
+  ///
+  /// In en, this message translates to:
+  /// **'Oranges'**
+  String get chartSheetFamilyOranges;
+
+  /// No description provided for @chartSheetFamilyBrowns.
+  ///
+  /// In en, this message translates to:
+  /// **'Browns'**
+  String get chartSheetFamilyBrowns;
+
+  /// No description provided for @chartSheetFamilyYellows.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellows'**
+  String get chartSheetFamilyYellows;
+
+  /// No description provided for @chartSheetFamilyGreens.
+  ///
+  /// In en, this message translates to:
+  /// **'Greens'**
+  String get chartSheetFamilyGreens;
+
+  /// No description provided for @chartSheetFamilyTurquoises.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoises'**
+  String get chartSheetFamilyTurquoises;
+
+  /// No description provided for @chartSheetFamilyBlues.
+  ///
+  /// In en, this message translates to:
+  /// **'Blues'**
+  String get chartSheetFamilyBlues;
+
+  /// No description provided for @chartSheetFamilyViolets.
+  ///
+  /// In en, this message translates to:
+  /// **'Violets'**
+  String get chartSheetFamilyViolets;
+
+  /// No description provided for @chartSheetFamilyGreys.
+  ///
+  /// In en, this message translates to:
+  /// **'Greys'**
+  String get chartSheetFamilyGreys;
 }
 
 class _AppLocalizationsDelegate

@@ -266,6 +266,36 @@ void main() {
       expect(find.byKey(_k('collection-mix-brands')), findsNothing);
     });
 
+    testWidgets('"Mix my brands" names them in the language of the app', (
+      tester,
+    ) async {
+      final CustomHarness h = await CustomHarness.pump(
+        tester,
+        const CollectionPage(),
+        catalog: _catalog(),
+        // Wide enough for the names instead of "2 brands".
+        size: const Size(700, 1600),
+        locale: const Locale('es'),
+      );
+      await h.scope.settings.setBrand(MarkerBrand.ohuhuOahu);
+      final Set<String> codes = <String>{
+        for (final String code in h.catalog.markers.keys) 'custom:$code',
+        'ohuhu_oahu:R46',
+      };
+      await h.scope.settings.setOwnedMarkerCodes(codes);
+      await _settle(tester);
+      final Finder row = find.byKey(_k('collection-mix-brands'));
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.textContaining('Rotuladores propios'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Custom markers'), findsNothing);
+    });
+
     testWidgets('empty: the summary says there are no sets yet', (
       tester,
     ) async {

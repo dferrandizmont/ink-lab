@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../ai/palette_advisor.dart' as ai;
+import '../core/compact_chart_layout.dart' show CompactFamily;
 import '../core/match_quality.dart';
 import '../core/models.dart';
 import '../core/palette_generator.dart' show QuickPaletteVariation;
@@ -23,6 +24,20 @@ final RegExp _whiteCasePattern = RegExp(r'^White Case (\d+)(?: \(V(\d)\))?$');
 final RegExp _japanPackPattern = RegExp(r'^Japan (\d+) \(V(\d)\)$');
 
 extension CoreLabelLocalizations on AppLocalizations {
+  /// The name of a colour family on the one-sheet swatch chart.
+  String compactFamilyLabel(CompactFamily family) => switch (family) {
+    CompactFamily.pinks => chartSheetFamilyPinks,
+    CompactFamily.reds => chartSheetFamilyReds,
+    CompactFamily.oranges => chartSheetFamilyOranges,
+    CompactFamily.browns => chartSheetFamilyBrowns,
+    CompactFamily.yellows => chartSheetFamilyYellows,
+    CompactFamily.greens => chartSheetFamilyGreens,
+    CompactFamily.turquoises => chartSheetFamilyTurquoises,
+    CompactFamily.blues => chartSheetFamilyBlues,
+    CompactFamily.violets => chartSheetFamilyViolets,
+    CompactFamily.greys => chartSheetFamilyGreys,
+  };
+
   String modeLabel(PaletteMode mode) =>
       paletteModeText(mode.label) ?? mode.label;
 

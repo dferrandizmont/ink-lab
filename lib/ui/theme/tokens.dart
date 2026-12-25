@@ -407,6 +407,9 @@ abstract final class InkOpacity {
 
   /// The outline of the shape of a palette type.
   static const double outline = 0.6;
+
+  /// A settings row that does not apply to the current choice.
+  static const double disabled = 0.4;
 }
 
 /// Motion tokens (spec §5).

@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/l10n.dart';
 
 /// Every language of the app besides the English template.
 const List<String> _others = <String>['es', 'de', 'fr', 'pt', 'it'];
@@ -79,6 +82,7 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
     'swatchesScopePack',
   },
   'de': <String>{
+    'collectionChartFormat',
     'customCodeLabel',
     'customNameLabel',
     'customSetsLabel',
@@ -117,6 +121,11 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
     'variationPrefixWarm',
   },
   'fr': <String>{
+    'collectionChartFormat',
+    // Colour family names that French spells like English.
+    'chartSheetFamilyOranges',
+    'chartSheetFamilyTurquoises',
+    'chartSheetFamilyViolets',
     'customCodeLabel',
     'ideasDiaDeMuertosTitle',
     'ideasHoliColoursTitle',
@@ -188,6 +197,28 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
 };
 
 void main() {
+  const Map<String, String> deviceByLocale = <String, String>{
+    'en': 'this device',
+    'es': 'este dispositivo',
+    'de': 'diesem Gerät',
+    'fr': 'cet appareil',
+    'it': 'questo dispositivo',
+    'pt': 'neste dispositivo',
+  };
+  for (final MapEntry<String, String> entry in deviceByLocale.entries) {
+    test('chart and photo messages say device in ${entry.key}', () {
+      final AppLocalizations strings = lookupAppLocalizations(
+        Locale(entry.key),
+      );
+      expect(
+        strings.chartReadUnknown,
+        contains(entry.key == 'pt' ? 'deste dispositivo' : entry.value),
+      );
+      expect(strings.chartReadNoPrints, contains(entry.value));
+      expect(strings.matchPrivacyCaption, contains(entry.value));
+    });
+  }
+
   final Map<String, dynamic> en = _arb('en');
   final Map<String, Map<String, dynamic>> arbs = <String, Map<String, dynamic>>{
     for (final String locale in _others) locale: _arb(locale),
