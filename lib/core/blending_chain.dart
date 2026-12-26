@@ -247,24 +247,32 @@ BlendingChainResult buildBlendingChains(
     BlendingRules.minLength,
     BlendingRules.maxLength,
   );
-  final _Node baseNode = _Node(base);
-  final List<_Node> pool = <_Node>[
+  final BlendingNode baseNode = BlendingNode(base);
+  final List<BlendingNode> pool = <BlendingNode>[
     for (final MarkerColor c in candidates)
       if (c.colorId != base.colorId &&
           !isColourlessBlender(c) &&
-          _inFamily(baseNode, _Node(c)))
-        _Node(c),
+          blendingInFamily(baseNode, BlendingNode(c)))
+        BlendingNode(c),
   ];
   // Direct neighbours of the base on each side, to say what is missing.
   final bool lighterAvailable = pool.any(
-    (_Node n) => n.l > baseNode.l && _canFollow(n, baseNode),
+    (BlendingNode n) => n.l > baseNode.l && blendingCanFollow(n, baseNode),
   );
   final bool darkerAvailable = pool.any(
-    (_Node n) => n.l < baseNode.l && _canFollow(baseNode, n),
+    (BlendingNode n) => n.l < baseNode.l && blendingCanFollow(baseNode, n),
   );
   // Paths outward from the base, each a list of nodes going away from it.
-  final List<List<_Node>> lighterPaths = _paths(baseNode, pool, lighter: true);
-  final List<List<_Node>> darkerPaths = _paths(baseNode, pool, lighter: false);
+  final List<List<BlendingNode>> lighterPaths = _paths(
+    baseNode,
+    pool,
+    lighter: true,
+  );
+  final List<List<BlendingNode>> darkerPaths = _paths(
+    baseNode,
+    pool,
+    lighter: false,
+  );
 
   List<BlendingChain> chains = const <BlendingChain>[];
   for (int n = wanted; n >= BlendingRules.minLength; n--) {
@@ -323,22 +331,36 @@ MarkerColor? firstRealColour(Iterable<MarkerColor> colors) {
   return null;
 }
 
-/// A marker with its OKLCh coordinates.
-final class _Node {
-  _Node(this.color) : _lab = hexToOklab(color.hex);
+/// A marker with its precomputed OKLab / OKLCh coordinates.
+final class BlendingNode {
+  BlendingNode(MarkerColor color) : this._(color, hexToOklab(color.hex));
+
+  BlendingNode._(this.color, this.lab)
+    : c = math.sqrt(lab.a * lab.a + lab.b * lab.b),
+      h = (math.atan2(lab.b, lab.a) * 180 / math.pi + 360) % 360;
+
+  /// Returns a [BlendingNode] for [color], or `null` when [MarkerColor.hex]
+  /// cannot be parsed.
+  static BlendingNode? tryOf(MarkerColor color) {
+    try {
+      return BlendingNode(color);
+    } on FormatException {
+      return null;
+    }
+  }
 
   final MarkerColor color;
-  final OklabColor _lab;
+  final OklabColor lab;
 
-  double get l => _lab.l;
-  double get c => math.sqrt(_lab.a * _lab.a + _lab.b * _lab.b);
-  double get h => (math.atan2(_lab.b, _lab.a) * 180 / math.pi + 360) % 360;
+  double get l => lab.l;
+  final double c;
+  final double h;
   bool get neutral => c < BlendingRules.neutralChroma;
 }
 
 /// The hue window (degrees) for a pair whose less coloured member has chroma
-/// [chroma]; 360 (any hue) under the neutral line.
-double _hueWindow(double chroma) {
+/// [chroma]; [BlendingRules.wideHue] at or under the neutral line.
+double blendingHueWindow(double chroma) {
   if (chroma >= BlendingRules.richChroma) return BlendingRules.narrowHue;
   if (chroma <= BlendingRules.neutralChroma) return BlendingRules.wideHue;
   final double t =
@@ -349,19 +371,20 @@ double _hueWindow(double chroma) {
 }
 
 /// Whether [other] is in the family of [base] (not yet a valid step).
-bool _inFamily(_Node base, _Node other) {
-  if (base.neutral) return other.neutral && _hueOk(base, other);
+bool blendingInFamily(BlendingNode base, BlendingNode other) {
+  if (base.neutral) return other.neutral && blendingHueOk(base, other);
   final double floor = math.min(
     base.c * BlendingRules.chromaShare,
     BlendingRules.paleChroma,
   );
-  return other.c >= floor && _hueOk(base, other);
+  return other.c >= floor && blendingHueOk(base, other);
 }
 
-bool _hueOk(_Node a, _Node b) {
+/// Whether [a] and [b] lie within the hue window for their chroma.
+bool blendingHueOk(BlendingNode a, BlendingNode b) {
   final double chroma = math.min(a.c, b.c);
   if (chroma < BlendingRules.hueNoiseChroma) return true;
-  return hueDistance(a.h, b.h) <= _hueWindow(chroma);
+  return hueDistance(a.h, b.h) <= blendingHueWindow(chroma);
 }
 
 /// Whether [other] is in the colour family of [base]: the same hue, within
@@ -371,16 +394,16 @@ bool _hueOk(_Node a, _Node b) {
 /// The question is asked from [base], so it is not symmetric: a pale tint is
 /// in the family of a saturated colour of its hue, but a grey is not.
 bool inSameHueFamily(MarkerColor base, MarkerColor other) =>
-    _inFamily(_Node(base), _Node(other));
+    blendingInFamily(BlendingNode(base), BlendingNode(other));
 
 /// Whether [dark] can sit right after [light] (the lighter one) in a chain.
-bool _canFollow(_Node light, _Node dark) {
+bool blendingCanFollow(BlendingNode light, BlendingNode dark) {
   final double step = light.l - dark.l;
   if (step < BlendingRules.minStep || step > BlendingRules.maxStep) {
     return false;
   }
   if ((light.c - dark.c).abs() > BlendingRules.maxChromaStep) return false;
-  return _hueOk(light, dark);
+  return blendingHueOk(light, dark);
 }
 
 /// How many options each step of a path may branch into; the ones whose step
@@ -389,70 +412,74 @@ const int _branching = 6;
 
 /// Every path of up to four markers going away from [from] ([lighter] or
 /// darker), including the empty one.
-List<List<_Node>> _paths(
-  _Node from,
-  List<_Node> pool, {
+List<List<BlendingNode>> _paths(
+  BlendingNode from,
+  List<BlendingNode> pool, {
   required bool lighter,
 }) {
-  final List<List<_Node>> out = <List<_Node>>[<_Node>[]];
-  void walk(List<_Node> path, _Node last) {
+  final List<List<BlendingNode>> out = <List<BlendingNode>>[<BlendingNode>[]];
+  void walk(List<BlendingNode> path, BlendingNode last) {
     if (path.length >= BlendingRules.maxLength - 1) return;
-    final List<_Node> next = <_Node>[
-      for (final _Node n in pool)
+    final List<BlendingNode> next = <BlendingNode>[
+      for (final BlendingNode n in pool)
         if (!path.contains(n) &&
-            (lighter ? _canFollow(n, last) : _canFollow(last, n)))
+            (lighter ? blendingCanFollow(n, last) : blendingCanFollow(last, n)))
           n,
     ];
-    next.sort((_Node a, _Node b) {
+    next.sort((BlendingNode a, BlendingNode b) {
       final double da = ((a.l - last.l).abs() - BlendingRules.idealStep).abs();
       final double db = ((b.l - last.l).abs() - BlendingRules.idealStep).abs();
       final int byStep = da.compareTo(db);
       return byStep != 0 ? byStep : a.color.colorId.compareTo(b.color.colorId);
     });
-    for (final _Node n in next.take(_branching)) {
-      final List<_Node> extended = <_Node>[...path, n];
+    for (final BlendingNode n in next.take(_branching)) {
+      final List<BlendingNode> extended = <BlendingNode>[...path, n];
       out.add(extended);
       walk(extended, n);
     }
   }
 
-  walk(<_Node>[], from);
+  walk(<BlendingNode>[], from);
   return out;
 }
 
 /// The valid chains of exactly [n] markers, best first, then the alternatives.
 List<BlendingChain> _chainsOfLength(
-  _Node base,
+  BlendingNode base,
   int n,
-  List<List<_Node>> lighterPaths,
-  List<List<_Node>> darkerPaths,
+  List<List<BlendingNode>> lighterPaths,
+  List<List<BlendingNode>> darkerPaths,
 ) {
-  final List<({List<_Node> nodes, double cost})> found =
-      <({List<_Node> nodes, double cost})>[];
-  for (final List<_Node> up in lighterPaths) {
+  final List<({List<BlendingNode> nodes, double cost})> found =
+      <({List<BlendingNode> nodes, double cost})>[];
+  for (final List<BlendingNode> up in lighterPaths) {
     final int need = n - 1 - up.length;
     if (need < 0) continue;
-    for (final List<_Node> down in darkerPaths) {
+    for (final List<BlendingNode> down in darkerPaths) {
       if (down.length != need) continue;
       // Lightest first: the far end of the lighter path down to the darkest.
-      final List<_Node> nodes = <_Node>[...up.reversed, base, ...down];
-      final double? cost = _chainCost(nodes, up.length, base);
+      final List<BlendingNode> nodes = <BlendingNode>[
+        ...up.reversed,
+        base,
+        ...down,
+      ];
+      final double? cost = blendingChainCost(nodes, up.length, base);
       if (cost != null && cost <= BlendingRules.maxCost) {
         found.add((nodes: nodes, cost: cost));
       }
     }
   }
   if (found.isEmpty) return const <BlendingChain>[];
-  String signature(List<_Node> nodes) =>
-      nodes.map((_Node x) => x.color.colorId).join(' ');
+  String signature(List<BlendingNode> nodes) =>
+      nodes.map((BlendingNode x) => x.color.colorId).join(' ');
   found.sort((a, b) {
     final int byCost = a.cost.compareTo(b.cost);
     return byCost != 0
         ? byCost
         : signature(a.nodes).compareTo(signature(b.nodes));
   });
-  final List<({List<_Node> nodes, double cost})> picked =
-      <({List<_Node> nodes, double cost})>[found.first];
+  final List<({List<BlendingNode> nodes, double cost})> picked =
+      <({List<BlendingNode> nodes, double cost})>[found.first];
   // Alternatives must differ from every chain already offered by at least
   // two markers (one when the chain has only two companions).
   final int differ = n >= 4 ? 2 : 1;
@@ -461,10 +488,10 @@ List<BlendingChain> _chainsOfLength(
     if (item.cost > found.first.cost + BlendingRules.alternativeSlack) break;
     final bool distinct = picked.every((p) {
       final Set<String> mine = <String>{
-        for (final _Node x in p.nodes) x.color.colorId,
+        for (final BlendingNode x in p.nodes) x.color.colorId,
       };
       final int fresh = item.nodes
-          .where((_Node x) => !mine.contains(x.color.colorId))
+          .where((BlendingNode x) => !mine.contains(x.color.colorId))
           .length;
       return fresh >= differ;
     });
@@ -473,7 +500,7 @@ List<BlendingChain> _chainsOfLength(
   return <BlendingChain>[
     for (final item in picked)
       BlendingChain(
-        colors: <MarkerColor>[for (final _Node x in item.nodes) x.color],
+        colors: <MarkerColor>[for (final BlendingNode x in item.nodes) x.color],
         base: base.color,
         cost: item.cost,
       ),
@@ -481,7 +508,11 @@ List<BlendingChain> _chainsOfLength(
 }
 
 /// The cost of a chain (lower is better), or `null` when it breaks a rule.
-double? _chainCost(List<_Node> nodes, int baseIndex, _Node base) {
+double? blendingChainCost(
+  List<BlendingNode> nodes,
+  int baseIndex,
+  BlendingNode base,
+) {
   final List<double> steps = <double>[
     for (int i = 0; i + 1 < nodes.length; i++) nodes[i].l - nodes[i + 1].l,
   ];
@@ -499,11 +530,11 @@ double? _chainCost(List<_Node> nodes, int baseIndex, _Node base) {
   final double evenness = math.sqrt(variance / steps.length) / mean;
   final double middle = (nodes.length - 1) / 2;
   var drift = 0.0;
-  for (final _Node x in nodes) {
+  for (final BlendingNode x in nodes) {
     if (base.neutral) break;
     final double chroma = math.min(base.c, x.c);
     if (chroma < BlendingRules.hueNoiseChroma) continue;
-    drift += hueDistance(base.h, x.h) / _hueWindow(chroma);
+    drift += hueDistance(base.h, x.h) / blendingHueWindow(chroma);
   }
   return evenness * 2 +
       distance / steps.length +

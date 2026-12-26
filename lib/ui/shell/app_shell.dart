@@ -220,6 +220,8 @@ class _AppShellState extends State<AppShell> with RouteAware {
     ideaDeepLink.addListener(_onIdeaDeepLink);
     // A saved palette picked in Settings opens in the Palette tab.
     paletteSavedDraft.addListener(_onSavedPaletteDraft);
+    // So does a palette sent from a page above the shell (the blend chart).
+    paletteDraft.addListener(_onPaletteDraft);
     if (ideaDeepLink.value != null) {
       _selectedIndex = _ideasIndex;
       _visited.add(_ideasIndex);
@@ -278,6 +280,10 @@ class _AppShellState extends State<AppShell> with RouteAware {
     if (paletteSavedDraft.value != null && mounted) _goTo(_paletteIndex);
   }
 
+  void _onPaletteDraft() {
+    if (paletteDraft.value != null && mounted) _goTo(_paletteIndex);
+  }
+
   void _onIdeaDeepLink() {
     if (ideaDeepLink.value != null && mounted) _goTo(_ideasIndex);
   }
@@ -329,6 +335,7 @@ class _AppShellState extends State<AppShell> with RouteAware {
     widget.routeObserver?.unsubscribe(this);
     ideaDeepLink.removeListener(_onIdeaDeepLink);
     paletteSavedDraft.removeListener(_onSavedPaletteDraft);
+    paletteDraft.removeListener(_onPaletteDraft);
     appShortcutRequest.removeListener(_onShortcut);
     newCustomSetRequest.removeListener(_onNewSetRequest);
     _brandSubscription?.cancel();

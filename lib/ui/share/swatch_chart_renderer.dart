@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 
 import '../../core/layout_rect.dart';
@@ -8,6 +10,7 @@ import '../theme/app_typography.dart';
 import '../theme/tokens.dart';
 import '../widgets/color_swatch_tile.dart' show swatchColor;
 import 'image_painting.dart';
+import 'opaque_image_encoder.dart';
 import 'palette_card_renderer.dart' show shareFooterText;
 
 /// One marker of the chart: the texts under its box and, when the catalogue
@@ -52,12 +55,19 @@ final class SwatchChartSpec {
   List<SwatchChartPage> get pages => layout.paginate(markers.length);
 }
 
+/// Overrides page encoding in widget tests whose fake clock cannot receive an isolate result.
+@visibleForTesting
+Future<Uint8List> Function(ui.Image image)? swatchChartEncoderForTesting;
+
 /// Renders every page of [spec] as a PNG (A4 portrait, 300 dpi), one after the
 /// other so only one page is in memory at a time.
 Future<List<Uint8List>> renderSwatchChart(SwatchChartSpec spec) async {
   final List<Uint8List> images = <Uint8List>[];
   for (final SwatchChartPage page in spec.pages) {
     images.add(await renderSwatchChartPage(spec, page));
+    if (swatchChartEncoderForTesting == null) {
+      await Future<void>.delayed(Duration.zero);
+    }
   }
   return images;
 }
@@ -66,10 +76,24 @@ Future<List<Uint8List>> renderSwatchChart(SwatchChartSpec spec) async {
 Future<Uint8List> renderSwatchChartPage(
   SwatchChartSpec spec,
   SwatchChartPage page,
-) => renderPng(
+) => withPainted(
   width: spec.layout.pageWidth.round(),
   height: spec.layout.pageHeight.round(),
   paint: (Canvas canvas) => paintSwatchChartPage(canvas, spec, page),
+  use: (ui.Image image) async {
+    final Future<Uint8List> Function(ui.Image)? encoder =
+        swatchChartEncoderForTesting;
+    if (encoder != null) return encoder(image);
+    final ByteData? raw = await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    if (raw == null) throw StateError('The image could not be read.');
+    return encodeOpaquePng(
+      Uint8List.sublistView(raw),
+      image.width,
+      image.height,
+    );
+  },
 );
 
 /// Paints [page] of the chart on [canvas]: white paper, a header, the labelled

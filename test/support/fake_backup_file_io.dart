@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
 
@@ -8,6 +9,9 @@ import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
 class FakeBackupFileIo implements BackupFileIo {
   Uint8List? sharedBytes;
   String? sharedName;
+
+  /// The button rect of each [shareBackup] call.
+  final List<Rect?> origins = <Rect?>[];
 
   /// Holds the share sheet open until it completes.
   Completer<void>? shareGate;
@@ -21,7 +25,12 @@ class FakeBackupFileIo implements BackupFileIo {
   int picks = 0;
 
   @override
-  Future<bool> shareBackup(Uint8List bytes, String fileName) async {
+  Future<bool> shareBackup(
+    Uint8List bytes,
+    String fileName, {
+    Rect? origin,
+  }) async {
+    origins.add(origin);
     sharedBytes = bytes;
     sharedName = fileName;
     if (shareError != null) throw shareError!;

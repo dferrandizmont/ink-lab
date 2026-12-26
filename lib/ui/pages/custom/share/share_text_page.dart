@@ -121,7 +121,11 @@ class _ShareTextPageState extends State<ShareTextPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
-                      l10n.shareAsTextHint,
+                      // The strict format writes #none: say what it is.
+                      set.markers.any((SharedMarker m) => m.hex == null)
+                          ? '${l10n.shareAsTextHint} '
+                                '${l10n.shareTextNoColourHint}'
+                          : l10n.shareAsTextHint,
                       style: AppTypography.secondary.copyWith(color: ink.fg2),
                     ),
                     const SizedBox(height: InkSpacing.block),

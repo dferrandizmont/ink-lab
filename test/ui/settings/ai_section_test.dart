@@ -151,7 +151,7 @@ void main() {
 
       expect(
         _text(tester, 'ai-provider-explanation'),
-        'Gemini Nano runs on this phone and your requests stay on it. '
+        'Gemini Nano runs on this device and your requests stay on it. '
         "Google's ML Kit sends Google usage diagnostics.",
       );
       expect(find.text(l10n.settingsAiEnabledSubtitleOnDevice), findsOneWidget);

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/color_utils.dart';
 import 'package:ink_lab/core/color_vision.dart';
@@ -17,6 +18,7 @@ import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/data/page_try_draft.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_colors.dart';
+import 'package:ink_lab/ui/pages/page_try/page_try_export.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_page.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_session.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_view.dart';
@@ -71,6 +73,209 @@ void main() {
   setUpAll(loadAppFonts);
   tearDown(() => PageTrySession.shared = null);
 
+  testWidgets('marker usage and highlight follow paint and marker-only edits', (
+    WidgetTester tester,
+  ) async {
+    final session = fakeSession();
+    addTearDown(session.dispose);
+    await openPaintStage(tester, session);
+    final MarkerColor sameRgb = _orange.copyWith(newCode: 'T10');
+    List<String> ids() =>
+        session.usedMarkers.map((entry) => entry.markerId).toList();
+    expect(session.usedMarkers, isEmpty);
+    await tester.runAsync(() async {
+      session.selectColor(sameRgb);
+      await session.tapAt(260, 240);
+      expect(ids(), [sameRgb.colorId]);
+      expect(session.usedMarkers.single.areaShare, 1);
+      await session.tapAt(100, 240);
+      expect(session.usedMarkers.single.zoneCount, 2);
+      session.selectColor(_orange);
+      await session.tapAt(100, 240);
+      expect(ids(), [_orange.colorId, sameRgb.colorId]);
+      expect(session.usedMarkers.map((entry) => entry.areaShare), [0.5, 0.5]);
+      await session.setHighlight(_orange.colorId);
+    });
+    expect(await tilePixel(tester, session, 100, 240), _rgb(_orange.hex));
+    expect(await tilePixel(tester, session, 260, 240), [251, 226, 200]);
+    await tester.runAsync(() async {
+      await session.undo();
+      expect(session.usedMarkers.single.zoneCount, 2);
+      expect(session.highlightedMarkerId, isNull);
+      await session.redo();
+      expect(ids(), [_orange.colorId, sameRgb.colorId]);
+      expect(session.highlightedMarkerId, isNull);
+      await session.setHighlight(_orange.colorId);
+      session.setTool(PageTryTool.erase);
+      await session.tapAt(100, 240);
+      expect(ids(), [sameRgb.colorId]);
+      expect(session.highlightedMarkerId, isNull);
+      await session.undo();
+      expect(ids(), [_orange.colorId, sameRgb.colorId]);
+      await session.redo();
+      expect(ids(), [sameRgb.colorId]);
+      await session.setHighlight(sameRgb.colorId);
+      await session.setHighlight('custom:UNKNOWN');
+      expect(session.highlightedMarkerId, isNull);
+      await session.fillBackground();
+      expect(ids(), [sameRgb.colorId, _orange.colorId]);
+      expect(session.usedMarkers.first.areaShare, greaterThan(0.5));
+    });
+  });
+
+  testWidgets(
+    'highlight combines with views and stays out of exports and drafts',
+    (WidgetTester tester) async {
+      final session = await _painted(tester);
+      addTearDown(session.dispose);
+      final MarkerColor green = _orange.copyWith(newCode: 'T4', hex: '238b45');
+      final PageTryDraft draft = (await tester.runAsync<PageTryDraft?>(
+        () async {
+          await session.setHighlight(_orange.colorId);
+          session.selectColor(green);
+          await session.tapAt(260, 240);
+          return session.capturePage();
+        },
+      ))!;
+      expect(await tilePixel(tester, session, 260, 240), [200, 226, 209]);
+      for (final view in [
+        const PageTryView(values: true),
+        const PageTryView(vision: ColorVisionType.deuteranopia),
+      ]) {
+        await tester.runAsync(() => session.setView(view));
+        expect(session.highlightedMarkerId, _orange.colorId);
+        expect(
+          await tilePixel(tester, session, 100, 240),
+          _rgb(ColorVision.simulate(_orange.hex, view.simulation!)),
+        );
+        expect(
+          await tilePixel(tester, session, 260, 240),
+          _rgb(ColorVision.simulate('c8e2d1', view.simulation!)),
+        );
+      }
+
+      final png = (await tester.runAsync(() async {
+        final snapshot = (await session.captureSnapshot())!;
+        return encodePageTryPng(snapshot);
+      }))!;
+      final output = image.decodePng(png)!;
+      final pixel = output.getPixel(260, 240);
+      expect([pixel.r, pixel.g, pixel.b], _rgb(green.hex));
+      final ink = output.getPixel(338, 240);
+      expect([ink.r, ink.g, ink.b], [0, 0, 0]);
+
+      await tester.runAsync(() => session.restoreDraft(draft));
+      expect(session.highlightedMarkerId, isNull);
+      expect(session.usedMarkers.map((entry) => entry.markerId), [
+        _orange.colorId,
+        green.colorId,
+      ]);
+      expect(
+        session.usedMarkers.every((entry) => entry.marker == null),
+        isTrue,
+      );
+      expect(await tilePixel(tester, session, 260, 240), _rgb(green.hex));
+    },
+  );
+
+  testWidgets(
+    'superseded highlights release staged tiles during edits and lifecycle changes',
+    (WidgetTester tester) async {
+      Completer<void>? release;
+      late Completer<void> started;
+      final discarded = <ui.Image>[];
+      final session = PageTrySession(
+        decoder: (_) async => syntheticPage(),
+        detectCorners: false,
+        uploadTile: (rgba, width, height) async {
+          final gate = release;
+          if (gate != null) {
+            release = null;
+            started.complete();
+            await gate.future;
+          }
+          final image = Completer<ui.Image>();
+          ui.decodeImageFromPixels(
+            rgba,
+            width,
+            height,
+            ui.PixelFormat.rgba8888,
+            image.complete,
+          );
+          final ui.Image uploaded = await image.future;
+          if (gate != null) discarded.add(uploaded);
+          return uploaded;
+        },
+      );
+      bool disposed = false;
+      addTearDown(() {
+        if (!disposed) session.dispose();
+      });
+      Completer<void> pauseUpload() {
+        started = Completer<void>();
+        return release = Completer<void>();
+      }
+
+      await openPaintStage(tester, session);
+      final MarkerColor green = _orange.copyWith(newCode: 'T4', hex: '238b45');
+      await tester.runAsync(() async {
+        session.selectColor(_orange);
+        await session.tapAt(100, 240);
+        session.selectColor(green);
+        await session.tapAt(260, 240);
+        final original = Map.of(session.tiles);
+        final gate = pauseUpload();
+        final first = session.setHighlight(_orange.colorId);
+        await started.future;
+        try {
+          expect(session.tiles, original);
+          final second = session.setHighlight(green.colorId);
+          session.selectColor(_orange);
+          final paint = session.tapAt(5, 5);
+          gate.complete();
+          await Future.wait([first, second, paint]);
+        } finally {
+          if (!gate.isCompleted) gate.complete();
+        }
+        expect(discarded.single.debugDisposed, isTrue);
+        expect(session.highlightedMarkerId, green.colorId);
+      });
+      expect(await tilePixel(tester, session, 260, 240), _rgb(green.hex));
+      expect(await tilePixel(tester, session, 5, 5), [251, 226, 200]);
+      await tester.runAsync(() async {
+        final gate = pauseUpload();
+        final load = session.setHighlight(_orange.colorId);
+        await started.future;
+        final suspend = session.suspend();
+        await Future<void>.delayed(Duration.zero);
+        gate.complete();
+        await Future.wait([load, suspend]);
+        expect(session.highlightedMarkerId, isNull);
+        expect(session.tiles, isEmpty);
+        expect(discarded.last.debugDisposed, isTrue);
+        await session.resume();
+        expect(session.highlightedMarkerId, isNull);
+        expect(session.usedMarkers.first.zoneCount, 2);
+      });
+      expect(await tilePixel(tester, session, 5, 5), _rgb(_orange.hex));
+      await tester.runAsync(() async {
+        final gate = pauseUpload();
+        final load = session.setHighlight(green.colorId);
+        await started.future;
+        final live = session.tiles.values.toList();
+        session.dispose();
+        disposed = true;
+        gate.complete();
+        await load;
+        expect(session.tiles, isEmpty);
+        expect(
+          [...live, ...discarded].every((image) => image.debugDisposed),
+          isTrue,
+        );
+      });
+    },
+  );
+
   test(
     'keeps owned markers in one undo and persists through the Diary',
     () async {
@@ -106,8 +311,11 @@ void main() {
       expect(left?.markerId, owned.colorId);
       expect(right?.automaticallyMatched, isTrue);
       expect(session.prefillDecisionPending, isFalse);
+      expect(session.usedMarkers.single.markerId, owned.colorId);
+      expect(session.usedMarkers.single.zoneCount, 2);
       await session.undo();
       expect(session.hasPaint, isFalse);
+      expect(session.usedMarkers, isEmpty);
       expect(session.canUndo, isFalse);
       expect(session.prefillDecisionPending, isFalse);
       await session.redo();

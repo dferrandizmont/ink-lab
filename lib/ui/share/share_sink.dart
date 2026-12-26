@@ -1,8 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+
+import 'share_cache_cleaner.dart';
 
 /// One PNG image to hand to the system share sheet.
 final class ShareImage {
@@ -18,8 +22,13 @@ final class ShareImage {
 /// Where a rendered image goes: the system share sheet in the app, a fake in
 /// tests. Nothing leaves the phone unless the user picks an app in that sheet.
 abstract interface class ShareSink {
-  /// Opens the share sheet with [images]; completes when it closes.
-  Future<void> shareImages(List<ShareImage> images, {String? subject});
+  /// Opens the share sheet with [images]; completes when it closes. [origin]
+  /// is the rect of the pressed button, see [systemShareOrigin].
+  Future<void> shareImages(
+    List<ShareImage> images, {
+    String? subject,
+    Rect? origin,
+  });
 
   /// Opens the share sheet with [text] as plain text, to paste into a chat or
   /// a note; completes when it closes.
@@ -35,12 +44,13 @@ abstract interface class ShareSink {
   });
 
   /// Opens the share sheet with a file called [name] of media type [mimeType];
-  /// completes when it closes.
+  /// completes when it closes. [origin] as in [shareImages].
   Future<void> shareFile(
     Uint8List bytes, {
     required String name,
     required String mimeType,
     String? subject,
+    Rect? origin,
   });
 }
 
@@ -50,9 +60,27 @@ abstract interface class ShareSink {
 final class SystemShareSink implements ShareSink {
   const SystemShareSink();
 
+  Future<void> _clean() async {
+    try {
+      if (Platform.isAndroid || Platform.isIOS) {
+        await ShareCacheCleaner(
+          await getTemporaryDirectory(),
+          DateTime.now,
+        ).clean();
+      }
+    } catch (_) {
+      /* Sharing must still work if cleanup fails. */
+    }
+  }
+
   @override
-  Future<void> shareImages(List<ShareImage> images, {String? subject}) async {
+  Future<void> shareImages(
+    List<ShareImage> images, {
+    String? subject,
+    Rect? origin,
+  }) async {
     if (images.isEmpty) return;
+    await _clean();
     await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[
@@ -67,13 +95,14 @@ final class SystemShareSink implements ShareSink {
           for (final ShareImage image in images) image.name,
         ],
         subject: subject,
-        sharePositionOrigin: systemShareOrigin(),
+        sharePositionOrigin: systemShareOrigin(origin),
       ),
     );
   }
 
   @override
   Future<void> shareText(String text, {String? subject}) async {
+    await _clean();
     await SharePlus.instance.share(
       ShareParams(
         text: text,
@@ -102,13 +131,15 @@ final class SystemShareSink implements ShareSink {
     required String name,
     required String mimeType,
     String? subject,
+    Rect? origin,
   }) async {
+    await _clean();
     await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[XFile.fromData(bytes, mimeType: mimeType, name: name)],
         fileNameOverrides: <String>[name],
         subject: subject,
-        sharePositionOrigin: systemShareOrigin(),
+        sharePositionOrigin: systemShareOrigin(origin),
       ),
     );
   }
@@ -116,12 +147,15 @@ final class SystemShareSink implements ShareSink {
 
 /// Where the system share sheet points from. On iPad and Mac the sheet is a
 /// popover and needs a non-empty rect or it closes at once; phones ignore it.
-/// The bottom centre of the window stands in for the tapped button.
-Rect systemShareOrigin() {
+/// The popover points at the part of [button] that is inside the window; the
+/// bottom centre stands in when there is none.
+Rect systemShareOrigin([Rect? button]) {
   final PlatformDispatcher dispatcher = PlatformDispatcher.instance;
   final FlutterView? view =
       dispatcher.implicitView ?? dispatcher.views.firstOrNull;
   if (view == null) return const Rect.fromLTWH(0, 0, 1, 1);
   final Size size = view.physicalSize / view.devicePixelRatio;
+  final Rect? visible = button?.intersect(Offset.zero & size);
+  if (visible != null && !visible.isEmpty) return visible;
   return Rect.fromLTWH(size.width / 2, size.height - 1, 1, 1);
 }

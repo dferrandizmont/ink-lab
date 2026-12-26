@@ -28,6 +28,8 @@ import 'collection_summary.dart';
 import 'collection_summary_card.dart';
 import 'dried_card.dart';
 import 'purchase_card.dart';
+import 'set_advisor_model.dart';
+import 'set_advisor_page.dart';
 import 'swatch_chart_card.dart';
 import 'loose_markers_page.dart';
 import 'wishlist_card.dart';
@@ -463,6 +465,16 @@ class _CollectionPageState extends State<CollectionPage> {
           SettingsGroup(
             title: context.l10n.collectionShoppingGroup,
             children: <Widget>[
+              // Which box first, then which single marker. Your own markers
+              // have no sets to advise on, unless Ohuhu is owned too.
+              if (!brand.isCustom || setAdvisorSupported(brand, settings))
+                InkListRow(
+                  key: const ValueKey<String>('collection-set-advisor'),
+                  label: context.l10n.setAdvisorTitle,
+                  subtitle: context.l10n.setAdvisorHint,
+                  chevron: true,
+                  onTap: () => SetAdvisorPage.open(context),
+                ),
               // What to buy next suggests markers of a catalogue: your own
               // markers have none.
               if (!brand.isCustom)

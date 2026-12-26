@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import '../../core/palette_card_layout.dart';
 import 'compact_chart_renderer.dart';
@@ -32,33 +33,45 @@ Future<void> shareDiaryEntryCard(
 ///
 /// [wanted] is asked once the pages are ready: the person may have left the
 /// screen by then, and a sheet over another one would come out of nowhere.
+/// [onReady] runs as the pages are handed to the sheet: the future itself only
+/// ends when the sheet closes. [origin] is asked then for the pressed button.
 Future<void> shareSwatchChart(
   ShareSink sink,
   SwatchChartSpec spec, {
   bool Function()? wanted,
+  void Function()? onReady,
+  Rect? Function()? origin,
 }) async {
   final List<Uint8List> pages = await renderSwatchChart(spec);
   if (wanted != null && !wanted()) return;
   final String brand = _slug(spec.brand);
-  await sink.shareImages(<ShareImage>[
-    for (int i = 0; i < pages.length; i++)
-      ShareImage(
-        bytes: pages[i],
-        name: 'ink-lab-$brand-chart-${i + 1}-of-${pages.length}.png',
-      ),
-  ], subject: '${spec.brand} · ${spec.title}');
+  onReady?.call();
+  await sink.shareImages(
+    <ShareImage>[
+      for (int i = 0; i < pages.length; i++)
+        ShareImage(
+          bytes: pages[i],
+          name: 'ink-lab-$brand-chart-${i + 1}-of-${pages.length}.png',
+        ),
+    ],
+    subject: '${spec.brand} · ${spec.title}',
+    origin: origin?.call(),
+  );
 }
 
 /// Renders the one-sheet chart as a PDF of the chosen paper and opens the
 /// share sheet with it, to print or save.
-/// [wanted] as in [shareSwatchChart].
+/// [wanted], [onReady] and [origin] as in [shareSwatchChart].
 Future<void> shareCompactChart(
   ShareSink sink,
   CompactChartSpec spec, {
   bool Function()? wanted,
+  void Function()? onReady,
+  Rect? Function()? origin,
 }) async {
   final Uint8List pdf = await renderCompactChartPdf(spec);
   if (wanted != null && !wanted()) return;
+  onReady?.call();
   await sink.shareFile(
     pdf,
     name:
@@ -66,6 +79,7 @@ Future<void> shareCompactChart(
         '-sheet-${spec.chart.paper.id}.pdf',
     mimeType: 'application/pdf',
     subject: '${spec.title} · ${spec.subtitle}',
+    origin: origin?.call(),
   );
 }
 

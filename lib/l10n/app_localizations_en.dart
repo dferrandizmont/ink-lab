@@ -243,7 +243,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pick OpenRouter below to use an AI';
 
   @override
-  String get settingsAiEnabledSubtitleOnDevice => 'Gemini Nano on this phone';
+  String get settingsAiEnabledSubtitleOnDevice => 'Gemini Nano on this device';
 
   @override
   String get settingsAiEnabledSubtitleOpenRouter =>
@@ -251,11 +251,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiExplainColourTheory =>
-      'Palettes come from the built-in colour-theory engine. No AI, nothing leaves your phone.';
+      'Palettes come from the built-in colour-theory engine. No AI, nothing leaves your device.';
 
   @override
   String get settingsAiExplainOnDevice =>
-      'Gemini Nano runs on this phone and your requests stay on it. Google\'s ML Kit sends Google usage diagnostics.';
+      'Gemini Nano runs on this device and your requests stay on it. Google\'s ML Kit sends Google usage diagnostics.';
 
   @override
   String get settingsAiExplainOpenRouter =>
@@ -345,11 +345,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureColourTheory =>
-      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose On-device or OpenRouter to use an AI.';
+      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose On-device or OpenRouter to use an AI.';
 
   @override
   String get settingsAiDisclosureColourTheoryNoOnDevice =>
-      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose OpenRouter to use an AI.';
+      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose OpenRouter to use an AI.';
 
   @override
   String get settingsAiDisclosureConfirm => 'Enable';
@@ -359,18 +359,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureOnDevice =>
-      'On-device (Gemini Nano) requests are answered by the model on this phone: your scenario and colour codes never leave it, and no key is needed. To check, download and run the model, the app uses Google\'s ML Kit, which sends Google usage diagnostics (phone model, app version, per-install identifiers, errors and sizes), never your prompts, colours or photos. Nothing is sent while this switch is off.';
+      'On-device (Gemini Nano) requests are answered by the model on this device: your scenario and colour codes never leave it, and no key is needed. To check, download and run the model, the app uses Google\'s ML Kit, which sends Google usage diagnostics (device model, app version, per-install identifiers, errors and sizes), never your prompts, colours or photos. Nothing is sent while this switch is off.';
 
   @override
   String get settingsAiOnDeviceName => 'On-device (Gemini Nano)';
 
   @override
   String get settingsAiOnDevicePrivacy =>
-      'Your requests stay on this phone. ML Kit sends Google usage diagnostics, never your prompts, colours or photos.';
+      'Your requests stay on this device. ML Kit sends Google usage diagnostics, never your prompts, colours or photos.';
 
   @override
   String get settingsAiOnDeviceDownloadable =>
-      'The model is not on this phone yet. Android downloads it once and keeps it for every app.';
+      'The model is not on this device yet. Android downloads it once and keeps it for every app.';
 
   @override
   String get settingsAiOnDeviceDownloading => 'Downloading the model...';
@@ -381,22 +381,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiEnabledSubtitleOnDeviceIos =>
-      'Apple Intelligence on this phone';
+      'Apple Intelligence on this device';
 
   @override
   String get settingsAiExplainOnDeviceIos =>
-      'Apple\'s model runs on this phone and your requests stay on it.';
+      'Apple\'s model runs on this device and your requests stay on it.';
 
   @override
   String get settingsAiDisclosureOnDeviceIos =>
-      'On-device (Apple Intelligence) requests are answered by Apple\'s model on this phone: your scenario and colour codes never leave it, and no key is needed. iOS installs and manages the model with Apple Intelligence; the app downloads nothing and uses no other service for it, so nothing is sent.';
+      'On-device (Apple Intelligence) requests are answered by Apple\'s model on this device: your scenario and colour codes never leave it, and no key is needed. iOS installs and manages the model with Apple Intelligence; the app downloads nothing and uses no other service for it, so nothing is sent.';
 
   @override
   String get settingsAiOnDeviceNameIos => 'On-device (Apple Intelligence)';
 
   @override
   String get settingsAiOnDevicePrivacyIos =>
-      'Your requests stay on this phone. Nothing is sent, not your prompts, colours or photos.';
+      'Your requests stay on this device. Nothing is sent, not your prompts, colours or photos.';
 
   @override
   String get settingsAiOnDevicePreparingIos =>
@@ -408,17 +408,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureColourTheoryIos =>
-      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. Choose On-device or OpenRouter to use an AI.';
+      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. Choose On-device or OpenRouter to use an AI.';
 
   @override
   String get settingsAiDisclosureColourTheoryNoOnDeviceIos =>
-      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. Choose OpenRouter to use an AI.';
+      'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. Choose OpenRouter to use an AI.';
 
   @override
   String get settingsAiOnDeviceCheckAgain => 'Check again';
 
   @override
-  String get settingsAiOnDeviceReady => 'The model is ready on this phone.';
+  String get settingsAiOnDeviceReady => 'The model is ready on this device.';
 
   @override
   String get settingsAiOnDeviceDownload => 'Download model';
@@ -5746,7 +5746,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAiOnDeviceUnavailable =>
-      'On-device AI is not available on this phone right now. Colour theory is used until it is.';
+      'On-device AI is not available right now. Colour theory is used until it is.';
 
   @override
   String get settingsAiOnDeviceNotEnabledIos =>
@@ -6037,8 +6037,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errTimeout => 'The on-device model took too long. Try again.';
 
   @override
-  String get errOnDeviceUnavailable =>
-      'The on-device model is not ready on this phone.';
+  String get errOnDeviceUnavailable => 'The on-device model is not ready.';
 
   @override
   String get errUnknown => 'AI suggestions are unavailable.';
@@ -7774,6 +7773,210 @@ class AppLocalizationsEn extends AppLocalizations {
   String get buyNextRefill => 'Dried out: a refill brings it back.';
 
   @override
+  String get setAdvisorTitle => 'Set advisor';
+
+  @override
+  String get setAdvisorHint => 'Which set would give you the most new colours';
+
+  @override
+  String get setAdvisorOhuhuSets => 'Ohuhu sets';
+
+  @override
+  String get setAdvisorAllLines => 'All';
+
+  @override
+  String get setAdvisorLines => 'Series';
+
+  @override
+  String get setAdvisorLegendDifferent => 'Different';
+
+  @override
+  String get setAdvisorLegendSimilar => 'Look-alikes';
+
+  @override
+  String get setAdvisorLegendOwned => 'Owned';
+
+  @override
+  String setAdvisorDifferentUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'different',
+      one: 'different',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorColoursUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'colours',
+      one: 'colour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorRowCounts(int similar, int owned) {
+    String _temp0 = intl.Intl.pluralLogic(
+      similar,
+      locale: localeName,
+      other: '$similar look-alikes',
+      one: '1 look-alike',
+    );
+    return '$_temp0 · $owned owned';
+  }
+
+  @override
+  String setAdvisorOwnedCount(int count) {
+    return '$count owned';
+  }
+
+  @override
+  String setAdvisorSameAs(String sets) {
+    return 'Same markers as $sets';
+  }
+
+  @override
+  String get setAdvisorNothingOwned =>
+      'You have not ticked any Ohuhu marker yet: sets are ordered by how many colours they have.';
+
+  @override
+  String get setAdvisorNothingNew =>
+      'No set here adds a colour you do not have.';
+
+  @override
+  String setAdvisorNoneNew(int count) {
+    return 'Add nothing ($count)';
+  }
+
+  @override
+  String get setAdvisorNoneNewHint => 'You already own all their colours';
+
+  @override
+  String get setAdvisorOlder => 'Older editions';
+
+  @override
+  String get setAdvisorOlderHint =>
+      'Older or regional boxes, from community data';
+
+  @override
+  String get setAdvisorAllOwnedTitle => 'You own every set';
+
+  @override
+  String get setAdvisorAllOwnedBody => 'There is nothing left to compare.';
+
+  @override
+  String setAdvisorNoSetsTitle(String brand) {
+    return 'No $brand sets';
+  }
+
+  @override
+  String get setAdvisorNoSetsBody =>
+      'For now the advisor only knows Ohuhu sets.';
+
+  @override
+  String get setAdvisorChangeBrand => 'Change brand';
+
+  @override
+  String setAdvisorFreshHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count different from yours',
+      one: '1 different from yours',
+      zero: 'None different from yours',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorColoursHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colours',
+      one: '1 colour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorSimilarHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count look like yours',
+      one: '1 looks like one of yours',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorSimilarHint =>
+      'Left, the one in the set; right, the one you have.';
+
+  @override
+  String setAdvisorDriedHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Replaces $count dried-out markers',
+      one: 'Replaces 1 dried-out marker',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorSimilarNotAdded => 'Look-alikes are not added';
+
+  @override
+  String setAdvisorAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add $count to wishlist',
+      one: 'Add 1 to wishlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count added to your wishlist',
+      one: '1 added to your wishlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorAlreadyWished(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count are already on your wishlist',
+      one: '1 is already on your wishlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorNothingToAdd => 'Nothing different to add';
+
+  @override
+  String get setAdvisorSetOwned => 'You own this set';
+
+  @override
+  String setAdvisorPairSemantics(String code, String owned) {
+    return '$code, looks like $owned, which you have';
+  }
+
+  @override
   String onboardingDoneWholeRange(String brand) {
     return 'Until you pick sets, Match and Swatches show the whole $brand range. Palette and Ideas need the markers you own.';
   }
@@ -8231,7 +8434,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupReminderNever =>
-      'You have data in the app and no backup yet. Save a backup file to keep it safe if you change or reset your phone.';
+      'You have data in the app and no backup yet. Save a backup file to keep it safe if you change or reset your device.';
 
   @override
   String get settingsBackupReminderOld =>
@@ -8417,6 +8620,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get swatchShadowLightNone => 'None in your collection';
+
+  @override
+  String get swatchShadingTitle => 'Shadows by temperature';
+
+  @override
+  String get swatchShadingOrder => 'light → dark';
+
+  @override
+  String get swatchShadingWarm => 'Warm';
+
+  @override
+  String get swatchShadingNeutral => 'Neutral';
+
+  @override
+  String get swatchShadingCool => 'Cool';
+
+  @override
+  String get swatchShadingRowNone => 'None that fits';
+
+  @override
+  String get swatchShadingNone => 'No shadow fits this colour.';
+
+  @override
+  String swatchShadingSemantics(
+    String temperature,
+    String code,
+    String name,
+    int position,
+    int total,
+  ) {
+    return '$temperature, $code, $name, $position of $total, light to dark';
+  }
 
   @override
   String get swatchBlendWith => 'Blend with…';
@@ -8918,6 +9153,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'This marker is no longer in the catalogue.';
 
   @override
+  String get pageTryHighlightTitle => 'Highlight a marker';
+
+  @override
+  String get pageTryHighlightNone => 'None';
+
+  @override
+  String get pageTryHighlightUnpainted =>
+      'Paint a zone first to highlight its marker.';
+
+  @override
+  String get pageTryHighlightRemove => 'Remove';
+
+  @override
+  String get pageTryHighlightOff => 'Remove highlight';
+
+  @override
+  String get pageTryHighlightZones => 'Highlight its zones';
+
+  @override
+  String get pageTryHighlightChange => 'Change the highlighted marker';
+
+  @override
+  String pageTryHighlightSemantics(String marker, String zones) {
+    return 'Highlighting $marker: $zones';
+  }
+
+  @override
+  String get pageTryHighlightRemoved => 'Highlight removed';
+
+  @override
   String get pageTryChangeMarker => 'Change marker';
 
   @override
@@ -9295,6 +9560,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importAddAndUpdate(int added, int updated) {
+    return 'Add $added, update $updated';
+  }
+
+  @override
   String importUpdated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9528,6 +9798,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareAsTextHint => 'For Reddit, Discord or a note.';
+
+  @override
+  String get shareTextNoColourHint =>
+      '“#none” marks a marker without a colour.';
 
   @override
   String get shareAsFile => 'As a file';
@@ -10042,6 +10316,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Print at actual size on A4, portrait.';
 
   @override
+  String get collectionChartNoBlender => 'The colourless blender is left out.';
+
+  @override
   String get chartSheetTitle => 'My markers';
 
   @override
@@ -10098,4 +10375,128 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chartSheetFamilyGreys => 'Greys';
+
+  @override
+  String get blendChartTitle => 'Blend chart';
+
+  @override
+  String get blendChartHint =>
+      'Smooth blends from light to dark with three markers.';
+
+  @override
+  String get blendChartSource => 'Markers to blend';
+
+  @override
+  String get blendChartMine => 'My markers';
+
+  @override
+  String get blendChartBrand => 'Whole brand';
+
+  @override
+  String get blendChartFamilyTitle => 'Colour family';
+
+  @override
+  String get blendChartAllFamilies => 'All families';
+
+  @override
+  String blendChartCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blends',
+      one: '1 blend',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blendChartOrder => 'light → dark';
+
+  @override
+  String get blendChartRoleLight => 'Light';
+
+  @override
+  String get blendChartRoleMid => 'Mid';
+
+  @override
+  String get blendChartRoleDark => 'Dark';
+
+  @override
+  String get blendChartDetailTitle => 'Gradient to blend';
+
+  @override
+  String blendChartStripSemantics(String light, String mid, String dark) {
+    return 'Blend: light $light, mid $mid, dark $dark';
+  }
+
+  @override
+  String get blendChartSave => 'Save to My recipes';
+
+  @override
+  String get blendChartSaved => 'Saved in My recipes';
+
+  @override
+  String get blendChartSaveFailed => 'Couldn’t save. Try again';
+
+  @override
+  String get blendChartOpenPalette => 'Open in Palette';
+
+  @override
+  String blendChartRecipeName(String codes) {
+    return 'Blend $codes';
+  }
+
+  @override
+  String get blendChartFewTitle => 'Not enough markers';
+
+  @override
+  String blendChartFewBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You have $count.',
+      zero: 'You have none.',
+    );
+    return 'A blend takes at least three that are not dried out. $_temp0';
+  }
+
+  @override
+  String blendChartFewBrandBody(String brand) {
+    return '$brand has fewer than three colours to blend.';
+  }
+
+  @override
+  String get blendChartNoneTitle => 'No smooth blends';
+
+  @override
+  String get blendChartNoneMine => 'No three of your markers blend smoothly.';
+
+  @override
+  String get blendChartNoneBrand =>
+      'No three markers of this brand blend smoothly.';
+
+  @override
+  String blendChartFamilyEmptyTitle(String family) {
+    return '$family: no blends';
+  }
+
+  @override
+  String get blendChartFamilyEmptyMine =>
+      'No three of your markers in this family blend smoothly.';
+
+  @override
+  String get blendChartFamilyEmptyBrand =>
+      'No three markers of this brand in this family blend smoothly.';
+
+  @override
+  String get blendChartSeeBrand => 'See the whole brand';
+
+  @override
+  String get blendChartSeeAll => 'See all families';
+
+  @override
+  String get blendChartReason => 'From the blend chart';
+
+  @override
+  String get blendChartLoading => 'Looking for blends';
 }

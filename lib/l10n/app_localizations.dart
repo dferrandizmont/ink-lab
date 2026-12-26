@@ -517,7 +517,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiEnabledSubtitleOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'Gemini Nano on this phone'**
+  /// **'Gemini Nano on this device'**
   String get settingsAiEnabledSubtitleOnDevice;
 
   /// No description provided for @settingsAiEnabledSubtitleOpenRouter.
@@ -529,13 +529,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiExplainColourTheory.
   ///
   /// In en, this message translates to:
-  /// **'Palettes come from the built-in colour-theory engine. No AI, nothing leaves your phone.'**
+  /// **'Palettes come from the built-in colour-theory engine. No AI, nothing leaves your device.'**
   String get settingsAiExplainColourTheory;
 
   /// No description provided for @settingsAiExplainOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'Gemini Nano runs on this phone and your requests stay on it. Google\'s ML Kit sends Google usage diagnostics.'**
+  /// **'Gemini Nano runs on this device and your requests stay on it. Google\'s ML Kit sends Google usage diagnostics.'**
   String get settingsAiExplainOnDevice;
 
   /// No description provided for @settingsAiExplainOpenRouter.
@@ -697,13 +697,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiDisclosureColourTheory.
   ///
   /// In en, this message translates to:
-  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose On-device or OpenRouter to use an AI.'**
+  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose On-device or OpenRouter to use an AI.'**
   String get settingsAiDisclosureColourTheory;
 
   /// No description provided for @settingsAiDisclosureColourTheoryNoOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose OpenRouter to use an AI.'**
+  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. On Android, the app may ask Google\'s ML Kit whether Gemini Nano is available; ML Kit sends Google usage diagnostics, never your colours or photos. Choose OpenRouter to use an AI.'**
   String get settingsAiDisclosureColourTheoryNoOnDevice;
 
   /// No description provided for @settingsAiDisclosureConfirm.
@@ -721,7 +721,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiDisclosureOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'On-device (Gemini Nano) requests are answered by the model on this phone: your scenario and colour codes never leave it, and no key is needed. To check, download and run the model, the app uses Google\'s ML Kit, which sends Google usage diagnostics (phone model, app version, per-install identifiers, errors and sizes), never your prompts, colours or photos. Nothing is sent while this switch is off.'**
+  /// **'On-device (Gemini Nano) requests are answered by the model on this device: your scenario and colour codes never leave it, and no key is needed. To check, download and run the model, the app uses Google\'s ML Kit, which sends Google usage diagnostics (device model, app version, per-install identifiers, errors and sizes), never your prompts, colours or photos. Nothing is sent while this switch is off.'**
   String get settingsAiDisclosureOnDevice;
 
   /// No description provided for @settingsAiOnDeviceName.
@@ -733,13 +733,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiOnDevicePrivacy.
   ///
   /// In en, this message translates to:
-  /// **'Your requests stay on this phone. ML Kit sends Google usage diagnostics, never your prompts, colours or photos.'**
+  /// **'Your requests stay on this device. ML Kit sends Google usage diagnostics, never your prompts, colours or photos.'**
   String get settingsAiOnDevicePrivacy;
 
   /// No description provided for @settingsAiOnDeviceDownloadable.
   ///
   /// In en, this message translates to:
-  /// **'The model is not on this phone yet. Android downloads it once and keeps it for every app.'**
+  /// **'The model is not on this device yet. Android downloads it once and keeps it for every app.'**
   String get settingsAiOnDeviceDownloadable;
 
   /// No description provided for @settingsAiOnDeviceDownloading.
@@ -757,19 +757,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiEnabledSubtitleOnDeviceIos.
   ///
   /// In en, this message translates to:
-  /// **'Apple Intelligence on this phone'**
+  /// **'Apple Intelligence on this device'**
   String get settingsAiEnabledSubtitleOnDeviceIos;
 
   /// No description provided for @settingsAiExplainOnDeviceIos.
   ///
   /// In en, this message translates to:
-  /// **'Apple\'s model runs on this phone and your requests stay on it.'**
+  /// **'Apple\'s model runs on this device and your requests stay on it.'**
   String get settingsAiExplainOnDeviceIos;
 
   /// No description provided for @settingsAiDisclosureOnDeviceIos.
   ///
   /// In en, this message translates to:
-  /// **'On-device (Apple Intelligence) requests are answered by Apple\'s model on this phone: your scenario and colour codes never leave it, and no key is needed. iOS installs and manages the model with Apple Intelligence; the app downloads nothing and uses no other service for it, so nothing is sent.'**
+  /// **'On-device (Apple Intelligence) requests are answered by Apple\'s model on this device: your scenario and colour codes never leave it, and no key is needed. iOS installs and manages the model with Apple Intelligence; the app downloads nothing and uses no other service for it, so nothing is sent.'**
   String get settingsAiDisclosureOnDeviceIos;
 
   /// No description provided for @settingsAiOnDeviceNameIos.
@@ -781,7 +781,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiOnDevicePrivacyIos.
   ///
   /// In en, this message translates to:
-  /// **'Your requests stay on this phone. Nothing is sent, not your prompts, colours or photos.'**
+  /// **'Your requests stay on this device. Nothing is sent, not your prompts, colours or photos.'**
   String get settingsAiOnDevicePrivacyIos;
 
   /// No description provided for @settingsAiOnDevicePreparingIos.
@@ -799,13 +799,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiDisclosureColourTheoryIos.
   ///
   /// In en, this message translates to:
-  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. Choose On-device or OpenRouter to use an AI.'**
+  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. Choose On-device or OpenRouter to use an AI.'**
   String get settingsAiDisclosureColourTheoryIos;
 
   /// No description provided for @settingsAiDisclosureColourTheoryNoOnDeviceIos.
   ///
   /// In en, this message translates to:
-  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your phone. Choose OpenRouter to use an AI.'**
+  /// **'With Colour theory selected, palettes come from the built-in engine: no AI is used and they stay on your device. Choose OpenRouter to use an AI.'**
   String get settingsAiDisclosureColourTheoryNoOnDeviceIos;
 
   /// No description provided for @settingsAiOnDeviceCheckAgain.
@@ -817,7 +817,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiOnDeviceReady.
   ///
   /// In en, this message translates to:
-  /// **'The model is ready on this phone.'**
+  /// **'The model is ready on this device.'**
   String get settingsAiOnDeviceReady;
 
   /// No description provided for @settingsAiOnDeviceDownload.
@@ -9304,7 +9304,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiOnDeviceUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'On-device AI is not available on this phone right now. Colour theory is used until it is.'**
+  /// **'On-device AI is not available right now. Colour theory is used until it is.'**
   String get settingsAiOnDeviceUnavailable;
 
   /// No description provided for @settingsAiOnDeviceNotEnabledIos.
@@ -9610,7 +9610,7 @@ abstract class AppLocalizations {
   /// No description provided for @errOnDeviceUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The on-device model is not ready on this phone.'**
+  /// **'The on-device model is not ready.'**
   String get errOnDeviceUnavailable;
 
   /// No description provided for @errUnknown.
@@ -12517,6 +12517,222 @@ abstract class AppLocalizations {
   /// **'Dried out: a refill brings it back.'**
   String get buyNextRefill;
 
+  /// Row in My collection and title of its page: which retail set adds most.
+  ///
+  /// In en, this message translates to:
+  /// **'Set advisor'**
+  String get setAdvisorTitle;
+
+  /// Subtitle of the Set advisor row.
+  ///
+  /// In en, this message translates to:
+  /// **'Which set would give you the most new colours'**
+  String get setAdvisorHint;
+
+  /// Shown when the active brand is not Ohuhu: the advisor is about Ohuhu sets.
+  ///
+  /// In en, this message translates to:
+  /// **'Ohuhu sets'**
+  String get setAdvisorOhuhuSets;
+
+  /// Segment: the sets of every line (Oahu, Honolulu, Kaala).
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get setAdvisorAllLines;
+
+  /// Screen reader label of the line segments.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get setAdvisorLines;
+
+  /// Legend: colours unlike any owned marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Different'**
+  String get setAdvisorLegendDifferent;
+
+  /// Legend: colours that look like an owned marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Look-alikes'**
+  String get setAdvisorLegendSimilar;
+
+  /// Legend: colours already owned.
+  ///
+  /// In en, this message translates to:
+  /// **'Owned'**
+  String get setAdvisorLegendOwned;
+
+  /// Word under the big number of a set row (the number is not repeated).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{different} other{different}}'**
+  String setAdvisorDifferentUnit(int count);
+
+  /// Word under the big number when the user owns no marker.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{colour} other{colours}}'**
+  String setAdvisorColoursUnit(int count);
+
+  /// Line under a set name.
+  ///
+  /// In en, this message translates to:
+  /// **'{similar, plural, =1{1 look-alike} other{{similar} look-alikes}} · {owned} owned'**
+  String setAdvisorRowCounts(int similar, int owned);
+
+  /// How many colours of a set the user has already.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} owned'**
+  String setAdvisorOwnedCount(int count);
+
+  /// Other sets (editions) that hold exactly the same markers.
+  ///
+  /// In en, this message translates to:
+  /// **'Same markers as {sets}'**
+  String setAdvisorSameAs(String sets);
+
+  /// Note above the ranking when the user owns no Ohuhu marker.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not ticked any Ohuhu marker yet: sets are ordered by how many colours they have.'**
+  String get setAdvisorNothingOwned;
+
+  /// Shown when no set of the list adds a colour.
+  ///
+  /// In en, this message translates to:
+  /// **'No set here adds a colour you do not have.'**
+  String get setAdvisorNothingNew;
+
+  /// Folded group: sets that add no new colour.
+  ///
+  /// In en, this message translates to:
+  /// **'Add nothing ({count})'**
+  String setAdvisorNoneNew(int count);
+
+  /// Subtitle of the group of sets that add nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'You already own all their colours'**
+  String get setAdvisorNoneNewHint;
+
+  /// Folded group of community and older sets.
+  ///
+  /// In en, this message translates to:
+  /// **'Older editions'**
+  String get setAdvisorOlder;
+
+  /// Subtitle of the older editions group. Do not say they are discontinued.
+  ///
+  /// In en, this message translates to:
+  /// **'Older or regional boxes, from community data'**
+  String get setAdvisorOlderHint;
+
+  /// Empty state: the user owns every set.
+  ///
+  /// In en, this message translates to:
+  /// **'You own every set'**
+  String get setAdvisorAllOwnedTitle;
+
+  /// Empty state body: the user owns every set.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing left to compare.'**
+  String get setAdvisorAllOwnedBody;
+
+  /// Empty state: the brand has no set data.
+  ///
+  /// In en, this message translates to:
+  /// **'No {brand} sets'**
+  String setAdvisorNoSetsTitle(String brand);
+
+  /// Empty state body: only Ohuhu publishes its sets.
+  ///
+  /// In en, this message translates to:
+  /// **'For now the advisor only knows Ohuhu sets.'**
+  String get setAdvisorNoSetsBody;
+
+  /// Button that opens the brand picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Change brand'**
+  String get setAdvisorChangeBrand;
+
+  /// Heading of the colours of a set unlike any owned marker.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None different from yours} =1{1 different from yours} other{{count} different from yours}}'**
+  String setAdvisorFreshHeading(int count);
+
+  /// Heading of the colours of a set when the user owns no marker.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 colour} other{{count} colours}}'**
+  String setAdvisorColoursHeading(int count);
+
+  /// Heading of the colours of a set that look like an owned marker.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 looks like one of yours} other{{count} look like yours}}'**
+  String setAdvisorSimilarHeading(int count);
+
+  /// Explains the two halves of the look-alike swatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Left, the one in the set; right, the one you have.'**
+  String get setAdvisorSimilarHint;
+
+  /// Heading: dried-out markers that the set holds again.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Replaces 1 dried-out marker} other{Replaces {count} dried-out markers}}'**
+  String setAdvisorDriedHeading(int count);
+
+  /// Note over the wishlist button.
+  ///
+  /// In en, this message translates to:
+  /// **'Look-alikes are not added'**
+  String get setAdvisorSimilarNotAdded;
+
+  /// Button: put the different markers of the set on the wishlist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 to wishlist} other{Add {count} to wishlist}}'**
+  String setAdvisorAdd(int count);
+
+  /// Note after the button added markers to the wishlist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 added to your wishlist} other{{count} added to your wishlist}}'**
+  String setAdvisorAdded(int count);
+
+  /// Note: some of the markers are already on the wishlist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 is already on your wishlist} other{{count} are already on your wishlist}}'**
+  String setAdvisorAlreadyWished(int count);
+
+  /// Note: the set has no different colour to add.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing different to add'**
+  String get setAdvisorNothingToAdd;
+
+  /// The open set is now part of the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'You own this set'**
+  String get setAdvisorSetOwned;
+
+  /// Screen reader: a colour of the set next to the owned marker it looks like.
+  ///
+  /// In en, this message translates to:
+  /// **'{code}, looks like {owned}, which you have'**
+  String setAdvisorPairSemantics(String code, String owned);
+
   /// No description provided for @onboardingDoneWholeRange.
   ///
   /// In en, this message translates to:
@@ -13240,7 +13456,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupReminderNever.
   ///
   /// In en, this message translates to:
-  /// **'You have data in the app and no backup yet. Save a backup file to keep it safe if you change or reset your phone.'**
+  /// **'You have data in the app and no backup yet. Save a backup file to keep it safe if you change or reset your device.'**
   String get settingsBackupReminderNever;
 
   /// No description provided for @settingsBackupReminderOld.
@@ -13572,6 +13788,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None in your collection'**
   String get swatchShadowLightNone;
+
+  /// Heading over the warm, neutral and cool shadows of a marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadows by temperature'**
+  String get swatchShadingTitle;
+
+  /// Caption beside the heading: the direction every row reads.
+  ///
+  /// In en, this message translates to:
+  /// **'light → dark'**
+  String get swatchShadingOrder;
+
+  /// Row of shadows shifted to the warm side (plural of "shadow").
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get swatchShadingWarm;
+
+  /// Row of shadows that keep the hue (plural of "shadow").
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral'**
+  String get swatchShadingNeutral;
+
+  /// Row of shadows shifted to the cool side (plural of "shadow").
+  ///
+  /// In en, this message translates to:
+  /// **'Cool'**
+  String get swatchShadingCool;
+
+  /// In an empty row. The cause may be the collection or the colour itself (some blues have no warm or cool shadow), so do not say the user owns none.
+  ///
+  /// In en, this message translates to:
+  /// **'None that fits'**
+  String get swatchShadingRowNone;
+
+  /// In place of the three rows when all are empty. Keep it short, and true whatever the cause.
+  ///
+  /// In en, this message translates to:
+  /// **'No shadow fits this colour.'**
+  String get swatchShadingNone;
+
+  /// Screen reader label of one shadow swatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{temperature}, {code}, {name}, {position} of {total}, light to dark'**
+  String swatchShadingSemantics(
+    String temperature,
+    String code,
+    String name,
+    int position,
+    int total,
+  );
 
   /// No description provided for @swatchBlendWith.
   ///
@@ -14353,6 +14623,60 @@ abstract class AppLocalizations {
   /// **'This marker is no longer in the catalogue.'**
   String get pageTryZoneMarkerUnknown;
 
+  /// Row of the "How it looks" sheet and title of the list of markers of the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight a marker'**
+  String get pageTryHighlightTitle;
+
+  /// No marker highlighted (masculine: marker).
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get pageTryHighlightNone;
+
+  /// No description provided for @pageTryHighlightUnpainted.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint a zone first to highlight its marker.'**
+  String get pageTryHighlightUnpainted;
+
+  /// Short button that turns the highlight off; it does not erase or remove the marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get pageTryHighlightRemove;
+
+  /// Turns the highlight off; also the screen-reader label of the short button.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove highlight'**
+  String get pageTryHighlightOff;
+
+  /// Highlights every zone painted with the marker of this zone.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight its zones'**
+  String get pageTryHighlightZones;
+
+  /// No description provided for @pageTryHighlightChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the highlighted marker'**
+  String get pageTryHighlightChange;
+
+  /// Screen reader: the highlighted marker and its number of zones.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighting {marker}: {zones}'**
+  String pageTryHighlightSemantics(String marker, String zones);
+
+  /// Screen reader announcement: the highlight went off.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight removed'**
+  String get pageTryHighlightRemoved;
+
   /// No description provided for @pageTryChangeMarker.
   ///
   /// In en, this message translates to:
@@ -14887,6 +15211,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Update 1 marker} other{Update {count} markers}}'**
   String importUpdate(int count);
 
+  /// Button of the import preview when it adds markers to the set and also updates others that are already in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {added}, update {updated}'**
+  String importAddAndUpdate(int added, int updated);
+
   /// No description provided for @importUpdated.
   ///
   /// In en, this message translates to:
@@ -15198,6 +15528,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For Reddit, Discord or a note.'**
   String get shareAsTextHint;
+
+  /// Share a set as text: shown when some marker has no colour. #none is written in the text as is, do not translate it.
+  ///
+  /// In en, this message translates to:
+  /// **'“#none” marks a marker without a colour.'**
+  String get shareTextNoColourHint;
 
   /// No description provided for @shareAsFile.
   ///
@@ -15967,6 +16303,12 @@ abstract class AppLocalizations {
   /// **'Print at actual size on A4, portrait.'**
   String get collectionChartDetailedHint;
 
+  /// Printable swatch chart, after the print hint of the one-sheet format: the colourless blender the user owns is not on the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'The colourless blender is left out.'**
+  String get collectionChartNoBlender;
+
   /// Title drawn on the one-sheet swatch chart image.
   ///
   /// In en, this message translates to:
@@ -16056,6 +16398,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Greys'**
   String get chartSheetFamilyGreys;
+
+  /// Title of the page and of its row in the collection tools: smooth three-marker blends.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend chart'**
+  String get blendChartTitle;
+
+  /// Subtitle of the blend chart row in the collection tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth blends from light to dark with three markers.'**
+  String get blendChartHint;
+
+  /// Screen reader label of the segmented control that picks which markers the chart uses.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers to blend'**
+  String get blendChartSource;
+
+  /// Segment: blends made with the user's own markers.
+  ///
+  /// In en, this message translates to:
+  /// **'My markers'**
+  String get blendChartMine;
+
+  /// Segment: blends made with the whole range of the active brand.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole brand'**
+  String get blendChartBrand;
+
+  /// Title of the sheet that picks a colour family.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour family'**
+  String get blendChartFamilyTitle;
+
+  /// Picker option that shows every colour family.
+  ///
+  /// In en, this message translates to:
+  /// **'All families'**
+  String get blendChartAllFamilies;
+
+  /// How many blends the list shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 blend} other{{count} blends}}'**
+  String blendChartCount(int count);
+
+  /// Caption beside the count: the direction every strip reads.
+  ///
+  /// In en, this message translates to:
+  /// **'light → dark'**
+  String get blendChartOrder;
+
+  /// Role of the lightest marker of a blend.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get blendChartRoleLight;
+
+  /// Role of the middle marker of a blend.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid'**
+  String get blendChartRoleMid;
+
+  /// Role of the darkest marker of a blend.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get blendChartRoleDark;
+
+  /// Heading of the detail of one blend.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient to blend'**
+  String get blendChartDetailTitle;
+
+  /// Screen reader label of a gradient strip; each placeholder is a marker (code and name).
+  ///
+  /// In en, this message translates to:
+  /// **'Blend: light {light}, mid {mid}, dark {dark}'**
+  String blendChartStripSemantics(String light, String mid, String dark);
+
+  /// Main button of a blend.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to My recipes'**
+  String get blendChartSave;
+
+  /// The same button once the blend is a recipe; a tap opens the recipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in My recipes'**
+  String get blendChartSaved;
+
+  /// The same button after saving the recipe failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save. Try again'**
+  String get blendChartSaveFailed;
+
+  /// Button that loads the three markers in the Palette tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Palette'**
+  String get blendChartOpenPalette;
+
+  /// Default name of the recipe saved from a blend; codes is like "B111 → BV314 → B115".
+  ///
+  /// In en, this message translates to:
+  /// **'Blend {codes}'**
+  String blendChartRecipeName(String codes);
+
+  /// Title of the state with fewer than three usable markers.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough markers'**
+  String get blendChartFewTitle;
+
+  /// Text of the state with fewer than three usable markers of the user.
+  ///
+  /// In en, this message translates to:
+  /// **'A blend takes at least three that are not dried out. {count, plural, =0{You have none.} other{You have {count}.}}'**
+  String blendChartFewBody(int count);
+
+  /// The same state when the whole brand is shown (for example a small custom set).
+  ///
+  /// In en, this message translates to:
+  /// **'{brand} has fewer than three colours to blend.'**
+  String blendChartFewBrandBody(String brand);
+
+  /// Title of the state where no three markers blend smoothly.
+  ///
+  /// In en, this message translates to:
+  /// **'No smooth blends'**
+  String get blendChartNoneTitle;
+
+  /// Text of that state for the user's markers.
+  ///
+  /// In en, this message translates to:
+  /// **'No three of your markers blend smoothly.'**
+  String get blendChartNoneMine;
+
+  /// Text of that state for the whole brand.
+  ///
+  /// In en, this message translates to:
+  /// **'No three markers of this brand blend smoothly.'**
+  String get blendChartNoneBrand;
+
+  /// Title when the chosen colour family has no blend.
+  ///
+  /// In en, this message translates to:
+  /// **'{family}: no blends'**
+  String blendChartFamilyEmptyTitle(String family);
+
+  /// Text when the chosen family has no blend with the user's markers.
+  ///
+  /// In en, this message translates to:
+  /// **'No three of your markers in this family blend smoothly.'**
+  String get blendChartFamilyEmptyMine;
+
+  /// The same for the whole brand.
+  ///
+  /// In en, this message translates to:
+  /// **'No three markers of this brand in this family blend smoothly.'**
+  String get blendChartFamilyEmptyBrand;
+
+  /// Button of an empty state: switches to the whole brand.
+  ///
+  /// In en, this message translates to:
+  /// **'See the whole brand'**
+  String get blendChartSeeBrand;
+
+  /// Button of an empty family: shows every family.
+  ///
+  /// In en, this message translates to:
+  /// **'See all families'**
+  String get blendChartSeeAll;
+
+  /// Reason line of a palette colour opened from the blend chart.
+  ///
+  /// In en, this message translates to:
+  /// **'From the blend chart'**
+  String get blendChartReason;
+
+  /// Screen reader label while the blends are computed.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for blends'**
+  String get blendChartLoading;
 }
 
 class _AppLocalizationsDelegate

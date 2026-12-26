@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/blend_chart.dart';
 import 'package:ink_lab/core/collection_wheel.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
+import 'package:ink_lab/ui/pages/tools/blend_chart_page.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/tools/blend_recipe_page.dart';
 import 'package:ink_lab/ui/pages/tools/blend_recipes_page.dart';
@@ -372,6 +374,64 @@ void main() {
     await scrollRules(tester, where);
   });
 
+  matrixTest('blend chart', (
+    WidgetTester tester,
+    ToolsEnv env,
+    bool dark,
+  ) async {
+    final String where = 'blend chart ${env.tag}';
+    // An isolate never finishes under the fake clock.
+    BlendChartPage.debugBuilder = (List<MarkerColor> markers) async =>
+        buildBlendChart(markers);
+    addTearDown(() => BlendChartPage.debugBuilder = null);
+    await pumpTools(
+      tester,
+      const BlendChartPage(),
+      env: env,
+      settingsState: mixOnSettings(),
+    );
+    expectLayoutRules(tester, where);
+    final double top = tester.getTopLeft(key('blend-chart-family')).dy;
+
+    final Finder tile = find.byWidgetPredicate((Widget w) {
+      final Key? k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('blend-chart-tile-');
+    }).first;
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expectLayoutRules(tester, '$where, sheet');
+    final Rect save = tester.getRect(key('blend-chart-save'));
+    await tester.ensureVisible(key('blend-chart-save'));
+    await tester.tap(key('blend-chart-save'));
+    await tester.pumpAndSettle();
+    expectLayoutRules(tester, '$where, saved');
+    expect(
+      tester.getRect(key('blend-chart-saved')),
+      save,
+      reason: '$where: the button moved',
+    );
+    await closeSheet(tester, env);
+
+    await tester.tap(key('blend-chart-family'));
+    await tester.pumpAndSettle();
+    expectLayoutRules(tester, '$where, families');
+    await closeSheet(tester, env);
+
+    await tester.tap(find.text(env.t.blendChartBrand));
+    await tester.pumpAndSettle();
+    expectLayoutRules(tester, '$where, whole brand');
+    expect(tester.getTopLeft(key('blend-chart-family')).dy, top, reason: where);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpTools(
+      tester,
+      const BlendChartPage(),
+      env: env,
+      settingsState: emptySettings(),
+    );
+    expectLayoutRules(tester, '$where, nothing owned');
+  });
+
   matrixTest('My collection, Tools group', (
     WidgetTester tester,
     ToolsEnv env,
@@ -387,9 +447,10 @@ void main() {
     await tester.ensureVisible(key('tools-transfer'));
     await tester.pumpAndSettle();
     expectLayoutRules(tester, where);
-    // The four entries open pages that pop back without a trace.
+    // The entries open pages that pop back without a trace.
     for (final String row in <String>[
       'tools-map',
+      'tools-blend-chart',
       'tools-translate',
       'tools-recipes',
       'tools-transfer',

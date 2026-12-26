@@ -281,6 +281,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(_sheetScroll(), const Offset(0, -700));
       await tester.pumpAndSettle();
+      // The drag takes the sheet to full height but, in the pane, also goes
+      // past the ink level: look for it from the top.
+      tester.state<ScrollableState>(_sheetScroll()).position.jumpTo(0);
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         _key('swatch-ink-level'),
         200,

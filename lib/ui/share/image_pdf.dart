@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
+import 'opaque_image_encoder.dart';
 
 /// Builds a PDF of full-page images, one per page.
 ///
@@ -22,9 +23,6 @@ final class ImagePdf {
   >
   _pages = [];
 
-  /// Rows compressed before letting the interface draw a frame.
-  static const int _rowsPerTurn = 128;
-
   /// Adds a page of [width] x [height] millimetres filled with [image], which
   /// must be opaque. The caller still owns [image].
   Future<void> addPage(
@@ -34,31 +32,17 @@ final class ImagePdf {
   }) async {
     final ByteData? raw = await image.toByteData();
     if (raw == null) throw StateError('The image could not be read.');
-    final Uint8List rgba = Uint8List.sublistView(raw);
-    final BytesBuilder data = BytesBuilder(copy: false);
-    final ByteConversionSink deflate = ZLibCodec().encoder
-        .startChunkedConversion(_BytesSink(data));
-    for (int row = 0; row < image.height; row += _rowsPerTurn) {
-      final int end = row + _rowsPerTurn < image.height
-          ? row + _rowsPerTurn
-          : image.height;
-      final Uint8List rgb = Uint8List((end - row) * image.width * 3);
-      int from = row * image.width * 4;
-      for (int to = 0; to < rgb.length; to += 3, from += 4) {
-        rgb[to] = rgba[from];
-        rgb[to + 1] = rgba[from + 1];
-        rgb[to + 2] = rgba[from + 2];
-      }
-      deflate.add(rgb);
-      await Future<void>.delayed(Duration.zero);
-    }
-    deflate.close();
+    final Uint8List data = await compressOpaqueRgb(
+      Uint8List.sublistView(raw),
+      image.width,
+      image.height,
+    );
     _pages.add((
       width: width,
       height: height,
       columns: image.width,
       rows: image.height,
-      data: data.takeBytes(),
+      data: data,
     ));
   }
 
@@ -129,17 +113,4 @@ final class ImagePdf {
   /// A PDF text string that holds any language.
   static String _utf16(String s) =>
       '<FEFF${<String>[for (final int unit in s.codeUnits) unit.toRadixString(16).padLeft(4, '0')].join()}>';
-}
-
-final class _BytesSink implements Sink<List<int>> {
-  _BytesSink(this._out);
-
-  final BytesBuilder _out;
-
-  // The encoder may reuse its buffer, so the bytes are copied.
-  @override
-  void add(List<int> data) => _out.add(Uint8List.fromList(data));
-
-  @override
-  void close() {}
 }

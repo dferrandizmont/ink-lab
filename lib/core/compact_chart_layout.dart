@@ -214,6 +214,37 @@ final class CompactChart {
 /// grey, never an error.
 CompactFamily compactFamily(String hex) => _Tone.of(hex).family;
 
+/// The family of a colour given its OKLCh coordinates: lightness [l] in
+/// `[0, 1]`, chroma [c] (`>= 0`) and hue [h] in `[0, 360)`.
+CompactFamily compactFamilyFromOklch(double l, double c, double h) {
+  // Above L 0.9 a tint is all a colour has, but "Pearl" (0.010) is a grey.
+  if (c < (l > 0.9 ? 0.012 : 0.024)) return CompactFamily.greys;
+  if (h >= 330 || h < 12) return CompactFamily.pinks;
+  if (h < 35) {
+    if (l > 0.76) return CompactFamily.pinks;
+    return l < 0.42 || c < 0.075 ? CompactFamily.browns : CompactFamily.reds;
+  }
+  // Beiges: a pale, muted sandy tone ("Sandy Beige", "Sand White", "Dull
+  // Ivory") is not an orange or a yellow to a person.
+  if (h >= 62 && h < 95 && c < 0.04 && l < 0.95) return CompactFamily.browns;
+  if (h < 82) {
+    return l < 0.62 || (c < 0.055 && l < 0.9)
+        ? CompactFamily.browns
+        : CompactFamily.oranges;
+  }
+  // Khakis and sages of the earth ranges are not yellows either.
+  if (h < 112) {
+    // Past 100 the muted ones are yellow greens, which stay.
+    return l < 0.55 || (c < 0.055 && l < 0.88 && h < 100)
+        ? CompactFamily.browns
+        : CompactFamily.yellows;
+  }
+  if (h < 165) return CompactFamily.greens;
+  if (h < 222) return CompactFamily.turquoises;
+  if (h < 283) return CompactFamily.blues;
+  return CompactFamily.violets;
+}
+
 /// Lays out [markers] on [paper]: one page when they fit with the smallest
 /// readable cell, else as few pages as possible. Every marker but the
 /// colourless blender gets exactly one cell. Deterministic: the order of
@@ -420,41 +451,16 @@ final class _Tone {
     final double chroma = math.sqrt(lab.a * lab.a + lab.b * lab.b);
     final double hue = (math.atan2(lab.b, lab.a) * 180 / math.pi + 360) % 360;
     // The hue order starts in the pinks, so reds do not split in two.
-    return _Tone(_family(lab.l, chroma, hue), lab.l, (hue + 30) % 360);
+    return _Tone(
+      compactFamilyFromOklch(lab.l, chroma, hue),
+      lab.l,
+      (hue + 30) % 360,
+    );
   }
 
   final CompactFamily family;
   final double lightness;
   final double hueOrder;
-
-  static CompactFamily _family(double l, double c, double h) {
-    // Above L 0.9 a tint is all a colour has, but "Pearl" (0.010) is a grey.
-    if (c < (l > 0.9 ? 0.012 : 0.024)) return CompactFamily.greys;
-    if (h >= 330 || h < 12) return CompactFamily.pinks;
-    if (h < 35) {
-      if (l > 0.76) return CompactFamily.pinks;
-      return l < 0.42 || c < 0.075 ? CompactFamily.browns : CompactFamily.reds;
-    }
-    // Beiges: a pale, muted sandy tone ("Sandy Beige", "Sand White", "Dull
-    // Ivory") is not an orange or a yellow to a person.
-    if (h >= 62 && h < 95 && c < 0.04 && l < 0.95) return CompactFamily.browns;
-    if (h < 82) {
-      return l < 0.62 || (c < 0.055 && l < 0.9)
-          ? CompactFamily.browns
-          : CompactFamily.oranges;
-    }
-    // Khakis and sages of the earth ranges are not yellows either.
-    if (h < 112) {
-      // Past 100 the muted ones are yellow greens, which stay.
-      return l < 0.55 || (c < 0.055 && l < 0.88 && h < 100)
-          ? CompactFamily.browns
-          : CompactFamily.yellows;
-    }
-    if (h < 165) return CompactFamily.greens;
-    if (h < 222) return CompactFamily.turquoises;
-    if (h < 283) return CompactFamily.blues;
-    return CompactFamily.violets;
-  }
 }
 
 final class _Item {

@@ -100,6 +100,26 @@ final class GradientPreview {
   bool get isDirect => slots == 0;
 }
 
+/// The hex stops of a strip that runs through [hexes] in order, mixed in
+/// OKLab: [GradientRules.samples] equally spaced stops per leg, the colours
+/// given kept exactly where the legs meet and at both ends.
+///
+/// Throws [FormatException] when a colour cannot be read.
+List<String> gradientStopsThrough(List<String> hexes) {
+  assert(hexes.length >= 2);
+  final List<OklabColor> labs = <OklabColor>[
+    for (final String hex in hexes) hexToOklab(hex),
+  ];
+  return <String>[
+    hexes.first,
+    for (int leg = 0; leg < labs.length - 1; leg++) ...<String>[
+      for (int i = 1; i < GradientRules.samples - 1; i++)
+        _hexOf(_mix(labs[leg], labs[leg + 1], i / (GradientRules.samples - 1))),
+      hexes[leg + 1],
+    ],
+  ];
+}
+
 /// The gradient from [from] to [to].
 ///
 /// [owned] are the markers the user can use (dried-out ones left out), of any

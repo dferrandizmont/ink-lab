@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../settings/dialogs.dart';
 
+import '../../../core/blending_chain.dart' show isColourlessBlender;
 import '../../../core/collection_selection.dart';
 import '../../../core/compact_chart_layout.dart';
 import '../../../core/models.dart';
@@ -16,6 +17,7 @@ import '../../share/share_sink.dart';
 import '../../share/swatch_chart_renderer.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/global_rect.dart';
 import '../../widgets/ink_button.dart';
 import '../../widgets/ink_disclosure.dart';
 import '../../widgets/ink_segmented.dart';
@@ -72,8 +74,16 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
   CompactPaper _paper = CompactPaper.a4;
   bool _allBrands = true;
   bool _showColour = false;
-  bool _busy = false;
   bool _open = false;
+
+  /// The pages are being made: the button says so.
+  bool _busy = false;
+
+  /// A share is under way, until its sheet closes: one at a time.
+  bool _sharing = false;
+
+  /// The button, for the share popover to point at.
+  final GlobalKey _button = GlobalKey();
 
   // The owned markers and the layout of the sheet, kept until what they come
   // from changes: the page rebuilds far more often than that.
@@ -130,11 +140,24 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
   bool get _hasOtherBrands =>
       _everyMarkers.any((MarkerColor c) => c.brandId != widget.brand.id);
 
+  /// The markers the sheet is made of with the chosen options.
+  List<MarkerColor> get _sheetMarkers =>
+      _allBrands && _hasOtherBrands ? _everyMarkers : _activeMarkers;
+
+  /// The line under the options: how to print the sheet on [paper], and
+  /// with [noBlender], what it leaves out.
+  String _sheetHint(
+    AppLocalizations l10n,
+    CompactPaper paper, {
+    required bool noBlender,
+  }) {
+    final String print = l10n.collectionChartSheetHint(paper.id.toUpperCase());
+    return noBlender ? '$print ${l10n.collectionChartNoBlender}' : print;
+  }
+
   /// The layout of the sheet with the chosen options.
   CompactChart get _sheet {
-    final List<MarkerColor> markers = _allBrands && _hasOtherBrands
-        ? _everyMarkers
-        : _activeMarkers;
+    final List<MarkerColor> markers = _sheetMarkers;
     final (List<MarkerColor>, CompactPaper, NameDisplayMode) key = (
       markers,
       _paper,
@@ -158,13 +181,25 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
   /// renders does not change what is shared.
   Future<void> Function() _job(AppLocalizations l10n, bool Function() wanted) {
     final ShareSink sink = _sink;
+    void ready() {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    Rect? origin() => globalRectOf(_button.currentContext);
+
     if (_isSheet) {
       final CompactChartSpec spec = compactChartSpec(
         l10n,
         _sheet,
         showCatalogueColour: _showColour,
       );
-      return () => shareCompactChart(sink, spec, wanted: wanted);
+      return () => shareCompactChart(
+        sink,
+        spec,
+        wanted: wanted,
+        onReady: ready,
+        origin: origin,
+      );
     }
     final SwatchChartSpec spec = SwatchChartSpec(
       brand: brandLabel(l10n, widget.brand),
@@ -180,17 +215,24 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
           ),
       ],
     );
-    return () => shareSwatchChart(sink, spec, wanted: wanted);
+    return () => shareSwatchChart(
+      sink,
+      spec,
+      wanted: wanted,
+      onReady: ready,
+      origin: origin,
+    );
   }
 
   Future<void> _share() async {
-    if (_busy || _count == 0) return;
+    if (_sharing || _count == 0) return;
     final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
     final Future<void> Function() job = _job(l10n, () => target.isCurrent);
+    _sharing = true;
     setState(() => _busy = true);
     try {
       await job();
@@ -205,7 +247,8 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
           ),
         );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _sharing = false;
+      if (mounted && _busy) setState(() => _busy = false);
     }
   }
 
@@ -227,11 +270,18 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
     );
     final int active = _activeMarkers.length;
     final bool otherBrands = _hasOtherBrands;
-    final String detailed = _summaryOf(
+    final bool ownsBlender = _everyMarkers.any(isColourlessBlender);
+    final bool noBlender = _sheetMarkers.any(isColourlessBlender);
+    // With other brands around, the detailed chart says whose markers it
+    // prints: a bare count would read as the whole collection.
+    final String counted = _summaryOf(
       l10n,
       active,
       const SwatchChartLayout().pageCount(active),
     );
+    final String detailed = otherBrands && active > 0
+        ? '${brandLabel(l10n, widget.brand)} · $counted'
+        : counted;
     final String summary = _isSheet
         ? _summaryOf(l10n, _sheet.markerCount, _sheet.pages.length)
         : detailed;
@@ -334,29 +384,32 @@ class _SwatchChartCardState extends State<SwatchChartCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                // How to print it, in the room of the longest of the three.
+                // How to print it, in the room of the longest it can say.
                 _Reserved(
                   key: const ValueKey<String>('collection-chart-hint'),
                   texts: <String>[
                     _isSheet
-                        ? l10n.collectionChartSheetHint(_paper.id.toUpperCase())
+                        ? _sheetHint(l10n, _paper, noBlender: noBlender)
                         : l10n.collectionChartDetailedHint,
                     l10n.collectionChartDetailedHint,
                     for (final CompactPaper paper in CompactPaper.values)
-                      l10n.collectionChartSheetHint(paper.id.toUpperCase()),
+                      _sheetHint(l10n, paper, noBlender: ownsBlender),
                   ],
                   style: secondary,
                 ),
                 const SizedBox(height: InkSpacing.group),
-                InkButton.secondary(
-                  key: const ValueKey<String>('collection-chart-share'),
-                  label: _busy
-                      ? l10n.collectionChartPreparing
-                      : l10n.collectionChartCreate,
-                  icon: InkIcons.share,
-                  expand: true,
-                  loading: _busy,
-                  onPressed: _count == 0 ? null : _share,
+                KeyedSubtree(
+                  key: _button,
+                  child: InkButton.secondary(
+                    key: const ValueKey<String>('collection-chart-share'),
+                    label: _busy
+                        ? l10n.collectionChartPreparing
+                        : l10n.collectionChartCreate,
+                    icon: InkIcons.share,
+                    expand: true,
+                    loading: _busy,
+                    onPressed: _count == 0 ? null : _share,
+                  ),
                 ),
               ],
             ),

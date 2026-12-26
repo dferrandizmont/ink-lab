@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:ink_lab/ui/share/share_sink.dart';
 
@@ -14,9 +15,17 @@ class FakeShareSink implements ShareSink {
   final List<List<ShareImage>> shared = <List<ShareImage>>[];
   final List<String?> subjects = <String?>[];
 
+  /// The button rect of each [shareImages] and [shareFile] call.
+  final List<Rect?> origins = <Rect?>[];
+
   @override
-  Future<void> shareImages(List<ShareImage> images, {String? subject}) async {
+  Future<void> shareImages(
+    List<ShareImage> images, {
+    String? subject,
+    Rect? origin,
+  }) async {
     if (fail) throw StateError('no share sheet');
+    origins.add(origin);
     shared.add(images);
     subjects.add(subject);
   }
@@ -61,8 +70,10 @@ class FakeShareSink implements ShareSink {
     required String name,
     required String mimeType,
     String? subject,
+    Rect? origin,
   }) async {
     if (fail) throw StateError('no share sheet');
+    origins.add(origin);
     sharedFiles.add((name: name, mimeType: mimeType, bytes: bytes));
     subjects.add(subject);
   }

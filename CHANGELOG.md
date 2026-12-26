@@ -10,6 +10,23 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.10.0 · 2026-12-26
+
+- My collection › Blend chart: the trios of your markers that blend well, from light to dark, as continuous strips grouped
+  by colour family. Save one to My recipes or open it in Palette; «Whole brand» shows the ones you could make.
+- My collection › Set advisor: how many new colours each Ohuhu set would add to your collection, which ones look like
+  markers you own, and one tap to put the new ones on your wishlist.
+- A marker's detail: warm, neutral and cool shadows from the markers you own, next to «Shadow and light».
+- Try on a page: highlight one marker to see where you used it; everything else fades, and you can keep painting.
+- Printable swatch chart: the «Detailed» format is prepared in the background, the button stops saying «Preparing…» when the
+  share menu opens, «One sheet» says that it leaves the colourless blender out, and with several brands the detailed
+  chart names the one it prints.
+- Files left behind by sharing a chart or a set are cleaned up after a day.
+- Backup: «Restoring» appears only after you choose a file.
+- Custom markers: the import button says when it also updates markers, and the text format explains «#none».
+- Try on a page: opening another page while a colour was being applied could leave the app waiting.
+- Texts say «device» where they said «phone», and small layout fixes on tablets and iPad.
+
 ## 1.9.0 · 2026-12-25
 
 - My collection › Printable swatch chart: a new «One sheet» format puts every marker you own on one landscape PDF page (A4 or

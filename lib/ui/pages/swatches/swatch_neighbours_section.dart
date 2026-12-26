@@ -9,6 +9,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/skeleton_block.dart';
 import 'swatch_marker_row.dart';
+import 'swatch_shading_rows.dart';
 
 /// "Shadow and light": the closest darker and the closest lighter marker the
 /// user owns in the colour of the marker, one tap from their own detail.
@@ -16,7 +17,8 @@ import 'swatch_marker_row.dart';
 /// Both slots are always there, one beside the other (one above the other
 /// with large text), and both are as high as a slot with a marker in it: a
 /// slot that finds nothing says "None in your collection" in the same room,
-/// so the sheet does not move whichever way it turns out.
+/// so the sheet does not move whichever way it turns out. Under them, the
+/// warm, neutral and cool shadows (see [SwatchShadingRows]).
 class ShadowLightSection extends StatefulWidget {
   const ShadowLightSection({
     super.key,
@@ -106,6 +108,12 @@ class _ShadowLightSectionState extends State<ShadowLightSection> {
               ],
             );
           },
+        ),
+        const SizedBox(height: InkSpacing.block),
+        SwatchShadingRows(
+          marker: widget.marker,
+          owned: widget.owned,
+          onSelect: widget.onSelect,
         ),
       ],
     );

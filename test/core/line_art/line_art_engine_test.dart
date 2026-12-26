@@ -117,6 +117,27 @@ Future<LineArtSnapshot> _snapshot() async {
 }
 
 void main() {
+  test('highlight reports only tiles whose pixels change', () async {
+    final engine = await _start();
+    await engine.preview(_photo(), _width, _height, params: _params);
+    final page = await engine.commit();
+    final left = (await engine.tap(50, 50, _marker)).zone!;
+    final lower = (await engine.tap(50, 200, _otherMarker)).zone!;
+    final normal = await engine.tiles(page.tiles);
+    final before = await engine.tiles(page.tiles, highlightedZones: {left});
+    final after = await engine.tiles(page.tiles, highlightedZones: {lower});
+    expect(page.zoneAreas.reduce((a, b) => a + b), _width * _height);
+    expect(await engine.tilesChangedByHighlight({left}, {lower}), [
+      (x: 0, y: 0),
+      (x: 0, y: 1),
+    ]);
+    for (var i = 0; i < before.length; i++) {
+      final expected = before[i].coordinates.x == 0 ? isNot : equals;
+      expect(after[i].rgba, expected(before[i].rgba));
+    }
+    _sameTiles(await engine.tiles(page.tiles), normal);
+  });
+
   test(
     'preview updates and commit use the latest cut-off drawing hint',
     () async {

@@ -19,8 +19,12 @@ Set<String> _messageKeys(Map<String, dynamic> arb) => {
 };
 
 /// Names used as `{name}` placeholders or ICU arguments in a message.
+/// A brace right after a plural selector opens a branch: the one word in
+/// `=1{colour}` is text, not a placeholder.
 Set<String> _placeholders(String message) => {
-  for (final RegExpMatch m in RegExp(r'\{(\w+)[,}]').allMatches(message))
+  for (final RegExpMatch m in RegExp(
+    r'(?<!=\d|zero|one|two|few|many|other)\{(\w+)[,}]',
+  ).allMatches(message))
     m.group(1)!,
 };
 
@@ -83,6 +87,9 @@ const Map<String, Set<String>> _sameInLanguage = <String, Set<String>>{
   },
   'de': <String>{
     'collectionChartFormat',
+    // German writes both as English does.
+    'swatchShadingWarm',
+    'swatchShadingNeutral',
     'customCodeLabel',
     'customNameLabel',
     'customSetsLabel',

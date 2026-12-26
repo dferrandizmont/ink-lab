@@ -247,7 +247,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiEnabledSubtitleOnDevice =>
-      'Gemini Nano su questo telefono';
+      'Gemini Nano su questo dispositivo';
 
   @override
   String get settingsAiEnabledSubtitleOpenRouter =>
@@ -255,11 +255,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiExplainColourTheory =>
-      'Le palette arrivano dal motore di teoria del colore integrato. Nessuna IA, niente esce dal telefono.';
+      'Le palette arrivano dal motore di teoria del colore integrato. Nessuna IA, niente esce dal dispositivo.';
 
   @override
   String get settingsAiExplainOnDevice =>
-      'Gemini Nano gira su questo telefono e le tue richieste restano qui. ML Kit di Google invia a Google dati diagnostici di utilizzo.';
+      'Gemini Nano gira su questo dispositivo e le tue richieste restano qui. ML Kit di Google invia a Google dati diagnostici di utilizzo.';
 
   @override
   String get settingsAiExplainOpenRouter =>
@@ -351,11 +351,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureColourTheory =>
-      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul telefono. Su Android l’app può chiedere a ML Kit di Google se Gemini Nano è disponibile; ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi colori né le tue foto. Scegli Sul dispositivo o OpenRouter per usare un’IA.';
+      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul dispositivo. Su Android l’app può chiedere a ML Kit di Google se Gemini Nano è disponibile; ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi colori né le tue foto. Scegli Sul dispositivo o OpenRouter per usare un’IA.';
 
   @override
   String get settingsAiDisclosureColourTheoryNoOnDevice =>
-      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul telefono. Su Android l’app può chiedere a ML Kit di Google se Gemini Nano è disponibile; ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi colori né le tue foto. Scegli OpenRouter per usare un’IA.';
+      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul dispositivo. Su Android l’app può chiedere a ML Kit di Google se Gemini Nano è disponibile; ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi colori né le tue foto. Scegli OpenRouter per usare un’IA.';
 
   @override
   String get settingsAiDisclosureConfirm => 'Attiva';
@@ -365,18 +365,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureOnDevice =>
-      'Le richieste sul dispositivo (Gemini Nano) trovano risposta nel modello di questo telefono: lo scenario e i codici colore non lo lasciano mai e non serve alcuna chiave. Per verificare, scaricare ed eseguire il modello, l’app usa ML Kit di Google, che invia a Google dati diagnostici di utilizzo (modello del telefono, versione dell’app, identificatori per installazione, errori e dimensioni), mai i tuoi prompt, colori o foto. Non viene inviato nulla finché questo interruttore è spento.';
+      'Le richieste sul dispositivo (Gemini Nano) trovano risposta nel modello di questo dispositivo: lo scenario e i codici colore non lo lasciano mai e non serve alcuna chiave. Per verificare, scaricare ed eseguire il modello, l’app usa ML Kit di Google, che invia a Google dati diagnostici di utilizzo (modello del dispositivo, versione dell’app, identificatori per installazione, errori e dimensioni), mai i tuoi prompt, colori o foto. Non viene inviato nulla finché questo interruttore è spento.';
 
   @override
   String get settingsAiOnDeviceName => 'Sul dispositivo (Gemini Nano)';
 
   @override
   String get settingsAiOnDevicePrivacy =>
-      'Le tue richieste restano su questo telefono. ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi prompt, colori o foto.';
+      'Le tue richieste restano su questo dispositivo. ML Kit invia a Google dati diagnostici di utilizzo, mai i tuoi prompt, colori o foto.';
 
   @override
   String get settingsAiOnDeviceDownloadable =>
-      'Il modello non è ancora su questo telefono. Android lo scarica una volta e lo tiene per tutte le app.';
+      'Il modello non è ancora su questo dispositivo. Android lo scarica una volta e lo tiene per tutte le app.';
 
   @override
   String get settingsAiOnDeviceDownloading => 'Download del modello…';
@@ -387,15 +387,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiEnabledSubtitleOnDeviceIos =>
-      'Apple Intelligence su questo telefono';
+      'Apple Intelligence su questo dispositivo';
 
   @override
   String get settingsAiExplainOnDeviceIos =>
-      'Il modello di Apple gira su questo telefono e le tue richieste restano qui.';
+      'Il modello di Apple gira su questo dispositivo e le tue richieste restano qui.';
 
   @override
   String get settingsAiDisclosureOnDeviceIos =>
-      'Le richieste sul dispositivo (Apple Intelligence) trovano risposta nel modello di Apple su questo telefono: lo scenario e i codici colore non lo lasciano mai e non serve alcuna chiave. iOS installa e gestisce il modello con Apple Intelligence; l’app non scarica nulla e non usa altri servizi per questo, quindi non viene inviato nulla.';
+      'Le richieste sul dispositivo (Apple Intelligence) trovano risposta nel modello di Apple su questo dispositivo: lo scenario e i codici colore non lo lasciano mai e non serve alcuna chiave. iOS installa e gestisce il modello con Apple Intelligence; l’app non scarica nulla e non usa altri servizi per questo, quindi non viene inviato nulla.';
 
   @override
   String get settingsAiOnDeviceNameIos =>
@@ -403,7 +403,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiOnDevicePrivacyIos =>
-      'Le tue richieste restano su questo telefono. Non viene inviato nulla: né prompt, né colori, né foto.';
+      'Le tue richieste restano su questo dispositivo. Non viene inviato nulla: né prompt, né colori, né foto.';
 
   @override
   String get settingsAiOnDevicePreparingIos =>
@@ -415,18 +415,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiDisclosureColourTheoryIos =>
-      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul telefono. Scegli Sul dispositivo o OpenRouter per usare un’IA.';
+      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul dispositivo. Scegli Sul dispositivo o OpenRouter per usare un’IA.';
 
   @override
   String get settingsAiDisclosureColourTheoryNoOnDeviceIos =>
-      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul telefono. Scegli OpenRouter per usare un’IA.';
+      'Con la teoria del colore selezionata, le palette arrivano dal motore integrato: non si usa alcuna IA e restano sul dispositivo. Scegli OpenRouter per usare un’IA.';
 
   @override
   String get settingsAiOnDeviceCheckAgain => 'Controlla di nuovo';
 
   @override
   String get settingsAiOnDeviceReady =>
-      'Il modello è pronto su questo telefono.';
+      'Il modello è pronto su questo dispositivo.';
 
   @override
   String get settingsAiOnDeviceDownload => 'Scarica il modello';
@@ -5780,7 +5780,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiOnDeviceUnavailable =>
-      'L’IA sul dispositivo al momento non è disponibile su questo telefono. Si usa la teoria del colore finché non lo sarà.';
+      'L’IA sul dispositivo al momento non è disponibile. Si usa la teoria del colore finché non lo sarà.';
 
   @override
   String get settingsAiOnDeviceNotEnabledIos =>
@@ -6082,7 +6082,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get errOnDeviceUnavailable =>
-      'Il modello sul dispositivo non è pronto su questo telefono.';
+      'Il modello sul dispositivo non è pronto.';
 
   @override
   String get errUnknown => 'I suggerimenti IA non sono disponibili.';
@@ -7827,6 +7827,221 @@ class AppLocalizationsIt extends AppLocalizations {
   String get buyNextRefill => 'Secco: una ricarica lo riporta in vita.';
 
   @override
+  String get setAdvisorTitle => 'Consigli sui set';
+
+  @override
+  String get setAdvisorHint => 'Il set che ti darebbe più colori nuovi';
+
+  @override
+  String get setAdvisorOhuhuSets => 'Set Ohuhu';
+
+  @override
+  String get setAdvisorAllLines => 'Tutte';
+
+  @override
+  String get setAdvisorLines => 'Serie';
+
+  @override
+  String get setAdvisorLegendDifferent => 'Diversi';
+
+  @override
+  String get setAdvisorLegendSimilar => 'Simili';
+
+  @override
+  String get setAdvisorLegendOwned => 'Già tuoi';
+
+  @override
+  String setAdvisorDifferentUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'diversi',
+      one: 'diverso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorColoursUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'colori',
+      one: 'colore',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorRowCounts(int similar, int owned) {
+    String _temp0 = intl.Intl.pluralLogic(
+      similar,
+      locale: localeName,
+      other: '$similar simili',
+      one: '1 simile',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      owned,
+      locale: localeName,
+      other: '$owned già tuoi',
+      one: '1 già tuo',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String setAdvisorOwnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count già tuoi',
+      one: '1 già tuo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorSameAs(String sets) {
+    return 'Stessi pennarelli di $sets';
+  }
+
+  @override
+  String get setAdvisorNothingOwned =>
+      'Non hai ancora segnato pennarelli Ohuhu: i set sono ordinati per numero di colori.';
+
+  @override
+  String get setAdvisorNothingNew =>
+      'Nessun set qui aggiunge un colore che non hai.';
+
+  @override
+  String setAdvisorNoneNew(int count) {
+    return 'Non aggiungono nulla ($count)';
+  }
+
+  @override
+  String get setAdvisorNoneNewHint => 'Hai già tutti i loro colori';
+
+  @override
+  String get setAdvisorOlder => 'Vecchie edizioni';
+
+  @override
+  String get setAdvisorOlderHint =>
+      'Confezioni vecchie o regionali, dalla comunità';
+
+  @override
+  String get setAdvisorAllOwnedTitle => 'Hai tutti i set';
+
+  @override
+  String get setAdvisorAllOwnedBody => 'Non resta nulla da confrontare.';
+
+  @override
+  String setAdvisorNoSetsTitle(String brand) {
+    return 'Nessun set $brand';
+  }
+
+  @override
+  String get setAdvisorNoSetsBody => 'Per ora si conoscono solo i set Ohuhu.';
+
+  @override
+  String get setAdvisorChangeBrand => 'Cambia marca';
+
+  @override
+  String setAdvisorFreshHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count diversi dai tuoi',
+      one: '1 diverso dai tuoi',
+      zero: 'Nessuno diverso dai tuoi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorColoursHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colori',
+      one: '1 colore',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorSimilarHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count simili a uno tuo',
+      one: '1 simile a uno tuo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorSimilarHint =>
+      'A sinistra quello del set, a destra il tuo.';
+
+  @override
+  String setAdvisorDriedHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sostituisce $count pennarelli secchi',
+      one: 'Sostituisce 1 pennarello secco',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorSimilarNotAdded => 'I simili non vengono aggiunti';
+
+  @override
+  String setAdvisorAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aggiungi $count ai desideri',
+      one: 'Aggiungi 1 ai desideri',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aggiunti ai tuoi desideri',
+      one: '1 aggiunto ai tuoi desideri',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setAdvisorAlreadyWished(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sono già nei tuoi desideri',
+      one: '1 è già nei tuoi desideri',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorNothingToAdd => 'Niente di diverso da aggiungere';
+
+  @override
+  String get setAdvisorSetOwned => 'Hai questo set';
+
+  @override
+  String setAdvisorPairSemantics(String code, String owned) {
+    return '$code, simile a $owned, che hai';
+  }
+
+  @override
   String onboardingDoneWholeRange(String brand) {
     return 'Finché non scegli i set, Abbina e Campioni mostrano tutta la gamma $brand. Palette e Idee hanno bisogno dei pennarelli che possiedi.';
   }
@@ -8289,7 +8504,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsBackupReminderNever =>
-      'Hai dei dati nell’app ma nessun backup. Salva un file di backup per non perderli se cambi o ripristini il telefono.';
+      'Hai dei dati nell’app ma nessun backup. Salva un file di backup per non perderli se cambi o ripristini il dispositivo.';
 
   @override
   String get settingsBackupReminderOld =>
@@ -8484,6 +8699,38 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get swatchShadowLightNone => 'Nessuno nella tua collezione';
+
+  @override
+  String get swatchShadingTitle => 'Ombre per temperatura';
+
+  @override
+  String get swatchShadingOrder => 'chiaro → scuro';
+
+  @override
+  String get swatchShadingWarm => 'Calde';
+
+  @override
+  String get swatchShadingNeutral => 'Neutre';
+
+  @override
+  String get swatchShadingCool => 'Fredde';
+
+  @override
+  String get swatchShadingRowNone => 'Nessuna adatta';
+
+  @override
+  String get swatchShadingNone => 'Nessuna ombra è adatta a questo colore.';
+
+  @override
+  String swatchShadingSemantics(
+    String temperature,
+    String code,
+    String name,
+    int position,
+    int total,
+  ) {
+    return '$temperature, $code, $name, $position di $total, dal chiaro allo scuro';
+  }
 
   @override
   String get swatchBlendWith => 'Sfuma con…';
@@ -8996,6 +9243,36 @@ class AppLocalizationsIt extends AppLocalizations {
       'Questo pennarello non è più nel catalogo.';
 
   @override
+  String get pageTryHighlightTitle => 'Evidenzia un pennarello';
+
+  @override
+  String get pageTryHighlightNone => 'Nessuno';
+
+  @override
+  String get pageTryHighlightUnpainted =>
+      'Colora prima una zona per evidenziare il suo pennarello.';
+
+  @override
+  String get pageTryHighlightRemove => 'Togli';
+
+  @override
+  String get pageTryHighlightOff => 'Togli l’evidenziazione';
+
+  @override
+  String get pageTryHighlightZones => 'Evidenzia le sue zone';
+
+  @override
+  String get pageTryHighlightChange => 'Cambia il pennarello evidenziato';
+
+  @override
+  String pageTryHighlightSemantics(String marker, String zones) {
+    return '$marker in evidenza: $zones';
+  }
+
+  @override
+  String get pageTryHighlightRemoved => 'Evidenziazione tolta';
+
+  @override
   String get pageTryChangeMarker => 'Cambia pennarello';
 
   @override
@@ -9381,6 +9658,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String importAddAndUpdate(int added, int updated) {
+    return 'Aggiungi $added, aggiorna $updated';
+  }
+
+  @override
   String importUpdated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -9619,6 +9901,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get shareAsTextHint => 'Per Reddit, Discord o una nota.';
 
   @override
+  String get shareTextNoColourHint =>
+      '«#none» indica un pennarello senza colore.';
+
+  @override
   String get shareAsFile => 'Come file';
 
   @override
@@ -9807,7 +10093,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chartReadBlurry =>
-      'La foto è sfocata. Tieni fermo il telefono e scattala di nuovo.';
+      'La foto è sfocata. Tieni fermo il dispositivo e scattala di nuovo.';
 
   @override
   String get chartReadTooFar =>
@@ -10137,6 +10423,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Stampala a grandezza reale su A4, in verticale.';
 
   @override
+  String get collectionChartNoBlender => 'Il blender incolore non è incluso.';
+
+  @override
   String get chartSheetTitle => 'I miei pennarelli';
 
   @override
@@ -10193,4 +10482,129 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chartSheetFamilyGreys => 'Grigi';
+
+  @override
+  String get blendChartTitle => 'Carta delle sfumature';
+
+  @override
+  String get blendChartHint =>
+      'Sfumature morbide dal chiaro allo scuro con tre pennarelli.';
+
+  @override
+  String get blendChartSource => 'Pennarelli da sfumare';
+
+  @override
+  String get blendChartMine => 'I miei pennarelli';
+
+  @override
+  String get blendChartBrand => 'Tutta la marca';
+
+  @override
+  String get blendChartFamilyTitle => 'Famiglia di colore';
+
+  @override
+  String get blendChartAllFamilies => 'Tutte le famiglie';
+
+  @override
+  String blendChartCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sfumature',
+      one: '1 sfumatura',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blendChartOrder => 'chiaro → scuro';
+
+  @override
+  String get blendChartRoleLight => 'Chiaro';
+
+  @override
+  String get blendChartRoleMid => 'Medio';
+
+  @override
+  String get blendChartRoleDark => 'Scuro';
+
+  @override
+  String get blendChartDetailTitle => 'Sfumatura da stendere';
+
+  @override
+  String blendChartStripSemantics(String light, String mid, String dark) {
+    return 'Sfumatura: chiaro $light, medio $mid, scuro $dark';
+  }
+
+  @override
+  String get blendChartSave => 'Salva nelle mie ricette';
+
+  @override
+  String get blendChartSaved => 'Salvata nelle mie ricette';
+
+  @override
+  String get blendChartSaveFailed => 'Non salvata. Riprova';
+
+  @override
+  String get blendChartOpenPalette => 'Apri in Palette';
+
+  @override
+  String blendChartRecipeName(String codes) {
+    return 'Sfumatura $codes';
+  }
+
+  @override
+  String get blendChartFewTitle => 'Servono altri pennarelli';
+
+  @override
+  String blendChartFewBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ne hai $count.',
+      zero: 'Non ne hai nessuno.',
+    );
+    return 'Per una sfumatura ne servono almeno tre non secchi. $_temp0';
+  }
+
+  @override
+  String blendChartFewBrandBody(String brand) {
+    return '$brand ha meno di tre colori da sfumare.';
+  }
+
+  @override
+  String get blendChartNoneTitle => 'Nessuna sfumatura morbida';
+
+  @override
+  String get blendChartNoneMine =>
+      'Tra i tuoi pennarelli non ce ne sono tre che si sfumino bene.';
+
+  @override
+  String get blendChartNoneBrand =>
+      'Questa marca non ne ha tre che si sfumino bene.';
+
+  @override
+  String blendChartFamilyEmptyTitle(String family) {
+    return '$family: nessuna sfumatura';
+  }
+
+  @override
+  String get blendChartFamilyEmptyMine =>
+      'Tra i tuoi pennarelli non ce ne sono tre di questa famiglia che si sfumino bene.';
+
+  @override
+  String get blendChartFamilyEmptyBrand =>
+      'Questa marca non ne ha tre di questa famiglia che si sfumino bene.';
+
+  @override
+  String get blendChartSeeBrand => 'Vedi tutta la marca';
+
+  @override
+  String get blendChartSeeAll => 'Vedi tutte le famiglie';
+
+  @override
+  String get blendChartReason => 'Dalla carta delle sfumature';
+
+  @override
+  String get blendChartLoading => 'Ricerca delle sfumature';
 }

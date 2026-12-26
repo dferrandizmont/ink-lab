@@ -39,6 +39,46 @@ bool _nearInk(Uint8List ink, int x, int y) {
 }
 
 void main() {
+  test('highlight keeps both sides of shared ink dark across a tile seam', () {
+    const width = tileSize + 32;
+    const height = 12;
+    final ink = Uint8List(width * height);
+    final gray = Uint8List(width * height)..fillRange(0, width * height, 255);
+    for (var y = 0; y < height; y++) {
+      final row = y * width;
+      for (final (start, end) in [(tileSize - 3, tileSize + 3), (272, 276)]) {
+        ink.fillRange(row + start, row + end, 1);
+        gray.fillRange(row + start, row + end, 70);
+      }
+    }
+    final zones = buildZones(ink, width, height, k: 0);
+    final left = zones.zoneAt(100, 4)!;
+    final middle = zones.zoneAt(265, 4)!;
+    final paint = PaintState()
+      ..paintZone(left, 0xffa04020)
+      ..paintZone(middle, 0xff24486c);
+    final tiles = [
+      for (var x = 0; x < 2; x++)
+        renderTile(gray, zones, paint, x, 0, highlightedZones: {left}),
+    ];
+    List<int> pixel(int x) {
+      final tile = tiles[x ~/ tileSize];
+      final i = (4 * tile.width + x % tileSize) * 4;
+      return tile.rgba.sublist(i, i + 4);
+    }
+
+    expect(zones.inkOwners[4 * width + tileSize + 2], middle);
+    expect(pixel(100), [160, 64, 32, 255]);
+    for (var x = tileSize - 3; x < tileSize + 3; x++) {
+      expect(pixel(x), [0, 0, 0, 255], reason: 'shared ink at $x');
+    }
+    expect(pixel(265), [200, 209, 218, 255]);
+    for (var x = 272; x < 276; x++) {
+      expect(pixel(x), [128, 128, 128, 255]);
+    }
+    expect(pixel(280), [255, 255, 255, 255]);
+  });
+
   const colors = [
     'FFF5E1',
     'FFE1D3', // Ohuhu YR00 Barely Blush.

@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../l10n/l10n.dart';
 import '../../share/share_sink.dart';
 import '../../widgets/section_card.dart';
+import 'blend_chart_page.dart';
 import 'blend_recipes_page.dart';
 import 'collection_transfer_page.dart';
 import 'colour_map_page.dart';
 import 'recipe_translate_page.dart';
 
 /// The entries of the "Tools" group of My collection that open a page of
-/// their own: the colour map, the recipe translator, the user's blending
+/// their own: the colour map, the blend chart, the recipe translator, the user's blending
 /// recipes and the export / import of the collection.
 ///
 /// The rows are plain navigable list rows, so the group stays short and its
@@ -23,6 +24,13 @@ List<Widget> collectionToolRows(BuildContext context, {ShareSink? shareSink}) {
       subtitle: l10n.toolsMapHint,
       chevron: true,
       onTap: () => ColourMapPage.open(context),
+    ),
+    InkListRow(
+      key: const ValueKey<String>('tools-blend-chart'),
+      label: l10n.blendChartTitle,
+      subtitle: l10n.blendChartHint,
+      chevron: true,
+      onTap: () => BlendChartPage.open(context),
     ),
     InkListRow(
       key: const ValueKey<String>('tools-translate'),

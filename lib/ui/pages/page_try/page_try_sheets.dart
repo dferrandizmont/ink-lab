@@ -13,6 +13,7 @@ import '../../widgets/ink_segmented.dart';
 import '../../widgets/ink_sheet.dart';
 import '../../widgets/ink_switch.dart';
 import '../../widgets/page_header.dart';
+import 'page_try_highlight.dart';
 import 'page_try_session.dart';
 import 'page_try_view.dart';
 
@@ -165,13 +166,16 @@ class _PageTryTipsState extends State<PageTryTips> {
   }
 }
 
-/// "How it looks": the two explicit switches, greys and colour blindness.
+/// "How it looks": the marker to highlight and the two explicit switches,
+/// greys and colour blindness.
 Future<void> showPageTryViewSheet(
   BuildContext context,
   PageTrySession session,
-) {
-  return showInkSheet<void>(
+) async {
+  final bool? highlight = await showInkSheet<bool>(
     context: context,
+    // The list of markers opens when this sheet is gone, not over it.
+    whenGone: true,
     builder: (BuildContext context) => ListenableBuilder(
       listenable: session,
       builder: (BuildContext context, _) {
@@ -191,7 +195,12 @@ Future<void> showPageTryViewSheet(
                 ),
                 child: InkSectionHeading(t.pageTryViewTitle),
               ),
-              const SizedBox(height: InkSpacing.group),
+              const SizedBox(height: InkSpacing.s8),
+              PageTryHighlightRow(
+                key: const ValueKey<String>('page-try-view-highlight'),
+                session: session,
+                onOpen: () => Navigator.of(context).pop(true),
+              ),
               _SwitchRow(
                 key: const ValueKey<String>('page-try-view-values'),
                 label: t.pageTryViewValues,
@@ -246,6 +255,8 @@ Future<void> showPageTryViewSheet(
       },
     ),
   );
+  if (highlight != true || !context.mounted) return;
+  await showPageTryHighlightSheet(context, session);
 }
 
 class _SwitchRow extends StatelessWidget {

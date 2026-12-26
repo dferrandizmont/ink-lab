@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
 import 'package:ink_lab/ui/share/share_sink.dart';
+import 'package:ink_lab/ui/share/swatch_chart_renderer.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 
@@ -120,7 +122,14 @@ Future<void> _openSheet(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    swatchChartEncoderForTesting = (ui.Image image) async {
+      final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    };
+  });
+  tearDownAll(() => swatchChartEncoderForTesting = null);
 
   testWidgets('starts detailed, on A4, with nothing about other brands', (
     WidgetTester tester,
@@ -153,13 +162,20 @@ void main() {
     await _openSheet(tester);
 
     expect(find.textContaining(l10n.collectionChartPages(1)), findsOneWidget);
-    expect(find.text(l10n.collectionChartSheetHint('A4')), findsOneWidget);
+    // The default set holds the colourless blender: the hint says it too.
+    expect(
+      find.textContaining(l10n.collectionChartSheetHint('A4')),
+      findsOneWidget,
+    );
     _File file = await _share(tester, sink);
     expect(file.name, 'ink-lab-ohuhu-sheet-a4.pdf');
     expect(pdfPages(file.bytes), <Object>[(width: 297, height: 210)]);
 
     await _tap(tester, _segment('collection-chart-paper', 'A3'));
-    expect(find.text(l10n.collectionChartSheetHint('A3')), findsOneWidget);
+    expect(
+      find.textContaining(l10n.collectionChartSheetHint('A3')),
+      findsOneWidget,
+    );
     file = await _share(tester, sink);
     expect(file.name, 'ink-lab-ohuhu-sheet-a3.pdf');
     expect(pdfPages(file.bytes), <Object>[(width: 420, height: 297)]);

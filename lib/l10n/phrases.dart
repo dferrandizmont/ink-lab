@@ -209,6 +209,7 @@ extension PhraseLocalizations on AppLocalizations {
     'AI suggestion' => reasonAISuggestion,
     'Loaded palette' => reasonLoadedPalette,
     'Applied from Ideas' => reasonAppliedFromIdeas,
+    'From the blend chart' => blendChartReason,
     _ => null,
   };
 

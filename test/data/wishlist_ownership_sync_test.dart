@@ -12,6 +12,7 @@ void main() {
   late StoredAppSettingsRepository settings;
   late StoredWishlistRepository wishlist;
   late WishlistOwnershipSync sync;
+  bool started = false;
 
   Future<void> start({AppSettings? collection}) async {
     final InMemoryKeyValueStore store = InMemoryKeyValueStore();
@@ -25,6 +26,7 @@ void main() {
     await settings.load();
     wishlist = StoredWishlistRepository(store);
     await wishlist.load();
+    started = true;
     sync = WishlistOwnershipSync(
       settings: settings,
       wishlist: wishlist,
@@ -35,7 +37,10 @@ void main() {
     await sync.idle;
   }
 
-  tearDown(() async => sync.dispose());
+  tearDown(() async {
+    if (started) await sync.dispose();
+    started = false;
+  });
 
   test(
     'a wished marker leaves the list when it joins the collection',

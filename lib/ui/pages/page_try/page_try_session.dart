@@ -16,6 +16,7 @@ import '../../../core/line_art/line_art.dart'
         matchPrefilledZones;
 import '../../../core/line_art/line_art_engine.dart';
 import '../../../core/models.dart';
+import '../../../core/natural_sort.dart';
 import '../../../data/artwork_diary_repository.dart';
 import '../../../data/page_try_draft.dart';
 import '../match/color_sampling.dart';
@@ -77,6 +78,15 @@ typedef PageTryZoneMarker = ({
   String markerId,
   MarkerColor? marker,
   bool automaticallyMatched,
+});
+
+/// One marker's usage on the page. [marker] may be absent from the catalogue.
+/// [areaShare] is the fraction of painted paper pixels, excluding all ink.
+typedef PageTryUsedMarker = ({
+  String markerId,
+  MarkerColor? marker,
+  int zoneCount,
+  double areaShare,
 });
 
 /// Starts an engine with no page.
@@ -348,6 +358,7 @@ final class PageTrySession extends ChangeNotifier {
   PageTryDraft? _snapshot;
   int _appliedRevision = 0;
   int _paintRevision = 0;
+  List<int> _zoneAreas = const <int>[];
   final Map<int, String> _zoneMarkers = <int, String>{};
   final Map<String, MarkerColor> _paintMarkers = <String, MarkerColor>{};
   List<PrefilledZone> _prefilledZones = const [];
@@ -355,9 +366,12 @@ final class PageTrySession extends ChangeNotifier {
   final List<PageTryMarkerStep> _undoMarkers = <PageTryMarkerStep>[];
   final List<PageTryMarkerStep> _redoMarkers = <PageTryMarkerStep>[];
   int _hiddenRedo = 0;
-  Future<void> _applyChain = Future<void>.value();
+  Future<void>? _applyChain;
   PageTryTool _tool = PageTryTool.paint;
   PageTryView _view = PageTryView.normal;
+  String? _highlightedMarkerId;
+  PageTryView _tilesView = PageTryView.normal;
+  Set<int>? _tilesHighlight;
 
   int get pageWidth => _pageWidth;
   int get pageHeight => _pageHeight;
@@ -381,6 +395,57 @@ final class PageTrySession extends ChangeNotifier {
 
   /// Whether something is painted on the page.
   bool get hasPaint => _zoneMarkers.isNotEmpty;
+
+  /// Markers by descending painted area, then natural code order and ID.
+  List<PageTryUsedMarker> get usedMarkers {
+    if (!hasPage) return const <PageTryUsedMarker>[];
+    final usage = <String, ({int count, int area})>{};
+    var total = 0;
+    for (final MapEntry<int, String> entry in _zoneMarkers.entries) {
+      final String id = PageTryDraft.markerId(entry.value);
+      final int area = _zoneAreas[entry.key];
+      final previous = usage[id];
+      usage[id] = (
+        count: (previous?.count ?? 0) + 1,
+        area: (previous?.area ?? 0) + area,
+      );
+      total += area;
+    }
+    if (usage.isEmpty) return const <PageTryUsedMarker>[];
+    final ids = usage.keys.toList()
+      ..sort((String a, String b) {
+        final int byArea = usage[b]!.area.compareTo(usage[a]!.area);
+        if (byArea != 0) return byArea;
+        final int byCode = naturalCodeComparator(
+          a.substring(a.indexOf(':') + 1),
+          b.substring(b.indexOf(':') + 1),
+        );
+        return byCode != 0 ? byCode : a.compareTo(b);
+      });
+    final known = <String, MarkerColor>{};
+    for (final MarkerColor marker in [
+      ..._paintMarkers.values,
+      ...?_collection?.catalogues.values.expand((colors) => colors),
+      ...sourceColors,
+    ]) {
+      if (usage.containsKey(marker.colorId)) {
+        known.putIfAbsent(marker.colorId, () => marker);
+      }
+    }
+    return List<PageTryUsedMarker>.unmodifiable([
+      for (final String id in ids)
+        (
+          markerId: id,
+          marker: known[id],
+          zoneCount: usage[id]!.count,
+          areaShare: usage[id]!.area / total,
+        ),
+    ]);
+  }
+
+  /// The marker currently selected for highlight, if any.
+  String? get highlightedMarkerId => _highlightedMarkerId;
+
   int get prefilledZoneCount => _prefilledZones.length;
   bool get hasPrefilledZones => _prefilledZones.isNotEmpty;
   bool get prefillDecisionPending =>
@@ -757,6 +822,7 @@ final class PageTrySession extends ChangeNotifier {
     _pageWidth = page.width;
     _pageHeight = page.height;
     _zoneCount = page.zoneCount;
+    _zoneAreas = page.zoneAreas;
     _appliedRevision = revision;
     _paintRevision = revision;
   }
@@ -771,35 +837,17 @@ final class PageTrySession extends ChangeNotifier {
     int generation,
   ) {
     final int load = ++_tileLoad;
-    final PageTryView view = _view;
     _loadingTiles = true;
     final Future<void> loaded = _queuePaint(() async {
-      bool current() => generation == _generation && load == _tileLoad;
-      if (!current()) return;
-      final List<TileCoordinates> all = page.tiles.toList();
-      _pendingTiles.addAll(all);
+      if (generation != _generation || load != _tileLoad) return;
       try {
-        for (var i = 0; i < all.length; i += _tileBatch) {
-          final List<RgbaTile> batch = await engine.tiles(
-            all.skip(i).take(_tileBatch),
-          );
-          if (!current()) return;
-          final List<ui.Image> images = await _uploadTiles(batch, view);
-          if (!current()) {
-            for (final ui.Image image in images) {
-              image.dispose();
-            }
-            return;
-          }
-          _putTiles(batch, images);
-          _pendingTiles.removeAll(batch.map((tile) => tile.coordinates));
-          notifyListeners();
-        }
-        _appliedRevision = _paintRevision;
+        await _refreshTiles(engine, page, generation);
       } catch (_) {
-        if (current()) _notice = PageTryNotice.paintFailed;
+        if (generation == _generation && load == _tileLoad) {
+          _notice = PageTryNotice.paintFailed;
+        }
       } finally {
-        if (current()) {
+        if (generation == _generation && load == _tileLoad) {
           _loadingTiles = false;
           notifyListeners();
         }
@@ -807,6 +855,83 @@ final class PageTrySession extends ChangeNotifier {
     });
     notifyListeners();
     return loaded;
+  }
+
+  Set<int>? _highlightZones(String? id) => id == null
+      ? null
+      : <int>{
+          for (final MapEntry<int, String> entry in _zoneMarkers.entries)
+            if (PageTryDraft.markerId(entry.value) == id) entry.key,
+        };
+
+  bool _usesMarker(String? id) =>
+      id != null &&
+      _zoneMarkers.values.any(
+        (String value) => PageTryDraft.markerId(value) == id,
+      );
+
+  // Only publish once the whole change is ready. The previous textures plus
+  // one staged replacement per coordinate are the only images held.
+  Future<void> _refreshTiles(
+    LineArtEngine engine,
+    PageReady page,
+    int generation, {
+    List<RgbaTile> normalTiles = const <RgbaTile>[],
+  }) async {
+    final int load = _tileLoad;
+    final PageTryView view = _view;
+    final Set<int>? highlight = _highlightZones(_highlightedMarkerId);
+    bool current() =>
+        generation == _generation && load == _tileLoad && !_suspending;
+    if (!current()) return;
+    final coordinates = <TileCoordinates>{
+      ..._pendingTiles,
+      for (final TileCoordinates tile in page.tiles)
+        if (_tilesView != view || !_tiles.containsKey(tile)) tile,
+    };
+    if (_tilesView == view && !setEquals(_tilesHighlight, highlight)) {
+      coordinates.addAll(
+        await engine.tilesChangedByHighlight(_tilesHighlight, highlight),
+      );
+      if (!current()) return;
+    }
+    final all = coordinates.toList();
+    final ready = <TileCoordinates, ui.Image>{};
+    final available = <TileCoordinates, RgbaTile>{
+      if (highlight == null)
+        for (final RgbaTile tile in normalTiles) tile.coordinates: tile,
+    };
+    try {
+      for (var i = 0; i < all.length; i += _tileBatch) {
+        final batch = all.skip(i).take(_tileBatch);
+        final List<TileCoordinates> missing = [
+          for (final TileCoordinates tile in batch)
+            if (!available.containsKey(tile)) tile,
+        ];
+        final List<RgbaTile> rgba = <RgbaTile>[
+          for (final TileCoordinates tile in batch)
+            if (available[tile] case final RgbaTile rendered) rendered,
+          if (missing.isNotEmpty)
+            ...await engine.tiles(missing, highlightedZones: highlight),
+        ];
+        if (!current()) return;
+        final List<ui.Image> images = await _uploadTiles(rgba, view);
+        for (var j = 0; j < rgba.length; j++) {
+          ready[rgba[j].coordinates] = images[j];
+        }
+        if (!current()) return;
+      }
+      _putTiles(ready);
+      ready.clear();
+      _pendingTiles.clear();
+      _tilesView = view;
+      _tilesHighlight = highlight;
+      _appliedRevision = _paintRevision;
+    } finally {
+      for (final ui.Image image in ready.values) {
+        image.dispose();
+      }
+    }
   }
 
   Future<List<ui.Image>> _uploadTiles(
@@ -831,16 +956,18 @@ final class PageTrySession extends ChangeNotifier {
     }
   }
 
-  void _putTiles(List<RgbaTile> tiles, List<ui.Image> images) {
-    for (var i = 0; i < tiles.length; i++) {
-      _tiles.remove(tiles[i].coordinates)?.dispose();
-      _tiles[tiles[i].coordinates] = images[i];
+  void _putTiles(Map<TileCoordinates, ui.Image> images) {
+    for (final MapEntry<TileCoordinates, ui.Image> entry in images.entries) {
+      _tiles.remove(entry.key)?.dispose();
+      _tiles[entry.key] = entry.value;
     }
   }
 
   void _disposeTiles() {
     final List<ui.Image> images = _tiles.values.toList();
     _tiles.clear();
+    _tilesView = PageTryView.normal;
+    _tilesHighlight = null;
     for (final ui.Image image in images) {
       image.dispose();
     }
@@ -990,7 +1117,7 @@ final class PageTrySession extends ChangeNotifier {
   Future<void> tapAt(int x, int y) async {
     final LineArtEngine? engine = _engine;
     final MarkerColor? marker = _selected;
-    if (engine == null || _loadingTiles || !_isOnPage(x, y)) return;
+    if (engine == null || !_isOnPage(x, y)) return;
     final bool erase = _tool == PageTryTool.erase;
     if (!erase && marker == null) return;
     await _edit(
@@ -1007,7 +1134,7 @@ final class PageTrySession extends ChangeNotifier {
   Future<void> fillBackground() async {
     final LineArtEngine? engine = _engine;
     final MarkerColor? marker = _selected;
-    if (engine == null || marker == null || !hasBackground || _loadingTiles) {
+    if (engine == null || marker == null || !hasBackground) {
       return;
     }
     await _edit(
@@ -1123,6 +1250,10 @@ final class PageTrySession extends ChangeNotifier {
                       ),
                   },
           );
+          if (_highlightedMarkerId != null &&
+              !_usesMarker(_highlightedMarkerId)) {
+            _highlightedMarkerId = null;
+          }
           if (automaticallyMatched != null) {
             _prefillDecision = PageTryColorDecision.keepColors;
             _paintMarkers.addEntries(
@@ -1150,26 +1281,15 @@ final class PageTrySession extends ChangeNotifier {
           if (pixelsChanged) _paintRevision = result!.revision;
         }
         final List<RgbaTile> changed = result?.tiles ?? const <RgbaTile>[];
-        final bool retryPending = _pendingTiles.isNotEmpty;
         _pendingTiles.addAll(changed.map((tile) => tile.coordinates));
-        if (_pendingTiles.isNotEmpty) {
-          final PageTryView view = _view;
-          final List<RgbaTile> refresh = retryPending
-              ? await _engine!.tiles(_pendingTiles)
-              : changed;
-          if (generation != _generation) return PageTryColorResult.stale;
-          final List<ui.Image> images = await _uploadTiles(refresh, view);
-          if (generation != _generation || view != _view) {
-            for (final ui.Image image in images) {
-              image.dispose();
-            }
-          } else {
-            _putTiles(refresh, images);
-            _pendingTiles.clear();
-            _appliedRevision = _paintRevision;
-          }
-          if (generation != _generation) return PageTryColorResult.stale;
-        }
+        final LineArtEngine engine = _engine!;
+        await _refreshTiles(
+          engine,
+          engine.page!,
+          generation,
+          normalTiles: changed,
+        );
+        if (generation != _generation) return PageTryColorResult.stale;
         if (zones.isNotEmpty && remember != null) _remember(remember);
         notifyListeners();
         return PageTryColorResult.applied;
@@ -1238,7 +1358,9 @@ final class PageTrySession extends ChangeNotifier {
   // Complete a tile load, an edit or a capture before starting the next one.
   // A full load cannot publish a batch read before an undo or redo.
   Future<T> _queuePaint<T>(Future<T> Function() action) {
-    final Future<T> next = _applyChain.then((_) => action());
+    final Future<T> next = (_applyChain ?? Future<void>.value()).then(
+      (_) => action(),
+    );
     _applyChain = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return next;
   }
@@ -1250,10 +1372,38 @@ final class PageTrySession extends ChangeNotifier {
     _view = value;
     final ColorVisionType? vision = value.vision;
     if (vision != null) _lastVision = vision;
-    notifyListeners();
     final LineArtEngine? engine = _engine;
     final PageReady? page = engine?.page;
-    if (engine == null || page == null || !hasPage || _suspended) return;
+    if (engine == null ||
+        page == null ||
+        !hasPage ||
+        _suspended ||
+        _suspending) {
+      notifyListeners();
+      return;
+    }
+    await _loadTiles(engine, page, _generation);
+  }
+
+  /// Highlights the zones painted with [colorId] in the current view.
+  ///
+  /// Null or an ID unused on the page clears the selection.
+  Future<void> setHighlight(String? colorId) async {
+    final LineArtEngine? engine = _engine;
+    final PageReady? page = engine?.page;
+    if (engine == null ||
+        page == null ||
+        !hasPage ||
+        _suspended ||
+        _suspending) {
+      return;
+    }
+    final String? next = _usesMarker(colorId) ? colorId : null;
+    if (_highlightedMarkerId == next &&
+        (_loadingTiles || setEquals(_tilesHighlight, _highlightZones(next)))) {
+      return;
+    }
+    _highlightedMarkerId = next;
     await _loadTiles(engine, page, _generation);
   }
 
@@ -1272,20 +1422,26 @@ final class PageTrySession extends ChangeNotifier {
   }
 
   Future<void> _suspend() async {
+    if (_disposed) return;
     if (_suspended) {
       _draftTimer?.cancel();
       await _writeDraft();
       return;
     }
     _view = PageTryView.normal;
+    _highlightedMarkerId = null;
+    _tileLoad++;
     final LineArtEngine? engine = _engine;
     if (_stage == PageTryStage.paint && engine != null && !engine.isClosed) {
+      final int generation = _generation;
       _suspending = true;
       notifyListeners();
       try {
         _snapshot = await capturePage();
+        if (generation != _generation) return;
         _suspended = true;
       } catch (_) {
+        if (generation != _generation) return;
         _snapshot = null;
         _notice = PageTryNotice.paintFailed;
         _stage = PageTryStage.capture;
@@ -1302,6 +1458,7 @@ final class PageTrySession extends ChangeNotifier {
       _pendingTiles.clear();
       notifyListeners();
       await engine.dispose();
+      if (_disposed) return;
       await _writeDraft();
     } else if (_stage == PageTryStage.crop || _stage == PageTryStage.preview) {
       await _dropPage();
@@ -1313,7 +1470,7 @@ final class PageTrySession extends ChangeNotifier {
     } else {
       await _dropPage();
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   /// Rebuilds the page released by [suspend].
@@ -1697,6 +1854,7 @@ final class PageTrySession extends ChangeNotifier {
     _zoneCount = 0;
     _appliedRevision = 0;
     _paintRevision = 0;
+    _zoneAreas = const <int>[];
     _zoneMarkers.clear();
     _paintMarkers.clear();
     _prefilledZones = const [];
@@ -1706,9 +1864,11 @@ final class PageTrySession extends ChangeNotifier {
     _baselineColors = null;
     _redoMarkers.clear();
     _hiddenRedo = 0;
-    _applyChain = Future<void>.value();
+    // A new page never waits for the work of the one it replaces.
+    _applyChain = null;
     _tool = PageTryTool.paint;
     _view = PageTryView.normal;
+    _highlightedMarkerId = null;
     _crop = const PageTryCrop();
     _intensity = 1;
     _closing = 1;
@@ -1844,6 +2004,7 @@ final class PageTrySession extends ChangeNotifier {
     _draftTimer?.cancel();
     _photoRequest++;
     _generation++;
+    _highlightedMarkerId = null;
     unawaited(_engine?.dispose());
     _engine = null;
     _releasePhoto();

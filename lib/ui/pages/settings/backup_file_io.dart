@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
@@ -40,7 +41,8 @@ abstract interface class BackupFileIo {
   /// Writes [bytes] to a temporary file named [fileName] and opens the share
   /// sheet with it; completes when the sheet closes. `false` when the user
   /// closed the sheet without picking anything (so nothing was saved).
-  Future<bool> shareBackup(Uint8List bytes, String fileName);
+  /// [origin] is the rect of the pressed button, see [systemShareOrigin].
+  Future<bool> shareBackup(Uint8List bytes, String fileName, {Rect? origin});
 
   /// Opens the system file picker for a ZIP; `null` when the user cancels.
   Future<BackupFilePick?> pickBackup();
@@ -77,7 +79,11 @@ final class SystemBackupFileIo implements BackupFileIo {
   );
 
   @override
-  Future<bool> shareBackup(Uint8List bytes, String fileName) async {
+  Future<bool> shareBackup(
+    Uint8List bytes,
+    String fileName, {
+    Rect? origin,
+  }) async {
     final Directory folder = await getTemporaryDirectory();
     await _deleteOldBackups(folder);
     final File file = File('${folder.path}${Platform.pathSeparator}$fileName');
@@ -88,7 +94,7 @@ final class SystemBackupFileIo implements BackupFileIo {
           XFile(file.path, mimeType: 'application/zip', name: fileName),
         ],
         fileNameOverrides: <String>[fileName],
-        sharePositionOrigin: systemShareOrigin(),
+        sharePositionOrigin: systemShareOrigin(origin),
       ),
     );
     // "Unavailable" (the system does not say) counts as done.

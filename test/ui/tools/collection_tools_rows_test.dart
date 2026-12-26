@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
+import 'package:ink_lab/ui/pages/tools/blend_chart_page.dart';
 import 'package:ink_lab/ui/pages/tools/blend_recipes_page.dart';
 import 'package:ink_lab/ui/pages/tools/collection_transfer_page.dart';
 import 'package:ink_lab/ui/pages/tools/colour_map_page.dart';
@@ -32,12 +33,13 @@ void main() {
       CollectionPage(shareSink: FakeShareSink()),
       height: 1400,
     );
-    // The swatch chart stays where it was, the four entries follow it. "Try on
+    // The swatch chart stays where it was, the five entries follow it. "Try on
     // a page" is not here: it has its own row in Settings.
     expect(key('collection-chart'), findsOneWidget);
     expect(key('tools-try-page'), findsNothing);
     for (final String row in <String>[
       'tools-map',
+      'tools-blend-chart',
       'tools-translate',
       'tools-recipes',
       'tools-transfer',
@@ -50,6 +52,10 @@ void main() {
     expect(find.byType(ColourMapPage), findsOneWidget);
     await back(tester);
     expect(find.byType(ColourMapPage), findsNothing);
+
+    await open(tester, 'tools-blend-chart');
+    expect(find.byType(BlendChartPage), findsOneWidget);
+    await back(tester);
 
     await open(tester, 'tools-translate');
     expect(find.byType(RecipeTranslatePage), findsOneWidget);
@@ -67,13 +73,14 @@ void main() {
   });
 
   testWidgets(
-    'the Tools group lists the chart first, then the four tools in order',
+    'the Tools group lists the chart first, then the five tools in order',
     (WidgetTester tester) async {
       await pumpTools(tester, const CollectionPage(), height: 1400);
       final List<double> tops = <double>[
         for (final String row in <String>[
           'collection-chart',
           'tools-map',
+          'tools-blend-chart',
           'tools-translate',
           'tools-recipes',
           'tools-transfer',

@@ -66,6 +66,7 @@ final class PageReady {
     this.height,
     this.zoneCount,
     this.backgroundZones,
+    this.zoneAreas,
     this.photoColors,
     this.cutOffDrawing,
   );
@@ -74,6 +75,9 @@ final class PageReady {
   final int height;
   final int zoneCount;
   final List<int> backgroundZones;
+
+  /// Paper pixels per zone label, with the ink pixel count at index zero.
+  final List<int> zoneAreas;
 
   /// Detected from the original photo when committing a new page.
   final ZonePhotoColors? photoColors;
@@ -281,14 +285,33 @@ final class LineArtEngine {
   }
 
   /// Renders the requested tile coordinates in input order.
-  Future<List<RgbaTile>> tiles(Iterable<TileCoordinates> coordinates) async {
+  ///
+  /// [highlightedZones] is an optional view for this request. Other painted
+  /// zones blend 75% toward white, bare paper is white, and unrelated black
+  /// ink fades to RGB 128. Paint and history are independent of this view.
+  Future<List<RgbaTile>> tiles(
+    Iterable<TileCoordinates> coordinates, {
+    Set<int>? highlightedZones,
+  }) async {
     _checkOpen();
-    final result = await _request<List<_WireTile>>(
-      _Operation.tiles,
-      coordinates.toList(),
-    );
+    final result = await _request<List<_WireTile>>(_Operation.tiles, (
+      coordinates: coordinates.toList(),
+      highlighted: highlightedZones,
+    ));
     return _readTiles(result);
   }
+
+  /// Lists the tiles whose pixels differ between two highlight selections.
+  ///
+  /// Pass null for the ordinary painted view. Uses the current paint for
+  /// both selections and returns coordinates in row-major order.
+  Future<List<TileCoordinates>> tilesChangedByHighlight(
+    Set<int>? before,
+    Set<int>? after,
+  ) => _request<List<TileCoordinates>>(_Operation.tilesChangedByHighlight, (
+    before: before,
+    after: after,
+  ));
 
   /// Captures a committed page's cleaned ink, mask, colors and edit history.
   /// This request is rejected during preview.
@@ -416,6 +439,7 @@ enum _Operation {
   redo,
   retainUndoHistory,
   tiles,
+  tilesChangedByHighlight,
   snapshot,
   restore,
   debugCrash,
@@ -456,6 +480,11 @@ typedef _WireTile = ({
 });
 typedef _WirePaint = ({List<int> zones, int revision, List<_WireTile> tiles});
 typedef _Tap = ({int x, int y, int color});
+typedef _TileRequest = ({
+  List<TileCoordinates> coordinates,
+  Set<int>? highlighted,
+});
+typedef _HighlightChange = ({Set<int>? before, Set<int>? after});
 
 TransferableTypedData _transfer(Uint8List bytes) =>
     TransferableTypedData.fromList([bytes]);
@@ -653,6 +682,7 @@ final class _Worker {
     _height,
     _zones!.zoneCount,
     _zones!.backgroundZones,
+    _zones!.areas,
     photoColors,
     cutOffDrawing,
   );
@@ -683,7 +713,7 @@ final class _Worker {
     final payload = request.payload;
     switch (request.operation) {
       case _Operation.tiles:
-        final coordinates = payload as List<TileCoordinates>;
+        final (:coordinates, :highlighted) = payload as _TileRequest;
         if (coordinates.any(
           (tile) =>
               !_inRange(tile.x, 0, (_width - 1) ~/ tileSize) ||
@@ -693,7 +723,14 @@ final class _Worker {
             'Tile coordinates outside the page.',
           );
         }
-        return _render(coordinates);
+        return _render(coordinates, highlighted: highlighted);
+      case _Operation.tilesChangedByHighlight:
+        final (:before, :after) = payload as _HighlightChange;
+        return <TileCoordinates>[
+          for (final tile in _page().tiles)
+            if (tileChangesHighlight(_gray!, zones, paint, tile, before, after))
+              tile,
+        ];
       case _Operation.snapshot:
         return _transfer(
           LineArtSnapshot._encode(_gray!, _ink!, zones, _params, _k, paint),
@@ -744,9 +781,21 @@ final class _Worker {
     return zone != null && _paint!.eraseZone(zone) ? zone : null;
   }
 
-  List<_WireTile> _render(Iterable<TileCoordinates> coordinates) => [
+  List<_WireTile> _render(
+    Iterable<TileCoordinates> coordinates, {
+    Set<int>? highlighted,
+  }) => [
     for (final (:x, :y) in coordinates)
-      _wireTile(renderTile(_gray!, _zones!, _paint!, x, y)),
+      _wireTile(
+        renderTile(
+          _gray!,
+          _zones!,
+          _paint!,
+          x,
+          y,
+          highlightedZones: highlighted,
+        ),
+      ),
   ];
 }
 

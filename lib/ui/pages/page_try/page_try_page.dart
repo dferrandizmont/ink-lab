@@ -28,6 +28,7 @@ import 'page_try_colors.dart';
 import 'page_try_crop.dart';
 import 'page_try_crop_view.dart';
 import 'page_try_export.dart';
+import 'page_try_highlight.dart';
 import 'page_try_metrics.dart';
 import 'page_try_picker.dart';
 import 'page_try_prefill.dart';
@@ -947,8 +948,11 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
                   key: const ValueKey<String>('page-try-view-open'),
                   icon: InkIcons.eye,
                   tooltip: t.pageTryViewTitle,
-                  selected: _session.view.active,
+                  selected:
+                      _session.view.active ||
+                      _session.highlightedMarkerId != null,
                   filledWhenSelected: false,
+                  paleWhenSelected: true,
                   onPressed: () =>
                       unawaited(showPageTryViewSheet(context, _session)),
                 ),
@@ -2161,6 +2165,9 @@ class _PaintStage extends StatelessWidget {
     final Widget main = _PaintMain(
       hint: t.pageTryHint,
       notice: notice,
+      highlight: session.highlightedMarkerId == null
+          ? null
+          : PageTryHighlightBar(session: session),
       canvas: canvas,
     );
     final Widget tools = Column(
@@ -2235,41 +2242,83 @@ class _PaintStage extends StatelessWidget {
 
 /// The canvas with the line of words over it: the hint or the notice, on at
 /// most [_stripLines] lines in a strip of that height, so the canvas under it
-/// never changes size.
+/// never changes size. While a marker is highlighted its bar takes the strip,
+/// at the same height, and a notice goes over the foot of the canvas.
 ///
 /// When the hint needs more lines than that (a large text size, a narrow
 /// column) the strip is not there at all: a hint cut in the middle is worse
 /// than a page that is all canvas, and the hint is in the help of the page.
 /// A notice that does not fit the strip is shown over the foot of the canvas
-/// instead, whole.
-class _PaintMain extends StatelessWidget {
+/// instead, whole. Without a strip the bar of the highlight is over the foot
+/// of the canvas too.
+class _PaintMain extends StatefulWidget {
   const _PaintMain({
     required this.hint,
     required this.notice,
+    required this.highlight,
     required this.canvas,
   });
 
   final String hint;
   final _Notice? notice;
+
+  /// The bar of the highlighted marker, or `null` while none is.
+  final Widget? highlight;
   final Widget canvas;
 
   @override
+  State<_PaintMain> createState() => _PaintMainState();
+}
+
+class _PaintMainState extends State<_PaintMain> {
+  /// Whether a highlight was turned off here (by the user or because its
+  /// last zone went): a screen reader is told so.
+  bool _highlightRemoved = false;
+
+  @override
+  void didUpdateWidget(_PaintMain oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.highlight != null) {
+      _highlightRemoved = false;
+    } else if (oldWidget.highlight != null) {
+      _highlightRemoved = true;
+    }
+  }
+
+  Widget _hint(BuildContext context) {
+    final Widget text = Text(
+      widget.hint,
+      key: const ValueKey<String>('page-try-hint'),
+      style: AppTypography.secondary.copyWith(color: InkColors.of(context).fg2),
+    );
+    if (!_highlightRemoved) return text;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: context.l10n.pageTryHighlightRemoved,
+      child: text,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final InkColors ink = InkColors.of(context);
+    final Widget? highlight = widget.highlight;
+    final Widget canvas = widget.canvas;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
         const double sides = 2 * InkSpacing.gutter;
         final bool strip =
             pageTryLineCount(
               context,
-              hint,
+              widget.hint,
               AppTypography.secondary,
               box.maxWidth - sides,
             ) <=
             _stripLines;
-        final _Notice? said = notice;
+        final _Notice? said = widget.notice;
         final bool noticeInStrip =
             strip &&
+            highlight == null &&
             said != null &&
             pageTryLineCount(
                   context,
@@ -2290,8 +2339,19 @@ class _PaintMain extends StatelessWidget {
                         ) +
                         2 * InkSpacing.s8
                   : 0,
-              child: strip
+              child: !strip
+                  ? null
+                  : highlight != null
+                  // Less room above and below than the words: the bar has a
+                  // button and two lines of text in the same height.
                   ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: InkSpacing.gutter,
+                        vertical: InkSpacing.s4,
+                      ),
+                      child: highlight,
+                    )
+                  : Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: InkSpacing.gutter,
                         vertical: InkSpacing.s8,
@@ -2303,16 +2363,9 @@ class _PaintMain extends StatelessWidget {
                                 said,
                                 key: const ValueKey<String>('page-try-notice'),
                               )
-                            : Text(
-                                hint,
-                                key: const ValueKey<String>('page-try-hint'),
-                                style: AppTypography.secondary.copyWith(
-                                  color: ink.fg2,
-                                ),
-                              ),
+                            : _hint(context),
                       ),
-                    )
-                  : null,
+                    ),
             ),
             Expanded(
               child: LayoutBuilder(
@@ -2321,37 +2374,46 @@ class _PaintMain extends StatelessWidget {
                       fit: StackFit.expand,
                       children: <Widget>[
                         canvas,
-                        if (said != null && !noticeInStrip)
+                        if ((said != null && !noticeInStrip) ||
+                            (highlight != null && !strip))
                           Positioned(
                             left: InkSpacing.s8,
                             right: InkSpacing.s8,
                             bottom: InkSpacing.s8,
-                            // At most 45% of the canvas, and it scrolls
-                            // inside that: a long notice never covers the
-                            // page it is about.
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: canvasBox.maxHeight * 0.45,
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: ink.surface,
-                                  borderRadius: InkRadii.controlRadius,
-                                  border: Border.all(color: ink.line),
-                                ),
-                                child: SingleChildScrollView(
-                                  key: const ValueKey<String>(
-                                    'page-try-notice-scroll',
-                                  ),
-                                  padding: const EdgeInsets.all(InkSpacing.s8),
-                                  child: _NoticeLine(
-                                    said,
-                                    key: const ValueKey<String>(
-                                      'page-try-notice',
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                if (said != null && !noticeInStrip)
+                                  // At most 45% of the canvas, and it scrolls
+                                  // inside that: a long notice never covers
+                                  // the page it is about.
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: canvasBox.maxHeight * 0.45,
+                                    ),
+                                    child: _OverCanvas(
+                                      scrollKey: const ValueKey<String>(
+                                        'page-try-notice-scroll',
+                                      ),
+                                      child: _NoticeLine(
+                                        said,
+                                        key: const ValueKey<String>(
+                                          'page-try-notice',
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
+                                if (highlight != null && !strip) ...<Widget>[
+                                  const SizedBox(height: InkSpacing.s8),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: canvasBox.maxHeight * 0.45,
+                                    ),
+                                    child: _OverCanvas(child: highlight),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                       ],
@@ -2361,6 +2423,31 @@ class _PaintMain extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A card over the foot of the canvas, which scrolls inside its height.
+class _OverCanvas extends StatelessWidget {
+  const _OverCanvas({this.scrollKey, required this.child});
+
+  final Key? scrollKey;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final InkColors ink = InkColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ink.surface,
+        borderRadius: InkRadii.controlRadius,
+        border: Border.all(color: ink.line),
+      ),
+      child: SingleChildScrollView(
+        key: scrollKey,
+        padding: const EdgeInsets.all(InkSpacing.s8),
+        child: child,
+      ),
     );
   }
 }

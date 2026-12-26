@@ -193,6 +193,15 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
     final bool nameOk = !_isNew || isValidCustomSetName(_name.text.trim());
     final bool nothing = preview.rows.isEmpty;
     final int updateCount = _updateCount(preview);
+    // Updated without joining, as the notice counts them: a marker that joins
+    // and also changes counts once, as added.
+    final int alsoUpdated = preview.rows
+        .where(
+          (CustomImportRow row) =>
+              !row.joinsTarget &&
+              row.updatesExisting(useSharedColors: _useShared),
+        )
+        .length;
     final bool canApply =
         !_busy &&
         nameOk &&
@@ -331,8 +340,12 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
                 ? l10n.importNewSet(preview.addCount)
                 : preview.addCount == 0 && updateCount > 0
                 ? l10n.importUpdate(updateCount)
+                : alsoUpdated > 0
+                ? l10n.importAddAndUpdate(preview.addCount, alsoUpdated)
                 : l10n.importAdd(preview.addCount),
             expand: true,
+            // "Add 200, update 150" may take two lines on a narrow phone.
+            maxLines: 2,
             loading: _busy,
             onPressed: canApply ? _apply : null,
           ),

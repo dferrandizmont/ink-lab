@@ -168,6 +168,7 @@ class InkIconButton extends StatelessWidget {
     this.outlined = false,
     this.selected = false,
     this.filledWhenSelected = true,
+    this.paleWhenSelected = false,
     this.iconSize,
     this.color,
     this.scale = 1,
@@ -186,6 +187,10 @@ class InkIconButton extends StatelessWidget {
   /// [filledWhenSelected].
   final bool selected;
   final bool filledWhenSelected;
+
+  /// A `pale` square behind the glyph while [selected], for a toggle whose
+  /// outline glyph says nothing by itself.
+  final bool paleWhenSelected;
   final double? iconSize;
   final Color? color;
 
@@ -199,6 +204,7 @@ class InkIconButton extends StatelessWidget {
       isSelected: selected,
       style: IconButton.styleFrom(
         foregroundColor: fg,
+        backgroundColor: selected && paleWhenSelected ? ink.pale : null,
         fixedSize: Size.square(InkGeometry.target * scale),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(

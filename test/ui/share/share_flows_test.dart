@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:ink_lab/ui/pages/collection/collection_page.dart';
 import 'package:ink_lab/ui/pages/palette/saved_palettes_sheet.dart';
 import 'package:ink_lab/ui/pages/settings/dialogs.dart';
 import 'package:ink_lab/ui/share/share_sink.dart';
+import 'package:ink_lab/ui/share/swatch_chart_renderer.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 
@@ -127,7 +129,11 @@ class _DelayedFailureSink extends FakeShareSink {
   final Completer<void> completion = Completer<void>();
 
   @override
-  Future<void> shareImages(List<ShareImage> images, {String? subject}) async {
+  Future<void> shareImages(
+    List<ShareImage> images, {
+    String? subject,
+    Rect? origin,
+  }) async {
     started.complete();
     await completion.future;
     throw StateError('share failed');
@@ -135,7 +141,14 @@ class _DelayedFailureSink extends FakeShareSink {
 }
 
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    swatchChartEncoderForTesting = (ui.Image image) async {
+      final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    };
+  });
+  tearDownAll(() => swatchChartEncoderForTesting = null);
 
   group('Palette: Share', () {
     testWidgets('is offered only once there is a palette', (

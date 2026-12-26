@@ -62,6 +62,26 @@ class PageTryEntryCard extends StatelessWidget {
   /// Lines reserved for the hint, beside the button and under the text.
   static const int hintLinesBeside = 2, hintLinesStacked = 3;
 
+  /// From this card width (a tablet), a stacked card keeps only the lines
+  /// the longest of the six hints takes: three would leave a hole.
+  static const double measureFromWidth = 440;
+
+  /// The most lines the hint takes in [width] in any language, so the height
+  /// is the same in all of them.
+  static int _longestHint(
+    BuildContext context,
+    TextStyle style,
+    double width,
+  ) => <int>[
+    for (final Locale locale in AppLocalizations.supportedLocales)
+      pageTryLineCount(
+        context,
+        lookupAppLocalizations(locale).pageTryEntryHint,
+        style,
+        width,
+      ),
+  ].reduce(math.max).clamp(1, hintLinesStacked);
+
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
@@ -116,7 +136,16 @@ class PageTryEntryCard extends StatelessWidget {
             ],
           ),
         );
-        final int hintLines = stack ? hintLinesStacked : hintLinesBeside;
+        final int hintLines = !stack
+            ? hintLinesBeside
+            : constraints.maxWidth < measureFromWidth
+            ? hintLinesStacked
+            : _longestHint(
+                context,
+                hintStyle,
+                constraints.maxWidth -
+                    2 * (InkSpacing.s14 + InkGeometry.border),
+              );
         final Widget hint = SizedBox(
           height: pageTryLinesHeight(context, hintStyle, lines: hintLines),
           child: Text(

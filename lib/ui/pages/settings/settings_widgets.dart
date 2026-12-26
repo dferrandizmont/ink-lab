@@ -111,11 +111,9 @@ class SettingsControlRow extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          InkSpacing.cardH,
-          InkSpacing.s8,
-          InkSpacing.s4,
-          InkSpacing.s8,
+        padding: const EdgeInsets.symmetric(
+          horizontal: InkSpacing.cardH,
+          vertical: InkSpacing.s8,
         ),
         // The control sits at the trailing edge beside the label; when both
         // do not fit (a long translation on a narrow phone) it wraps onto its

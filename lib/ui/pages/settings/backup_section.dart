@@ -8,6 +8,7 @@ import '../../../core/backup_reminder.dart';
 import '../../../data/data.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/global_rect.dart';
 import '../../widgets/ink_button.dart';
 import '../../widgets/ink_disclosure.dart';
 import 'backup_file_io.dart';
@@ -42,8 +43,9 @@ class BackupSection extends StatefulWidget {
   State<BackupSection> createState() => _BackupSectionState();
 }
 
-/// What the backup file is busy with.
-enum _FileWork { saving, restoring }
+/// What the backup file is busy with. [picking] is the system file picker:
+/// nothing is being restored yet.
+enum _FileWork { saving, picking, restoring }
 
 class _BackupSectionState extends State<BackupSection> {
   AppScope get scope => widget.scope;
@@ -51,6 +53,9 @@ class _BackupSectionState extends State<BackupSection> {
   /// The backup file work in progress, or `null`. While it runs the two file
   /// buttons are off, so a second tap cannot start a second backup.
   _FileWork? _work;
+
+  /// The save button, for the share popover to point at.
+  final GlobalKey _saveButton = GlobalKey();
 
   /// Whether the copy by text is open. It starts folded: the file is the
   /// backup the app offers first.
@@ -80,12 +85,15 @@ class _BackupSectionState extends State<BackupSection> {
           const SizedBox(height: InkSpacing.block),
           // The same data in a ZIP file, with every photo (diary, swatches,
           // recipes), handed to the share sheet: the primary action of the card.
-          InkButton(
-            key: const ValueKey<String>('settings-backup-file-save'),
-            label: l10n.settingsSaveBackupFile,
-            expand: true,
-            loading: work == _FileWork.saving,
-            onPressed: work == null ? _saveFile : null,
+          KeyedSubtree(
+            key: _saveButton,
+            child: InkButton(
+              key: const ValueKey<String>('settings-backup-file-save'),
+              label: l10n.settingsSaveBackupFile,
+              expand: true,
+              loading: work == _FileWork.saving,
+              onPressed: work == null ? _saveFile : null,
+            ),
           ),
           const SizedBox(height: InkSpacing.buttonGap),
           InkButton.secondary(
@@ -95,7 +103,7 @@ class _BackupSectionState extends State<BackupSection> {
             loading: work == _FileWork.restoring,
             onPressed: work == null ? _restoreFile : null,
           ),
-          if (work != null) ...<Widget>[
+          if (work != null && work != _FileWork.picking) ...<Widget>[
             const SizedBox(height: InkSpacing.group),
             Semantics(
               liveRegion: true,
@@ -234,6 +242,7 @@ class _BackupSectionState extends State<BackupSection> {
       final bool saved = await widget.fileIo.shareBackup(
         bytes,
         backupFileName(stamp),
+        origin: mounted ? globalRectOf(_saveButton.currentContext) : null,
       );
       if (saved) {
         await _rememberBackup(stamp);
@@ -268,7 +277,7 @@ class _BackupSectionState extends State<BackupSection> {
   Future<void> _restoreFile() async {
     final NoticeTarget target = NoticeTarget(context);
     final AppLocalizations l10n = context.l10n;
-    setState(() => _work = _FileWork.restoring);
+    setState(() => _work = _FileWork.picking);
     String? problem;
     String? done;
     BackupFilePick? pick;
@@ -278,6 +287,7 @@ class _BackupSectionState extends State<BackupSection> {
         if (mounted) setState(() => _work = null);
         return;
       }
+      if (mounted) setState(() => _work = _FileWork.restoring);
       if (pick.length > BackupArchiveService.defaultMaxArchiveBytes) {
         throw const BackupArchiveException(
           'the file is bigger than a backup may be',

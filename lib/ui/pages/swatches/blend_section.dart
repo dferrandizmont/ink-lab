@@ -9,7 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/color_swatch_tile.dart';
+import '../../widgets/gradient_strip.dart';
 import '../../widgets/ink_button.dart';
 import '../../widgets/ink_search_field.dart';
 import '../../widgets/ink_sheet.dart';
@@ -159,18 +159,10 @@ class _Result extends StatelessWidget {
             preview.to.newCode,
           ),
           excludeSemantics: true,
-          child: Container(
-            key: const ValueKey<String>('swatch-blend-strip'),
+          child: GradientStrip(
+            boxKey: const ValueKey<String>('swatch-blend-strip'),
+            stops: preview.stops,
             height: InkGeometry.paletteStripHeight - InkSpacing.s16,
-            decoration: BoxDecoration(
-              borderRadius: InkRadii.controlRadius,
-              border: Border.all(color: ink.line),
-              gradient: LinearGradient(
-                colors: <Color>[
-                  for (final String hex in preview.stops) swatchColor(hex),
-                ],
-              ),
-            ),
           ),
         ),
         const SizedBox(height: InkSpacing.s4),

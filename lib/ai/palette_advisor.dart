@@ -98,7 +98,7 @@ enum PaletteFailureReason {
     PaletteFailureReason.timeout =>
       'The on-device model took too long. Try again.',
     PaletteFailureReason.onDeviceUnavailable =>
-      'The on-device model is not ready on this phone.',
+      'The on-device model is not ready.',
     PaletteFailureReason.unknown => 'AI suggestions are unavailable.',
   };
 }
