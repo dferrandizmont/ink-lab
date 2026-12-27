@@ -54,7 +54,7 @@ enum _FileWork { saving, picking, restoring }
 class _BackupSectionState extends State<BackupSection> {
   AppScope get scope => widget.scope;
 
-  bool get _incomplete => scope.dataRecovery?.damaged.isNotEmpty ?? false;
+  bool get _incomplete => scope.dataRecovery?.unrecovered.isNotEmpty ?? false;
 
   @override
   void initState() {

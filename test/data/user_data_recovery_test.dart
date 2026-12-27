@@ -128,6 +128,84 @@ void main() {
     },
   );
 
+  group('a damaged document with a healthy second copy', () {
+    final recipesJson = jsonEncode(<Object?>[]);
+    // (document, second copy) -> whether the user has to be told.
+    final cases = <(String, String?, String?, bool)>[
+      ('the document is damaged', 'broken', '[]', false),
+      ('the second copy is damaged', '[]', 'broken', false),
+      ('both are damaged', 'broken', 'broken too', true),
+      ('there is no second copy', 'broken', null, true),
+      ('one record is damaged', '[{"broken":1}]', '[]', true),
+    ];
+    for (final (name, document, backup, tell) in cases) {
+      for (final data in <UserData>[UserData.diary, UserData.recipes]) {
+        test('${data.name}: $name', () async {
+          final storage = InMemoryArtworkDiaryStorage();
+          await storage.write(document!);
+          if (backup != null) await storage.write(backup, backup: true);
+          final recovery = UserDataRecovery(deferStartupWrites: true);
+          final photos = InMemoryArtworkPhotoStore();
+          if (data == UserData.diary) {
+            await StoredArtworkDiaryRepository(
+              RecoveringKeyValueStore(InMemoryKeyValueStore(), recovery, const {
+                StoredArtworkDiaryRepository.storageKey: UserData.diary,
+              }),
+              storage: storage,
+              photos: photos,
+            ).load();
+          } else {
+            await StoredBlendRecipeRepository(
+              storage: storage,
+              photos: photos,
+              recovery: recovery,
+            ).load();
+          }
+          await recovery.finishStartup();
+          // The photos of a damaged copy are still protected.
+          expect(recovery.damaged, {data});
+          expect(recovery.unrecovered, tell ? {data} : isEmpty);
+          if (!tell) expect(await storage.read(), recipesJson);
+        });
+      }
+    }
+
+    test('is told when its damaged original could not be kept', () async {
+      final recovery = UserDataRecovery();
+      await recovery.preserve(
+        UserData.diary,
+        () async => throw const FileSystemException('full'),
+        onFailure: () {},
+      );
+      recovery.markRecovered(UserData.diary);
+      expect(recovery.unrecovered, {UserData.diary});
+    });
+  });
+
+  test('a file set aside is announced on every start until read', () async {
+    final store = InMemoryKeyValueStore();
+    const sections = {UserData.settings, UserData.wishlist};
+    final first = UserDataRecovery();
+    await first.rememberSetAside(store, sections);
+    await first.loadNotice(store);
+    expect(first.noticeSeen, isFalse);
+
+    // Closed without reading it; the settings exist again by now.
+    await store.setString('extra_marker_ids', '[]');
+    final second = UserDataRecovery();
+    expect(await second.loadSetAside(store), isTrue);
+    await second.loadNotice(store);
+    expect(second.unrecovered, sections);
+    expect(second.noticeSeen, isFalse);
+    await second.markNoticeSeen();
+
+    final third = UserDataRecovery();
+    expect(await third.loadSetAside(store), isFalse);
+    await third.loadNotice(store);
+    expect(third.unrecovered, isEmpty);
+    expect(await store.keys(), {'extra_marker_ids'});
+  });
+
   test('the same damage is announced once, new damage again', () async {
     final store = InMemoryKeyValueStore();
     Future<UserDataRecovery> session(List<UserData> damaged) async {

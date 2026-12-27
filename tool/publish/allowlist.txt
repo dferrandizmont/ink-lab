@@ -252,6 +252,7 @@ ios/Runner/de.lproj/InfoPlist.strings
 ios/Runner/es.lproj/InfoPlist.strings
 ios/Runner/fr.lproj/InfoPlist.strings
 ios/Runner/it.lproj/InfoPlist.strings
+ios/Runner/main.swift
 ios/Runner/pt.lproj/InfoPlist.strings
 ios/RunnerTests/RunnerTests.swift
 assets/licenses/stb-LICENSE.txt
@@ -497,6 +498,7 @@ test/core/chart_reading/mark_snap_test.dart
 test/core/chart_reading/readable_chart_layout_test.dart
 test/core/chart_reading/synthetic_chart.dart
 test/core/chart_reading/white_field_test.dart
+test/core/code_keys_test.dart
 test/core/collection_selection_test.dart
 test/core/color_utils_test.dart
 test/core/colour_word_search_test.dart

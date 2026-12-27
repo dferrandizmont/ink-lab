@@ -1,7 +1,6 @@
 import Flutter
 import UIKit
 
-@main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   // Held for the life of the app: the channel handler dies with this object.
   private var onDeviceAi: OnDeviceAiChannel?

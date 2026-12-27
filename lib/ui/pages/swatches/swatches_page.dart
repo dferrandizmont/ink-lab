@@ -1,3 +1,4 @@
+import '../../../core/code_keys.dart';
 import '../../widgets/brand_label.dart';
 
 import 'dart:async';
@@ -1210,8 +1211,8 @@ class _SwatchesPageState extends State<SwatchesPage> {
     final String bareNeedle = needle.startsWith('#')
         ? needle.substring(1)
         : needle;
-    return color.newCode.toLowerCase().contains(needle) ||
-        color.oldCode.toLowerCase().contains(needle) ||
+    return codeContainsQuery(color.newCode, needle) ||
+        codeContainsQuery(color.oldCode, needle) ||
         color.newName.toLowerCase().contains(needle) ||
         color.oldName.toLowerCase().contains(needle) ||
         (bareNeedle.isNotEmpty &&

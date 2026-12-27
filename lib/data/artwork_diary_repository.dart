@@ -196,6 +196,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     }
 
     final selected = raw;
+    if (selected != null && document?.rejected == 0) _damage.markRecovered();
     await _store.afterStartupReads(() async {
       if (selected == null || document?.rejected != 0) return;
       final matchesBackup = backup?.raw == selected;

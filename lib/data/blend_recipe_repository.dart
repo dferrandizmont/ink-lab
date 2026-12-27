@@ -118,6 +118,7 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
       if (!canRepairBackup) rethrow;
     }
     final selected = live ?? (backup?.document.rejected == 0 ? backup : null);
+    if (selected?.document.rejected == 0) _damage.markRecovered();
     Future<void> repair() async {
       if (selected == null ||
           selected.document.rejected != 0 ||

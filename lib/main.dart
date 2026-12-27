@@ -80,6 +80,7 @@ Future<void> _openApp(
       ..._startupKeys.keys,
       RestoreState.key,
       UserDataRecovery.noticeKey,
+      UserDataRecovery.setAsideKey,
       CustomMarkerService.journalKey,
       CustomMarkerService.journalStepsKey,
       StoredCustomMarkerRepository.damagedNoticeKey,
@@ -147,10 +148,16 @@ Future<void> _openApp(
     customMarkers.load(),
     chartPrints.load(),
   ]);
-  if (!preferencesDamaged &&
-      preferences.aheadIsEmpty &&
-      await setAsideUnreadPreferences(await preferences.keys())) {
-    recovery.markSetAside(preferencesFileSections);
+  bool settingsLost = preferencesDamaged;
+  if (!settingsLost && preferences.aheadIsEmpty) {
+    settingsLost =
+        await setAsideUnreadPreferences(await preferences.keys()) ||
+        await iosPreferencesSetAside();
+  }
+  if (settingsLost) {
+    await recovery.rememberSetAside(preferences, preferencesFileSections);
+  } else {
+    settingsLost = await recovery.loadSetAside(preferences);
   }
   final interruptedRestore = await restoreState.isPending();
   final hasCustomJournal =
@@ -164,7 +171,11 @@ Future<void> _openApp(
   final secrets = SecureSecretStore();
   // The iOS Keychain outlives the app: drop a key a deleted copy left.
   if (Platform.isIOS) {
-    await clearSecretsLeftByEarlierInstall(store: store, secrets: secrets);
+    await clearSecretsLeftByEarlierInstall(
+      store: store,
+      secrets: secrets,
+      newInstall: !settingsLost,
+    );
   }
   await recovery.finishStartup();
   try {

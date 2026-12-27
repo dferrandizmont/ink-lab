@@ -75,4 +75,20 @@ void main() {
     expect(recovery.damaged, preferencesFileSections);
     expect(recovery.allCopiesKept, isTrue);
   });
+
+  test('iOS: a copy set aside by the native side is found', () async {
+    Future<bool> check({bool ios = true}) =>
+        iosPreferencesSetAside(library: () async => support, ios: ios);
+    expect(await check(), isFalse);
+    final Directory folder = Directory('${support.path}/Preferences')
+      ..createSync();
+    File('${folder.path}/es.inklab.app.plist').createSync();
+    File('${folder.path}/es.inklab.app.plist.abc').createSync();
+    expect(await check(), isFalse);
+    File('${folder.path}/es.inklab.app.plist.damaged-1766860000000')
+        .createSync();
+    expect(await check(), isTrue);
+    expect(await check(ios: false), isFalse);
+    expect(folder.listSync(), hasLength(3));
+  });
 }

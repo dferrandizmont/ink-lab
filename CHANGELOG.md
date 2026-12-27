@@ -10,6 +10,12 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.11.1 · 2026-12-27
+
+- When the app recovers the Diary or the recipes from its own second copy, it no longer asks you to restore a backup.
+- iPhone and iPad: if the settings file is damaged, the app keeps a copy and tells you, instead of starting empty.
+- Marker codes are found with or without their hyphen: «N5» finds «N-5».
+
 ## 1.11.0 · 2026-12-27
 
 - Swatches: «I own this» in a marker's detail adds or removes a loose marker. An empty search in «Mine» shows the same colours

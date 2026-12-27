@@ -1,3 +1,4 @@
+import '../../../core/code_keys.dart';
 import '../../widgets/brand_label.dart';
 
 import 'dart:async';
@@ -137,8 +138,8 @@ class _BasePickerSheetState extends State<PaletteBasePickerSheet> {
 
   bool _matches(MarkerColor c, String q) {
     bool has(String text) =>
-        c.newCode.toLowerCase().contains(text) ||
-        c.oldCode.toLowerCase().contains(text) ||
+        codeContainsQuery(c.newCode, text) ||
+        codeContainsQuery(c.oldCode, text) ||
         c.newName.toLowerCase().contains(text) ||
         c.oldName.toLowerCase().contains(text);
     if (has(q)) return true;

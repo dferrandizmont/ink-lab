@@ -29,9 +29,21 @@ final class UserDataRecovery {
   List<Future<void> Function()>? _startupWrites;
   final _damaged = <UserData>{};
   final _uncopied = <UserData>{};
+  final _recovered = <UserData>{};
 
   Set<UserData> get damaged => Set.unmodifiable(_damaged);
   bool get allCopiesKept => _uncopied.isEmpty;
+
+  /// What the user has to know about: the damaged sections, without those
+  /// whose own second copy gave everything back. A backup is only needed for
+  /// these; restoring an old one over recovered data would lose the newest.
+  Set<UserData> get unrecovered => {
+    for (final data in _damaged)
+      if (!_recovered.contains(data) || _uncopied.contains(data)) data,
+  };
+
+  /// [data] was read in full from its own second copy.
+  void markRecovered(UserData data) => _recovered.add(data);
   bool get photoOwnersDamaged =>
       _damaged.contains(UserData.diary) ||
       _damaged.contains(UserData.recipes) ||
@@ -40,6 +52,44 @@ final class UserDataRecovery {
 
   /// Sections whose damaged original was already kept elsewhere.
   void markSetAside(Set<UserData> sections) => _damaged.addAll(sections);
+
+  /// The sections of [markSetAside] the user has not been told about yet. The
+  /// damaged file is gone after one start, so the notice cannot be found again
+  /// by reading the data: it stays here until it is read.
+  static const setAsideKey = 'user_data_set_aside';
+
+  /// [markSetAside], kept until the notice is read.
+  Future<void> rememberSetAside(
+    KeyValueStore store,
+    Set<UserData> sections,
+  ) async {
+    markSetAside(sections);
+    try {
+      await store.setString(
+        setAsideKey,
+        sections.map((data) => data.name).join(','),
+      );
+    } catch (_) {
+      // This session still tells the user.
+    }
+  }
+
+  /// Whether an earlier session set data aside and its notice was never read.
+  Future<bool> loadSetAside(KeyValueStore store) async {
+    final String? names;
+    try {
+      names = await store.getString(setAsideKey);
+    } catch (_) {
+      return false;
+    }
+    if (names == null) return false;
+    final kept = names.split(',').toSet();
+    markSetAside({
+      for (final data in UserData.values)
+        if (kept.contains(data.name)) data,
+    });
+    return true;
+  }
 
   static const noticeKey = 'user_data_damage_notice';
   KeyValueStore? _noticeStore;
@@ -50,20 +100,23 @@ final class UserDataRecovery {
   bool get noticeSeen => _noticeSeen;
 
   String get _noticeSignature =>
-      (_damaged.map((data) => data.name).toList()..sort()).join(',') +
+      (unrecovered.map((data) => data.name).toList()..sort()).join(',') +
       (allCopiesKept ? '' : '!');
 
   Future<void> loadNotice(KeyValueStore store) async {
     _noticeStore = store;
     final seen = await store.getString(noticeKey);
-    _noticeSeen = _damaged.isNotEmpty && seen == _noticeSignature;
-    if (_damaged.isEmpty && seen != null) await store.remove(noticeKey);
+    final nothingToSay = unrecovered.isEmpty;
+    _noticeSeen = !nothingToSay && seen == _noticeSignature;
+    if (nothingToSay && seen != null) await store.remove(noticeKey);
+    if (_noticeSeen) await store.remove(setAsideKey);
   }
 
   Future<void> markNoticeSeen() async {
-    if (_damaged.isEmpty) return;
+    if (unrecovered.isEmpty) return;
     _noticeSeen = true;
     await _noticeStore?.setString(noticeKey, _noticeSignature);
+    await _noticeStore?.remove(setAsideKey);
   }
 
   Future<void> afterReads(Future<void> Function() action) async {

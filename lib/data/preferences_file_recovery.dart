@@ -47,6 +47,31 @@ Future<bool> setAsideUnreadPreferences(
   return _setAside(directory, onlyWithBytes: true);
 }
 
+/// iOS deletes a preferences file it cannot parse before any Dart code runs.
+/// `ios/Runner/main.swift` renames it first, next to the original, to
+/// `<bundle id>.plist.damaged-<ms>`. This says whether such a copy is there.
+///
+/// Call it only when none of the app's keys was found: the copy stays for
+/// good, and [UserDataRecovery.rememberSetAside] keeps the notice pending.
+Future<bool> iosPreferencesSetAside({
+  Future<Directory> Function() library = getLibraryDirectory,
+  bool? ios,
+}) async {
+  if (!(ios ?? Platform.isIOS)) return false;
+  try {
+    final Directory folder = Directory('${(await library()).path}/Preferences');
+    if (!await folder.exists()) return false;
+    return await folder.list().any(
+      (FileSystemEntity entry) =>
+          entry is File && _iosCopy.hasMatch(entry.uri.pathSegments.last),
+    );
+  } on Exception {
+    return false;
+  }
+}
+
+final RegExp _iosCopy = RegExp(r'\.plist\.damaged-\d+$');
+
 Future<bool> _setAside(
   Future<Directory> Function() directory, {
   bool onlyWithBytes = false,

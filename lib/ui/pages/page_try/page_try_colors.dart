@@ -1,3 +1,5 @@
+import '../../../core/code_keys.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../app_scope.dart';
@@ -257,8 +259,8 @@ List<MarkerColor> pageTryFilterColors(
                   ? c.sets.contains(group)
                   : c.lines.contains(group))) &&
           (needle.isEmpty ||
-              c.newCode.toLowerCase().contains(needle) ||
-              c.oldCode.toLowerCase().contains(needle) ||
+              codeContainsQuery(c.newCode, needle) ||
+              codeContainsQuery(c.oldCode, needle) ||
               c.newName.toLowerCase().contains(needle) ||
               c.hex.toLowerCase().contains(needle.replaceAll('#', ''))))
         c,

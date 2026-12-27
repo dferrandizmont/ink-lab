@@ -1,3 +1,4 @@
+import '../../../core/code_keys.dart';
 import '../../widgets/brand_label.dart';
 
 import 'package:flutter/material.dart';
@@ -51,8 +52,8 @@ class _DiaryMarkerPickerSheetState extends State<DiaryMarkerPickerSheet> {
     return widget.markers
         .where(
           (MarkerColor c) =>
-              c.newCode.toLowerCase().contains(q) ||
-              c.oldCode.toLowerCase().contains(q) ||
+              codeContainsQuery(c.newCode, q) ||
+              codeContainsQuery(c.oldCode, q) ||
               c.newName.toLowerCase().contains(q) ||
               c.oldName.toLowerCase().contains(q),
         )

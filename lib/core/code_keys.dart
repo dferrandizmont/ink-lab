@@ -17,3 +17,18 @@ String normalizeCodeForMatch(String raw) {
   }
   return value;
 }
+
+final RegExp _codeSeparators = RegExp(r'[\s-]+');
+final RegExp _lettersThenDigit = RegExp(r'^[a-z]+\d');
+
+/// Whether [code] contains [query], in any case. A code of letters and digits
+/// is also found with or without its hyphen: "N5" and "n 5" find "N-5".
+bool codeContainsQuery(String code, String query) {
+  final String value = code.toLowerCase();
+  final String wanted = query.toLowerCase();
+  if (value.contains(wanted)) return true;
+  if (!value.contains('-') && !wanted.contains('-')) return false;
+  final String bare = wanted.replaceAll(_codeSeparators, '');
+  return _lettersThenDigit.hasMatch(bare) &&
+      value.replaceAll(_codeSeparators, '').startsWith(bare);
+}

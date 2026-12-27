@@ -112,7 +112,7 @@ class _InkLabAppState extends State<InkLabApp> {
                 snapshot.data ?? scope.settings.state;
             final needsRecovery =
                 scope.interruptedRestore ||
-                (scope.dataRecovery?.damaged.isNotEmpty ?? false);
+                (scope.dataRecovery?.unrecovered.isNotEmpty ?? false);
             final onboarded = state.onboardingCompleted || needsRecovery;
             return _app(
               themeModeOf(state.themeMode),
@@ -187,7 +187,7 @@ class _StartupNoticesState extends State<_StartupNotices> {
     if (recovery == null && !scope.interruptedRestore) return;
     final custom = scope.customMarkerRepository;
     final damaged = <UserData>{
-      if (!(recovery?.noticeSeen ?? false)) ...?recovery?.damaged,
+      if (!(recovery?.noticeSeen ?? false)) ...?recovery?.unrecovered,
       if (custom?.damagedNotice ?? false) UserData.customMarkers,
     };
     if (damaged.isEmpty && !scope.interruptedRestore) return;

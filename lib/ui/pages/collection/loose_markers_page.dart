@@ -1,3 +1,5 @@
+import '../../../core/code_keys.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -253,8 +255,8 @@ class _LooseMarkersPageState extends State<LooseMarkersPage> {
 
   bool _matches(MarkerColor color) {
     if (_query.isEmpty) return true;
-    return color.newCode.toLowerCase().contains(_query) ||
-        color.oldCode.toLowerCase().contains(_query) ||
+    return codeContainsQuery(color.newCode, _query) ||
+        codeContainsQuery(color.oldCode, _query) ||
         color.newName.toLowerCase().contains(_query) ||
         color.oldName.toLowerCase().contains(_query);
   }

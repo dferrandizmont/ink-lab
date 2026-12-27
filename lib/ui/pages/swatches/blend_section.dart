@@ -1,3 +1,4 @@
+import '../../../core/code_keys.dart';
 import '../../widgets/brand_label.dart';
 
 import 'package:flutter/material.dart';
@@ -253,8 +254,8 @@ class _BlendPickerState extends State<_BlendPicker> {
     if (q.isEmpty) return widget.choices;
     return <MarkerColor>[
       for (final MarkerColor c in widget.choices)
-        if (c.newCode.toLowerCase().contains(q) ||
-            c.oldCode.toLowerCase().contains(q) ||
+        if (codeContainsQuery(c.newCode, q) ||
+            codeContainsQuery(c.oldCode, q) ||
             c.newName.toLowerCase().contains(q) ||
             c.oldName.toLowerCase().contains(q) ||
             c.hex.toLowerCase().contains(q.replaceFirst('#', '')) ||

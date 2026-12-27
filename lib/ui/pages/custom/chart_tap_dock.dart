@@ -1,3 +1,5 @@
+import '../../../core/code_keys.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -297,7 +299,7 @@ class _CodeSheetState extends State<_CodeSheet> {
     final List<CustomMarker> shown = <CustomMarker>[
       for (final CustomMarker m in widget.markers)
         if (q.isEmpty ||
-            m.code.toLowerCase().contains(q) ||
+            codeContainsQuery(m.code, q) ||
             m.name.toLowerCase().contains(q))
           m,
     ];

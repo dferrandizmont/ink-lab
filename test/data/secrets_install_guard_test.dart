@@ -27,6 +27,20 @@ void main() {
       expect(await store.containsKey(secretsInstallMarkerKey), isTrue);
     });
 
+    test('damaged settings do not cost the user their key', () async {
+      final store = InMemoryKeyValueStore();
+      final secrets = InMemorySecretStore({openRouterApiKeyName: 'key'});
+
+      await clearSecretsLeftByEarlierInstall(
+        store: store,
+        secrets: secrets,
+        newInstall: false,
+      );
+      await clearSecretsLeftByEarlierInstall(store: store, secrets: secrets);
+
+      expect(await secrets.read(openRouterApiKeyName), 'key');
+    });
+
     test('later launches keep the key saved in this install', () async {
       final store = InMemoryKeyValueStore();
       final secrets = InMemorySecretStore();

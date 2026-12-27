@@ -71,6 +71,9 @@ final class ArtworkDocumentRecovery {
     }
   }
 
+  /// The document in use is whole, whatever was damaged: nothing is missing.
+  void markRecovered() => session?.markRecovered(data);
+
   void keepPartial(String raw) {
     damaged = true;
     protectPartialReferences(raw);
