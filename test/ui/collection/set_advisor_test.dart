@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:ink_lab/ui/pages/collection/collection_page.dart';
 import 'package:ink_lab/ui/pages/collection/set_advisor_detail.dart';
 import 'package:ink_lab/ui/pages/collection/set_advisor_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
+import 'package:ink_lab/ui/widgets/ink_overflow_menu.dart';
 
 import '../../support/l10n.dart';
 import '../../support/layout_stability.dart';
@@ -19,6 +21,27 @@ import '../../support/tap_targets.dart';
 import '../../support/truncation.dart';
 
 const MarkerBrand _ohuhu = MarkerBrand.ohuhuOahu;
+
+/// A store whose writes wait for [gate], when there is one.
+class _GatedStore implements KeyValueStore {
+  final InMemoryKeyValueStore _inner = InMemoryKeyValueStore();
+  Completer<void>? gate;
+
+  @override
+  Future<String?> getString(String key) => _inner.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    await gate?.future;
+    await _inner.setString(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) => _inner.remove(key);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 MarkerRepository _markers([String? ohuhu]) => MarkerRepository(
   loadAsset: (String path) =>
@@ -51,6 +74,12 @@ Future<List<MarkerColor>> _catalogue() => _markers().loadColors(_ohuhu);
 
 Finder _key(String key) => find.byKey(ValueKey<String>(key));
 
+/// The dock keeps its line: only the "⋯" box of a partial set takes width.
+void _expectSameLine(Rect actual, Rect dock) {
+  expect(actual.topLeft, dock.topLeft);
+  expect(actual.height, dock.height);
+}
+
 AppSettingsState _state({
   Set<String> sets = const <String>{'classic_120'},
   Set<String> extras = const <String>{},
@@ -70,11 +99,12 @@ Future<AppScope> _pump(
   String locale = 'en',
   bool dark = false,
   String? catalogue,
+  WishlistRepository? wishlist,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final AppScope scope = AppScope.inMemory(
+  final AppScope base = AppScope.inMemory(
     markers: _markers(catalogue),
     settingsState: state ?? _state(),
     child: MaterialApp(
@@ -92,6 +122,25 @@ Future<AppScope> _pump(
       home: home,
     ),
   );
+  final AppScope scope = wishlist == null
+      ? base
+      : AppScope(
+          settings: base.settings,
+          savedPalettes: base.savedPalettes,
+          matchHistory: base.matchHistory,
+          ownColors: base.ownColors,
+          wishlist: wishlist,
+          dried: base.dried,
+          markerExtras: base.markerExtras,
+          artworkDiary: base.artworkDiary,
+          blendRecipes: base.blendRecipes,
+          aiSettings: base.aiSettings,
+          ideaFavorites: base.ideaFavorites,
+          secrets: base.secrets,
+          markers: base.markers,
+          aiService: base.aiService,
+          child: base.child,
+        );
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
@@ -298,7 +347,7 @@ void main() {
     };
     expect(scope.wishlist.ids, fresh);
     expect(find.text(l10n.setAdvisorAdded(fresh.length - 1)), findsOneWidget);
-    expect(tester.getRect(_key('set-advisor-remove')), dock);
+    _expectSameLine(tester.getRect(_key('set-advisor-remove')), dock);
 
     // The undo survives leaving the page.
     await tester.pageBack();
@@ -309,7 +358,37 @@ void main() {
     expect(_key('set-advisor-add'), findsOneWidget);
   });
 
-  testWidgets('everything already wished: nothing to add, nothing to remove', (
+  test('a queued restore invalidates removal even with the same IDs', () async {
+    final wishlist = StoredWishlistRepository(InMemoryKeyValueStore());
+    const id = 'ohuhu_oahu:B08';
+    await wishlist.add(id);
+    final revision = wishlist.revision;
+    final restore = wishlist.restore([id]);
+    final removal = wishlist.update(remove: [id], expectedRevision: revision);
+    await restore;
+    expect((await removal).removed, isEmpty);
+    expect(wishlist.ids, {id});
+  });
+
+  testWidgets('re-adding a wish expires the advisor removal', (tester) async {
+    final scope = await _pump(tester, size: const Size(412, 1600));
+    await _openSet(tester, 'pastel_48');
+    await _tap(tester, _key('set-advisor-add'));
+    final id = scope.wishlist.ids.first;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await scope.wishlist.remove(id);
+    await scope.wishlist.add(id);
+    await _openSet(tester, 'pastel_48');
+    await _tap(tester, _key('set-advisor-remove'));
+    expect(
+      find.text(l10n.setAdvisorRemoveCount(scope.wishlist.ids.length)),
+      findsOneWidget,
+    );
+    expect(scope.wishlist.ids, contains(id));
+  });
+
+  testWidgets('all wished after restart: confirm the counted removal', (
     WidgetTester tester,
   ) async {
     final SetAdvice advice = adviseSets(
@@ -320,15 +399,174 @@ void main() {
     final SetAdviceEntry entry = advice.ranked.firstWhere(
       (SetAdviceEntry e) => e.set == OhuhuSet.pastel48,
     );
-    final AppScope scope = await _pump(tester);
-    await scope.wishlist.update(
-      add: <String>[for (final MarkerColor c in entry.freshMarkers) c.colorId],
-    );
+    final fresh = entry.freshMarkers.map((color) => color.colorId).toSet();
+    final store = InMemoryKeyValueStore();
+    final previous = StoredWishlistRepository(store);
+    final scope = await _pump(tester, wishlist: previous);
+    await scope.wishlist.add(fresh.first);
     await _openSet(tester, 'pastel_48');
-    expect(_key('set-advisor-add'), findsNothing);
-    expect(_key('set-advisor-remove'), findsNothing);
-    expect(_key('set-advisor-wished'), findsOneWidget);
-    expect(find.text(l10n.swatchesStatusWished), findsOneWidget);
+    final dock = tester.getRect(_key('set-advisor-add'));
+    await _tap(tester, _key('set-advisor-add'));
+    const unrelated = 'decotime:91';
+    await previous.add(unrelated);
+
+    final reopened = StoredWishlistRepository(store);
+    await reopened.load();
+    await _pump(
+      tester,
+      wishlist: reopened,
+      home: const SetAdvisorSetPage(set: OhuhuSet.pastel48),
+    );
+    final remove = _key('set-advisor-remove');
+    _expectSameLine(tester.getRect(remove), dock);
+    await _tap(tester, remove);
+    expect(find.text(l10n.setAdvisorRemoveCount(fresh.length)), findsOneWidget);
+    expect(find.text(l10n.setAdvisorRemoveOverlap), findsOneWidget);
+    await _tap(tester, find.text(l10n.settingsCancel));
+    expect(reopened.ids, {...fresh, unrelated});
+    await _tap(tester, remove);
+    final confirm = find.text(l10n.collectionRemoveConfirm);
+    await tester.tap(confirm);
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(reopened.ids, {unrelated});
+    _expectSameLine(tester.getRect(_key('set-advisor-add')), dock);
+  });
+
+  testWidgets('partial removal intersects with fresh wishes at confirmation', (
+    tester,
+  ) async {
+    final advice = adviseSets(
+      colors: await _catalogue(),
+      brand: _ohuhu,
+      ownedSetIds: const {'classic_120'},
+    );
+    final entry = advice.ranked.firstWhere((e) => e.set == OhuhuSet.pastel48);
+    final [acquired, remove, later, ...] = entry.freshMarkers
+        .map((color) => color.colorId)
+        .toList();
+    final scope = await _pump(tester);
+    await scope.wishlist.update(add: [acquired, remove]);
+    await _openSet(tester, 'pastel_48');
+    final dock = tester.getRect(_key('set-advisor-add'));
+    await _tap(tester, find.byTooltip(l10n.commonMoreActions));
+    await _tap(tester, find.text(l10n.wishlistRemove));
+    expect(find.text(l10n.setAdvisorRemoveCount(2)), findsOneWidget);
+
+    await scope.settings.addExtraMarkerIds({acquired});
+    await tester.pumpAndSettle();
+    expect(scope.wishlist.ids, isNot(contains(acquired)));
+    await scope.dried.add(acquired);
+    await scope.wishlist.update(add: [acquired, later, 'ohuhu_oahu:0']);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text(l10n.collectionRemoveConfirm));
+    expect(scope.wishlist.ids, {acquired, later, 'ohuhu_oahu:0'});
+    expect(tester.getRect(_key('set-advisor-add')), dock);
+  });
+
+  testWidgets(
+    'overlapping set undos keep earlier wishes and double taps write once',
+    (tester) async {
+      final catalog = jsonEncode([
+        for (final (code, hex, sets) in [
+          ('R1', 'e04040', ['classic_40', 'classic_80']),
+          ('G1', '40e040', ['classic_40']),
+          ('B1', '4040e0', ['classic_80']),
+        ])
+          {
+            'newCode': code,
+            'newName': code,
+            'oldCode': code,
+            'oldName': code,
+            'hex': hex,
+            'sets': sets,
+          },
+      ]);
+      final scope = await _pump(
+        tester,
+        state: _state(sets: const {}),
+        catalogue: catalog,
+      );
+      const individual = 'ohuhu_oahu:G1';
+      const shared = 'ohuhu_oahu:R1';
+      await scope.wishlist.add(individual);
+      await _openSet(tester, 'classic_40');
+      final add = _key('set-advisor-add');
+      final revision = scope.wishlist.revision;
+      await tester.tap(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(scope.wishlist.revision, revision + 1);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openSet(tester, 'classic_80');
+      await _tap(tester, add);
+      expect(scope.wishlist.ids, {individual, shared, 'ohuhu_oahu:B1'});
+      await _tap(tester, _key('set-advisor-remove'));
+      expect(scope.wishlist.ids, {individual, shared});
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openSet(tester, 'classic_40');
+      await _tap(tester, _key('set-advisor-remove'));
+      expect(scope.wishlist.ids, {individual});
+    },
+  );
+
+  testWidgets('the menu of the dock is there only for a partial set, off '
+      'while it writes', (tester) async {
+    final store = _GatedStore();
+    final wishlist = StoredWishlistRepository(store);
+    final scope = await _pump(
+      tester,
+      wishlist: wishlist,
+      home: const SetAdvisorSetPage(set: OhuhuSet.pastel48),
+      size: const Size(412, 1600),
+    );
+    final Finder menu = find.byType(InkOverflowMenu);
+    expect(menu, findsNothing);
+
+    final advice = adviseSets(
+      colors: await _catalogue(),
+      brand: _ohuhu,
+      ownedSetIds: const {'classic_120'},
+    );
+    final entry = advice.ranked.firstWhere((e) => e.set == OhuhuSet.pastel48);
+    await scope.wishlist.add(entry.freshMarkers.first.colorId);
+    await tester.pumpAndSettle();
+    expect(tester.widget<InkOverflowMenu>(menu).items.single.enabled, isTrue);
+
+    store.gate = Completer<void>();
+    await tester.tap(_key('set-advisor-add'));
+    await tester.pump();
+    expect(tester.widget<InkOverflowMenu>(menu).items.single.enabled, isFalse);
+    store.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+  });
+
+  testWidgets('the dock stays in place for hundreds of fresh colours', (
+    tester,
+  ) async {
+    final scope = await _pump(
+      tester,
+      state: _state(sets: const {}),
+      home: const SetAdvisorSetPage(set: OhuhuSet.classic320),
+      size: const Size(360, 740),
+      locale: 'de',
+      textScale: 1.5,
+    );
+    final add = _key('set-advisor-add');
+    final remove = _key('set-advisor-remove');
+    final dock = tester.getRect(add);
+    await scope.wishlist.add('ohuhu_oahu:120');
+    await tester.pumpAndSettle();
+    _expectSameLine(tester.getRect(add), dock);
+    await _tap(tester, add);
+    expect(scope.wishlist.ids.length, greaterThan(250));
+    _expectSameLine(tester.getRect(remove), dock);
+    await _tap(tester, remove);
+    expect(scope.wishlist.ids, {'ohuhu_oahu:120'});
+    _expectSameLine(tester.getRect(add), dock);
   });
 
   testWidgets('shows the dried-out markers the set would replace', (

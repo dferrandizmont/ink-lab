@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,33 @@ import 'package:ink_lab/data/data.dart';
 import 'fixtures.dart';
 
 void main() {
+  test(
+    'a failed write does not publish and later setters use committed settings',
+    () async {
+      final store = _GatedStore();
+      final repository = StoredAiSettingsRepository(store);
+      final seen = <AiSettings>[];
+      final subscription = repository.changes.listen(seen.add);
+      final first = repository.setEnabled(true);
+      final failed = expectLater(first, throwsStateError);
+      await pumpEventQueue();
+      final second = repository.setProvider(AiProvider.onDevice);
+      final third = repository.setTextModel('local-model');
+      final whileWriting = repository.value;
+      store.gate.completeError(StateError('write failed'));
+      await failed;
+      await Future.wait([second, third]);
+      await pumpEventQueue();
+      await subscription.cancel();
+      expect(whileWriting.enabled, isFalse);
+      expect(seen.every((settings) => !settings.enabled), isTrue);
+      final reopened = StoredAiSettingsRepository(store);
+      await reopened.load();
+      expect(reopened.value.provider, AiProvider.onDevice);
+      expect(reopened.value.textModel, 'local-model');
+    },
+  );
+
   test('fromJson validates and clamps imported values', () {
     final settings = AiSettings.fromJson({
       'textModel': 'a' * 101,
@@ -118,4 +146,25 @@ void main() {
     await secrets.delete('apiKey');
     expect(await secrets.read('apiKey'), isNull);
   });
+}
+
+class _GatedStore implements KeyValueStore {
+  final _memory = InMemoryKeyValueStore();
+  final gate = Completer<void>();
+  bool _first = true;
+
+  @override
+  Future<String?> getString(String key) => _memory.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (_first) {
+      _first = false;
+      await gate.future;
+    }
+    await _memory.setString(key, value);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

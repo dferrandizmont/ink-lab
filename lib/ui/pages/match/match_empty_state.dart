@@ -26,6 +26,7 @@ class MatchEmptyState extends StatelessWidget {
     required this.onGallery,
     required this.onExample,
     required this.example,
+    this.showBrand = false,
   });
 
   /// Opens the camera; `null` disables the button.
@@ -40,6 +41,7 @@ class MatchEmptyState extends StatelessWidget {
 
   /// The example photo and its match, or `null` while it is being read.
   final MatchExample? example;
+  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +52,7 @@ class MatchEmptyState extends StatelessWidget {
         key: const ValueKey<String>('match-example-preview'),
         example: example,
         onTap: onExample,
+        showBrand: showBrand,
       ),
       title: context.l10n.matchEmptyPhotoTitle,
       message: context.l10n.matchEmptyPhotoMessage,

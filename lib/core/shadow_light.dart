@@ -57,28 +57,32 @@ ShadowLight findShadowAndLight(
   MarkerColor marker,
   Iterable<MarkerColor> owned,
 ) {
-  final OklabColor origin;
-  try {
-    origin = hexToOklab(marker.hex);
-  } on FormatException {
-    return const ShadowLight();
-  }
+  final BlendingNode? base = BlendingNode.tryOf(marker);
+  if (base == null) return const ShadowLight();
+  return findShadowAndLightPrepared(
+    base,
+    owned.map(BlendingNode.tryOf).nonNulls,
+  );
+}
+
+/// Finds the same neighbours using previously prepared OKLab coordinates.
+ShadowLight findShadowAndLightPrepared(
+  BlendingNode base,
+  Iterable<BlendingNode> owned,
+) {
   ShadowLightStep? shadow;
   ShadowLightStep? light;
-  for (final MarkerColor other in owned) {
-    if (other.colorId == marker.colorId || isColourlessBlender(other)) continue;
-    final OklabColor lab;
-    try {
-      lab = hexToOklab(other.hex);
-    } on FormatException {
+  for (final BlendingNode other in owned) {
+    if (other.color.colorId == base.color.colorId ||
+        isColourlessBlender(other.color)) {
       continue;
     }
-    final double step = lab.l - origin.l;
+    final double step = other.l - base.l;
     if (step.abs() < BlendingRules.minStep) continue;
-    if (!inSameHueFamily(marker, other)) continue;
+    if (!blendingInFamily(base, other)) continue;
     final ShadowLightStep candidate = ShadowLightStep(
-      color: other,
-      deltaE: deltaEOklab(origin, lab),
+      color: other.color,
+      deltaE: deltaEOklab(base.lab, other.lab),
       lightnessStep: step,
     );
     if (step < 0) {

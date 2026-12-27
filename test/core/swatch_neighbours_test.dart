@@ -9,6 +9,7 @@ import 'package:ink_lab/core/gradient_preview.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/purchase_advisor.dart';
+import 'package:ink_lab/core/shading_set.dart';
 import 'package:ink_lab/core/shadow_light.dart';
 
 /// A marker whose OKLCh colour is exactly [l], [c], [h] (degrees).
@@ -263,7 +264,7 @@ void main() {
       expect(preview.missing, isNull, reason: 'a full family has no gap');
     });
 
-    test('two markers that are close need nothing in between', () {
+    test('nearby blues of similar chroma blend directly', () {
       final GradientPreview preview = buildGradientPreview(
         blues[0],
         blues[1],
@@ -273,6 +274,45 @@ void main() {
       expect(preview.picks, isEmpty);
       expect(preview.missing, isNull);
     });
+
+    test('a direct route checks both sides of the chroma jump cutoff', () {
+      final a = _marker('A', 0.62, 0.04, 35);
+      final middle = _marker('M', 0.62, 0.085, 35);
+      final below = _marker('B1', 0.62, 0.128, 35);
+      final above = _marker('B2', 0.62, 0.132, 35);
+      expect(buildGradientPreview(a, below, owned: [middle]).isDirect, isTrue);
+      expect(
+        buildGradientPreview(a, above, owned: [middle]).picks.single.color,
+        middle,
+      );
+    });
+
+    test('a direct route checks both sides of the off-path cutoff', () {
+      final a = _marker('A', 0.62, 0.04, 35);
+      final b = _marker('B', 0.62, 0.16, 35);
+      final inside = _marker('M1', 0.677, 0.10, 35);
+      final outside = _marker('M2', 0.683, 0.10, 35);
+      expect(
+        buildGradientPreview(a, b, owned: [inside]).picks.single.color,
+        inside,
+      );
+      expect(buildGradientPreview(a, b, owned: [outside]).isDirect, isTrue);
+    });
+
+    test(
+      'a direct route checks both sides of the six-degree hue detour cutoff',
+      () {
+        final a = _marker('A', 0.62, 0.04, 30);
+        final b = _marker('B', 0.62, 0.15, 34);
+        final inside = _marker('M1', 0.62, 0.095, 25);
+        final outside = _marker('M2', 0.62, 0.095, 23);
+        expect(
+          buildGradientPreview(a, b, owned: [inside]).picks.single.color,
+          inside,
+        );
+        expect(buildGradientPreview(a, b, owned: [outside]).isDirect, isTrue);
+      },
+    );
 
     test('a gap is filled with the closest marker the user does not own', () {
       // The user owns only the ends and the second one from the dark end.
@@ -350,6 +390,56 @@ void main() {
       ];
     });
 
+    // Recorded from the original unprepared algorithms on the same fixtures.
+    const baseline = <int, int>{
+      100: 1297872682,
+      859: 34190968,
+      3405: 238543850,
+    };
+    for (final size in baseline.keys) {
+      test('ordered neighbour results for a pool of $size', () {
+        final pool = List<MarkerColor>.generate(
+          size,
+          (index) => everything[index % everything.length],
+        );
+        final prepared = pool.map(BlendingNode.tryOf).nonNulls.toList();
+        final duplicates = NearDuplicateIndex.prepared(prepared);
+        final fingerprint = StringBuffer();
+        void add(MarkerColor color, double distance, [double? step]) {
+          fingerprint.write('${color.colorId}:${distance.toStringAsFixed(10)}');
+          if (step != null) fingerprint.write(':${step.toStringAsFixed(10)}');
+          fingerprint.write(',');
+        }
+
+        for (var index = 0; index < 20; index++) {
+          final marker = pool[index * (size - 1) ~/ 19];
+          final node = BlendingNode(marker);
+          final light = findShadowAndLightPrepared(node, prepared);
+          final shade = findShadingSetPrepared(node, prepared);
+          for (final step in [light.shadow, light.light]) {
+            if (step != null) add(step.color, step.deltaE, step.lightnessStep);
+            fingerprint.write('|');
+          }
+          for (final temperature in ShadowTemperature.values) {
+            for (final option in shade.forTemperature(temperature)) {
+              add(option.color, option.deltaE, option.lightnessStep);
+            }
+            fingerprint.write('|');
+          }
+          for (final duplicate in duplicates.findPrepared(node)) {
+            add(duplicate.color, duplicate.deltaE);
+          }
+          fingerprint.write('\n');
+        }
+
+        var digest = 0;
+        for (final codeUnit in fingerprint.toString().codeUnits) {
+          digest = (digest * 31 + codeUnit) & 0x7fffffff;
+        }
+        expect(digest, baseline[size]);
+      });
+    }
+
     test(
       'a collection of 160 markers has few near-duplicates of a new one',
       () {
@@ -378,6 +468,72 @@ void main() {
         }
         expect(either / oahu.length, greaterThan(0.9));
         expect(both / oahu.length, greaterThan(0.5));
+      },
+    );
+
+    test(
+      'direct chroma jumps choose the nearest continuous owned midpoint',
+      () async {
+        final repo = MarkerRepository(
+          loadAsset: (path) => File(path).readAsStringSync(),
+        );
+        final ohuhu = await repo.loadColors(MarkerBrand.ohuhuOahu);
+        final retail = ownedColors(
+          colors: ohuhu,
+          brand: MarkerBrand.ohuhuOahu,
+          ownedSetIds: {'classic_120'},
+        );
+        final copic = await repo.loadColors(MarkerBrand.copic);
+        MarkerColor lookup(List<MarkerColor> range, String code) =>
+            range.firstWhere((c) => c.newCode == code);
+        final a = lookup(retail, 'GG10');
+        final b = lookup(retail, 'YR07');
+        final middle = lookup(retail, 'Y66');
+        for (final (from, to) in [(a, b), (b, a)]) {
+          final result = buildGradientPreview(from, to, owned: retail);
+          expect(result.isDirect, isFalse);
+          expect(result.slots, 1);
+          expect(result.missing, isNull);
+          expect(result.stops, hasLength(12));
+          expect(result.picks.single.color, middle);
+          expect(result.picks.single.t, 0.5);
+          expect(result.picks.single.offPath, closeTo(0.00841, 0.00001));
+        }
+        expect(
+          deltaEOklab(hexToOklab(a.hex), hexToOklab(middle.hex)),
+          closeTo(0.06785, 0.00001),
+        );
+        expect(
+          deltaEOklab(hexToOklab(b.hex), hexToOklab(middle.hex)),
+          closeTo(0.06457, 0.00001),
+        );
+        expect(
+          buildGradientPreview(
+            a,
+            b,
+            owned: [a, b],
+            catalogue: [middle],
+          ).isDirect,
+          isTrue,
+        );
+        for (final (range, from, to) in [
+          (retail, 'E513', 'V214'),
+          (copic, 'C-6', 'G99'),
+        ]) {
+          final result = buildGradientPreview(
+            lookup(range, from),
+            lookup(range, to),
+            owned: range,
+          );
+          expect(result.isDirect, isTrue, reason: '$from to $to');
+          expect(result.picks, isEmpty);
+        }
+        final full = buildGradientPreview(
+          lookup(ohuhu, 'BGY13'),
+          lookup(ohuhu, 'R38'),
+          owned: ohuhu,
+        );
+        expect(full.picks.single.color.newCode, 'RV58');
       },
     );
 

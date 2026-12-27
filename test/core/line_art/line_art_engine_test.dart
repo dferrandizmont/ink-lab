@@ -117,6 +117,83 @@ Future<LineArtSnapshot> _snapshot() async {
 }
 
 void main() {
+  test(
+    'export orders paint, grouped edits, undo and redo with snapshots',
+    () async {
+      final engine = await _start();
+      await engine.preview(_photo(), _width, _height, params: _params);
+      await engine.commit();
+      final one = (await engine.resolveZone(point: (x: 60, y: 80)))!;
+      final two = (await engine.resolveZone(point: (x: 220, y: 80)))!;
+      final paint = engine.tap(60, 80, _marker);
+      final single = engine.exportPng(includeSnapshot: true);
+      final group = engine.paintZones({one: _otherMarker, two: _marker});
+      final grouped = engine.exportPng(includeSnapshot: true);
+      final undo = engine.undo();
+      final undone = engine.exportPng(includeSnapshot: true);
+      final redo = engine.redo();
+      final redone = engine.exportPng(includeSnapshot: true);
+      final singleResult = await single;
+      final groupedResult = await grouped;
+      expect(singleResult.revision, (await paint).revision);
+      expect(groupedResult.revision, (await group).revision);
+      expect((await undone).revision, (await undo).revision);
+      expect((await redone).revision, (await redo).revision);
+      expect((await undone).png, singleResult.png);
+      expect((await redone).png, groupedResult.png);
+      for (final (result, version) in [
+        (singleResult, 1),
+        (groupedResult, 2),
+        (await undone, 2),
+        (await redone, 2),
+      ]) {
+        final bytes = result.snapshot!.toBytes();
+        expect(ByteData.sublistView(bytes).getUint32(4), version);
+        final restored = await LineArtEngine.restoreFromBytes(bytes);
+        try {
+          final exported = await restored.exportPng(includeSnapshot: true);
+          expect(exported.revision, result.revision);
+          expect(exported.png, result.png);
+          expect(exported.snapshot!.toBytes(), bytes);
+        } finally {
+          await restored.dispose();
+        }
+      }
+    },
+  );
+
+  test('export rejects previews and fails pending work on shutdown', () async {
+    final engine = await _start();
+    await engine.preview(_photo(), _width, _height);
+    final failure = throwsA(isA<LineArtEngineException>());
+    await expectLater(engine.exportPng(includeSnapshot: false), failure);
+    await engine.commit();
+    final pending = expectLater(
+      engine.exportPng(includeSnapshot: true),
+      failure,
+    );
+    await engine.dispose();
+    await pending;
+  });
+
+  test('an encoder failure leaves the page and its history usable', () async {
+    final engine = await _start();
+    await engine.preview(_photo(), _width, _height);
+    await engine.commit();
+    final paint = await engine.tap(60, 80, _marker);
+    await engine.debugFailNextExport();
+    await expectLater(
+      engine.exportPng(includeSnapshot: true),
+      throwsA(isA<LineArtEngineException>()),
+    );
+    expect(engine.isClosed, isFalse);
+    expect(
+      (await engine.exportPng(includeSnapshot: false)).revision,
+      paint.revision,
+    );
+    expect((await engine.undo()).changed, isTrue);
+  });
+
   test('highlight reports only tiles whose pixels change', () async {
     final engine = await _start();
     await engine.preview(_photo(), _width, _height, params: _params);

@@ -5,6 +5,7 @@ import '../core/ideas_engine.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The ideas the user marked as favourites, and the ones they opened last.
 ///
@@ -113,10 +114,13 @@ final class StoredIdeaFavoritesRepository implements IdeaFavoritesRepository {
   @override
   Future<void> load() => _enqueue(() async {
     _favorites = _normalizeFavorites(
-      _decode(await _store.getString(favoritesKey), favoritesKey),
+      await _store.readDecoded(
+        favoritesKey,
+        (raw) => _decode(raw, favoritesKey),
+      ),
     );
     _recent = _normalizeRecent(
-      _decode(await _store.getString(recentKey), recentKey),
+      await _store.readDecoded(recentKey, (raw) => _decode(raw, recentKey)),
     );
     _favoritesController.add(_favorites);
     _recentController.add(_recent);
@@ -193,10 +197,7 @@ final class StoredIdeaFavoritesRepository implements IdeaFavoritesRepository {
     if (sorted.isEmpty) {
       await _store.remove(favoritesKey);
     } else {
-      await _store.setString(
-        favoritesKey,
-        jsonEncode(sorted.toList()),
-      );
+      await _store.setString(favoritesKey, jsonEncode(sorted.toList()));
     }
     _favorites = sorted;
     _favoritesController.add(_favorites);
@@ -234,8 +235,7 @@ final class StoredIdeaFavoritesRepository implements IdeaFavoritesRepository {
       final String? knownId = _knownIdeaId(id);
       if (knownId != null) known.add(knownId);
     }
-    final List<String> sorted = known.toList()
-      ..sort();
+    final List<String> sorted = known.toList()..sort();
     return Set<String>.unmodifiable(
       sorted.take(IdeaFavoritesRepository.maxFavorites),
     );
@@ -259,10 +259,7 @@ final class StoredIdeaFavoritesRepository implements IdeaFavoritesRepository {
     try {
       final Object? decoded = jsonDecode(raw);
       if (decoded is! List) {
-        throw DataStoreException(
-          'expected a JSON array of idea ids',
-          key: key,
-        );
+        throw DataStoreException('expected a JSON array of idea ids', key: key);
       }
       return <String>[
         for (final Object? item in decoded)

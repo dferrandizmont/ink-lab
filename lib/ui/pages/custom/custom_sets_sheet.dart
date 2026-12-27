@@ -7,7 +7,6 @@ import '../../../app_scope.dart';
 import '../../../core/custom_marker_codes.dart';
 import '../../../core/model/custom_marker.dart';
 import '../../../core/models.dart';
-import '../../../data/custom_marker_service.dart';
 import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
@@ -266,7 +265,7 @@ class _SetRow extends StatelessWidget {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
     final int coloured = set.codes
-        .where((String code) => catalog.markers[code]?.hasColor ?? false)
+        .where((String code) => catalog.markers[code]?.isPigment ?? false)
         .length;
     final String meta = l10n.customSetMeta(set.codes.length, coloured);
     return Semantics(
@@ -349,6 +348,7 @@ class _SetNameSheetState extends State<_SetNameSheet> {
   );
   bool _busy = false;
   String? _error;
+  String? _createdId;
 
   CustomMarkerSet? get _current {
     final String? id = widget.renameSetId;
@@ -368,35 +368,43 @@ class _SetNameSheetState extends State<_SetNameSheet> {
 
   /// Whether another set already has this name (allowed, with a note).
   bool _taken(CustomCatalog catalog) => catalog.sets.any(
-    (CustomMarkerSet s) => s.name == _clean && s.id != widget.renameSetId,
+    (CustomMarkerSet s) =>
+        s.name == _clean && s.id != (widget.renameSetId ?? _createdId),
   );
 
   Future<void> _submit() async {
     if (!_valid || _busy) return;
     final AppScope scope = AppScope.of(context);
     final NavigatorState navigator = Navigator.of(context);
+    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    final String name = _clean;
     setState(() {
       _busy = true;
       _error = null;
     });
+    final String id;
     try {
-      final String? rename = widget.renameSetId;
-      final String id;
-      if (rename == null) {
-        id = await scope.customService.createSet(_clean);
-        await scope.settings.setBrand(MarkerBrand.custom);
+      final String? existing = widget.renameSetId ?? _createdId;
+      if (existing == null) {
+        id = await scope.customService.createSet(name);
+        _createdId = id;
       } else {
-        await scope.customService.renameSet(rename, _clean);
-        id = rename;
+        id = existing;
+        if (widget.renameSetId != null ||
+            scope.customRepository.snapshot.setById(id)?.name != name) {
+          await scope.customService.renameSet(id, name);
+        }
       }
-      if (navigator.mounted) navigator.pop(id);
-    } on CustomMarkerOperationException {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = context.l10n.customOperationFailed;
-      });
+      if (widget.renameSetId == null) {
+        await scope.settings.setBrand(MarkerBrand.custom);
+      }
+    } catch (_) {
+      if (mounted) _error = context.l10n.customOperationFailed;
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+    if (mounted && route?.isCurrent == true) navigator.pop(id);
   }
 
   @override

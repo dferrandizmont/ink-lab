@@ -258,9 +258,9 @@ class _PalettePageState extends State<PalettePage> {
   /// than one brand.
   bool _scopeMixed = false;
 
-  /// The markers the user owns, the dried-out ones included: they are in the
-  /// collection, they just cannot be used to build anything.
+  /// The pigments the user owns, including those that ran dry.
   List<MarkerColor> _owned = const <MarkerColor>[];
+  bool _hasOwnedBlender = false;
   bool _loading = true;
 
   /// Whether the collection was read at least once: from then on a reload
@@ -396,6 +396,9 @@ class _PalettePageState extends State<PalettePage> {
   /// A note about what just happened (a palette loaded, an import's counts).
   /// It is dismissable and it goes when the user leaves the tab.
   _PaletteNotice? _notice;
+  String? _draftTitle;
+  bool _savingPalette = false;
+  bool _openingDiary = false;
 
   /// Whether the palette on screen is one the user keeps: it was loaded from
   /// "My palettes" or it was saved.
@@ -626,6 +629,28 @@ class _PalettePageState extends State<PalettePage> {
       ownedMarkerCodes: ownedMarkerCodes,
       driedColorIds: scope.dried.ids,
     );
+    // The pigment selectors cannot distinguish an empty collection from
+    // one that contains only tools. Follow their scope for the empty state.
+    final bool hasOwnedBlender =
+        available.isEmpty &&
+        owned.isEmpty &&
+        (selectionScope == BrandScope.mixedBrands &&
+                    usableOwnedBrands(
+                      colors: catalog,
+                      activeSetIds: ownedSetIds,
+                      ownedMarkerCodes: ownedMarkerCodes,
+                      driedColorIds: scope.dried.ids,
+                    ).isEmpty
+                ? MarkerBrand.values
+                : <MarkerBrand>[brand])
+            .any(
+              (b) => ownedColors(
+                colors: catalog,
+                brand: b,
+                ownedSetIds: ownedSetIds,
+                ownedMarkerCodes: ownedMarkerCodes,
+              ).any(isColourlessBlender),
+            );
     final Set<String> brandIds = <String>{
       brand.id,
       if (mixed)
@@ -633,7 +658,7 @@ class _PalettePageState extends State<PalettePage> {
     };
     final List<MarkerColor> range = <MarkerColor>[
       for (final MarkerColor c in catalog)
-        if (brandIds.contains(c.brandId)) c,
+        if (brandIds.contains(c.brandId) && !isColourlessBlender(c)) c,
     ];
     // Read before the brand and the scope move: the base the field names
     // and the base as the palette on screen shows it, which is the typed
@@ -675,6 +700,7 @@ class _PalettePageState extends State<PalettePage> {
         !_suggestions.any((PaletteSuggestion s) => lost(s.color)) &&
         !(shownBase != null && lost(shownBase));
     final _PaletteSnapshot? previous = _snapshot();
+    final bool wasCustom = _mode == PaletteMode.customPalette;
     setState(() {
       _brand = brand;
       _catalog = catalog;
@@ -682,16 +708,18 @@ class _PalettePageState extends State<PalettePage> {
       _scopeMixed = mixed;
       _previews = ScenePreviews(range);
       _owned = owned;
+      _hasOwnedBlender = hasOwnedBlender;
       _available = available;
       _loading = false;
       _ready = true;
       // A palette that stays (manual, kept, locked) shows its markers as the
       // catalogue has them now.
-      _rebindTo(catalog);
-      if (keep && typedBase != null) {
+      _rebindTo(catalog, typedBase);
+      if (!wasCustom && keep && typedBase != null) {
         // "BV04" would now be read as a marker of the new brand.
         _baseInput = _baseValue(typedBase);
-      } else if (keep &&
+      } else if (!wasCustom &&
+          keep &&
           sceneBase != null &&
           findScenarioDefaultBase(available, _scenario)?.colorId !=
               sceneBase.colorId) {
@@ -756,15 +784,21 @@ class _PalettePageState extends State<PalettePage> {
     // suggestion falls back to the generic "Applied from Ideas".
     final suggestions = <PaletteSuggestion>[
       for (final suggestion in draft.suggestions)
-        suggestion.reason.trim().isEmpty
-            ? PaletteSuggestion(
-                color: suggestion.color,
-                reason: PaletteReasons.draft,
-                role: suggestion.role,
-              )
-            : suggestion,
+        if (!isColourlessBlender(suggestion.color))
+          suggestion.reason.trim().isEmpty
+              ? PaletteSuggestion(
+                  color: suggestion.color,
+                  reason: PaletteReasons.draft,
+                  role: suggestion.role,
+                )
+              : suggestion,
     ];
-    _applyDraft(suggestions.length, suggestions, title: draft.title);
+    if (suggestions.isEmpty) return;
+    _applyDraft(
+      suggestions,
+      title: draft.title,
+      suggestedName: draft.suggestedName,
+    );
   }
 
   /// Loads the saved palette handed over by the saved palettes sheet opened
@@ -791,6 +825,13 @@ class _PalettePageState extends State<PalettePage> {
     // The type asked for together with the marker (Swatches > Blending chain).
     final PaletteMode? asked = paletteBaseMode.value;
     paletteBaseMode.value = null;
+    if (isColourlessBlender(color) ||
+        _catalog.any(
+          (c) => c.colorId == color.colorId && isColourlessBlender(c),
+        )) {
+      showMessage(context, context.l10n.errNoAvailableColors);
+      return;
+    }
     // The palette of this very marker, in the type asked for, is already on
     // screen: nothing changes, so there is nothing to ask, clear or undo.
     if (_suggestions.isNotEmpty &&
@@ -1435,21 +1476,24 @@ class _PalettePageState extends State<PalettePage> {
   }
 
   void _applyDraft(
-    int count,
     List<PaletteSuggestion> suggestions, {
     String? title,
+    String? suggestedName,
   }) {
+    final count = suggestions.length;
     void apply() {
       _mode = PaletteMode.customPalette;
       _useScenario = false;
       _dropPhoto();
       _baseInput = '';
+      _dropChain();
       _failure = null;
       _unknownInput = false;
       _suggestions = suggestions;
       _lockedCodes = const <String>[];
       _lockedSuggestions.clear();
       _aiUsed = false;
+      _draftTitle = suggestedName;
       _notice = title == null
           ? _PaletteNotice(_PaletteNoticeKind.draft, count: count)
           : _PaletteNotice(_PaletteNoticeKind.idea, name: title, count: count);
@@ -1508,7 +1552,9 @@ class _PalettePageState extends State<PalettePage> {
       _catalog,
       brandLabel: (brand) => brandLabel(context.l10n, brand),
     );
-    if (branded != null) return branded;
+    if (branded != null) {
+      return isColourlessBlender(branded) ? null : branded;
+    }
     if (!_scopeMixed) {
       return resolveBaseColor(input, <MarkerColor>[
         for (final MarkerColor c in _range)
@@ -1560,7 +1606,7 @@ class _PalettePageState extends State<PalettePage> {
   /// keeping their order. Any other marker the catalogue does not hold (a
   /// brand that could not be read, a marker handed over from Ideas) stays as
   /// it was: bundled catalogues never lose markers. Call inside `setState`.
-  void _rebindTo(List<MarkerColor> catalog) {
+  void _rebindTo(List<MarkerColor> catalog, MarkerColor? previousBase) {
     final Map<String, MarkerColor> byId = <String, MarkerColor>{
       for (final MarkerColor c in catalog) c.colorId.toUpperCase(): c,
     };
@@ -1569,6 +1615,7 @@ class _PalettePageState extends State<PalettePage> {
       if (now == null) {
         return s.color.brandId == MarkerBrand.custom.id ? null : s;
       }
+      if (isColourlessBlender(now)) return null;
       return now == s.color
           ? s
           : PaletteSuggestion(color: now, reason: s.reason, role: s.role);
@@ -1592,6 +1639,20 @@ class _PalettePageState extends State<PalettePage> {
         for (final String code in _lockedCodes)
           if (!gone.contains(code.toUpperCase())) code,
       ];
+    }
+    if (_mode != PaletteMode.customPalette) return;
+    final MarkerColor? currentBase = byId[previousBase?.colorId.toUpperCase()];
+    if (currentBase == null || isColourlessBlender(currentBase)) {
+      _baseInput = '';
+      if (_suggestions.isEmpty) _clearResult();
+    } else if (_suggestions.isEmpty) {
+      // The last pigment still forms a result, like a one-colour Ideas draft.
+      _baseInput = '';
+      _suggestions = [
+        PaletteSuggestion(color: currentBase, reason: PaletteReasons.loaded),
+      ];
+    } else if (_resolvedBase?.colorId != currentBase.colorId) {
+      _baseInput = _baseValue(currentBase);
     }
   }
 
@@ -1788,7 +1849,10 @@ class _PalettePageState extends State<PalettePage> {
   /// sees: a locked colour stays in the slot it has on screen now (and keeps
   /// its own reason), and only the free slots take [base]'s colours, in
   /// order. A locked colour that is not on screen takes the first free slot.
-  List<PaletteSuggestion> _mergeLocked(List<PaletteSuggestion> base) {
+  List<PaletteSuggestion> _mergeLocked(
+    List<PaletteSuggestion> base, {
+    Set<String>? allowedLockIds,
+  }) {
     final wanted = _wanted;
     if (_lockedCodes.isEmpty) return base.take(wanted).toList();
     final slots = List<PaletteSuggestion?>.filled(wanted, null);
@@ -1801,7 +1865,11 @@ class _PalettePageState extends State<PalettePage> {
         (s) => s.color.colorId.toUpperCase() == normalized,
       );
       final PaletteSuggestion? locked = _lockedSuggestion(code, base);
-      if (locked == null) continue;
+      if (locked == null ||
+          (allowedLockIds != null &&
+              !allowedLockIds.contains(locked.color.colorId))) {
+        continue;
+      }
       if (onScreen >= 0 && onScreen < wanted && slots[onScreen] == null) {
         slots[onScreen] = locked;
         used.add(normalized);
@@ -1896,12 +1964,15 @@ class _PalettePageState extends State<PalettePage> {
       _suggestions,
       _available,
       _lockedCodes.toSet(),
-      _resolvedBase?.colorId,
+      _stripBase?.colorId,
       variation,
       size: _companions,
     );
     setState(() {
-      _suggestions = _mergeLocked(varied);
+      _suggestions = _mergeLocked(
+        varied,
+        allowedLockIds: {for (final s in varied) s.color.colorId},
+      );
       _aiUsed = false;
     });
   }
@@ -1971,13 +2042,6 @@ class _PalettePageState extends State<PalettePage> {
       _dropChain();
       _lockedCodes = const <String>[];
       _lockedSuggestions.clear();
-      if (mode == PaletteMode.customPalette) {
-        // Custom mode is manual: clear the generated result so the hint shows.
-        _suggestions = const <PaletteSuggestion>[];
-        _failure = null;
-        _unknownInput = false;
-        _aiUsed = false;
-      }
     });
     _recompute();
   }
@@ -1987,6 +2051,7 @@ class _PalettePageState extends State<PalettePage> {
 
   void _selectScenesNow() {
     setState(() {
+      if (_mode == PaletteMode.customPalette) _mode = PaletteMode.recommended;
       _useScenario = true;
       // The scenes leave the chain behind: the whole-range flag goes with it,
       // so the range is never offered outside the chain.
@@ -2023,20 +2088,29 @@ class _PalettePageState extends State<PalettePage> {
 
   Future<void> _clear() => _replacePalette(_clearNow, dropsLocks: true);
 
-  void _clearNow() {
-    setState(() {
-      _baseInput = '';
-      _suggestions = const <PaletteSuggestion>[];
-      _failure = null;
-      _unknownInput = false;
-      _lockedCodes = const <String>[];
-      _lockedSuggestions.clear();
-      _aiUsed = false;
-      _aiError = null;
-      _notice = null;
-      _dropPhoto();
-      _dropChain();
-    });
+  void _clearNow() => setState(_clearResult);
+
+  void _clearResult() {
+    if (_mode == PaletteMode.customPalette) {
+      _mode = PaletteMode.recommended;
+      _useScenario = false;
+      _sceneChoice = null;
+      _variationToken = 0;
+      _workedPalette = false;
+      _paletteEdited = false;
+    }
+    _baseInput = '';
+    _suggestions = const <PaletteSuggestion>[];
+    _failure = null;
+    _unknownInput = false;
+    _lockedCodes = const <String>[];
+    _lockedSuggestions.clear();
+    _aiUsed = false;
+    _aiError = null;
+    _notice = null;
+    _draftTitle = null;
+    _dropPhoto();
+    _dropChain();
   }
 
   // ---------------------------------------------------------------------------
@@ -2285,11 +2359,6 @@ class _PalettePageState extends State<PalettePage> {
           ),
           top: InkSpacing.block,
         ),
-      if (customMode)
-        paletteInset(
-          PaletteInfoCard(message: context.l10n.paletteCustomModeHint),
-          top: InkSpacing.block,
-        ),
       if (_photoHasFarPick)
         paletteInset(
           KeyedSubtree(
@@ -2431,6 +2500,8 @@ class _PalettePageState extends State<PalettePage> {
       icon: InkIcons.grid,
       title: _allMarkersDried
           ? l10n.driedTitle
+          : _hasOwnedBlender
+          ? l10n.ideasNoMarkers
           : l10n.missingMarkersTitle(brandLabel(l10n, _brand)),
       message: _allMarkersDried ? l10n.allMarkersDried : null,
       actions: <Widget>[

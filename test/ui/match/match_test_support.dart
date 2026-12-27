@@ -75,6 +75,7 @@ AppScope matchScope({
   required PhotoDecoder decoder,
   MatchExampleLoader? exampleLoader,
   MarkerRepository? markers,
+  ValueChanged<MarkerColor>? onUseAsPaletteBase,
   Locale locale = const Locale('en'),
   TextDirection textDirection = TextDirection.ltr,
 }) => AppScope.inMemory(
@@ -92,6 +93,7 @@ AppScope matchScope({
         picker: picker,
         decoder: decoder,
         exampleLoader: exampleLoader,
+        onUseAsPaletteBase: onUseAsPaletteBase,
       ),
     ),
   ),
@@ -110,6 +112,7 @@ Future<AppScope> pumpMatch(
   PhotoDecoder? decoder,
   MatchExampleLoader? exampleLoader,
   MarkerRepository? markers,
+  ValueChanged<MarkerColor>? onUseAsPaletteBase,
   MarkerBrand brand = MarkerBrand.ohuhuOahu,
   Set<String>? ownedMarkerCodes,
   Size size = const Size(600, 3200),
@@ -125,6 +128,7 @@ Future<AppScope> pumpMatch(
     decoder: decoder ?? fixedDecoder(image),
     exampleLoader: exampleLoader ?? () async => tinyPng,
     markers: markers,
+    onUseAsPaletteBase: onUseAsPaletteBase,
     locale: locale,
     textDirection: textDirection,
   );

@@ -677,9 +677,8 @@ class _CollectionPageState extends State<CollectionPage> {
     // The series is stored on its own, so it stays when no set is picked yet.
     // The sets of a series the user does not own leave the collection.
     if (on) {
-      final AppSettings current = scope.settings.settings;
-      await scope.settings.setCollection(
-        current.copyWith(
+      await scope.settings.updateCollection(
+        (current) => current.copyWith(
           chosenSeriesIds: <String>{...current.chosenSeriesIds, line.id},
         ),
       );
@@ -700,17 +699,13 @@ class _CollectionPageState extends State<CollectionPage> {
       );
       if (!ok || !mounted) return;
     }
-    // The state is read again after the question: nothing that happened
-    // meanwhile is lost.
-    final AppSettings current = scope.settings.settings;
-    final Set<String> lostNow = <String>{
-      for (final String id in current.ownedSetIds)
-        if (OahuSet.byId[id]?.line == line) id,
-    };
-    await scope.settings.setCollection(
-      current.copyWith(
+    await scope.settings.updateCollection(
+      (current) => current.copyWith(
         chosenSeriesIds: <String>{...current.chosenSeriesIds}..remove(line.id),
-        ownedSetIds: <String>{...current.ownedSetIds}..removeAll(lostNow),
+        ownedSetIds: <String>{
+          for (final id in current.ownedSetIds)
+            if (OahuSet.byId[id]?.line != line) id,
+        },
       ),
     );
   }
@@ -871,17 +866,11 @@ class _CollectionPageState extends State<CollectionPage> {
     bool on,
     List<MarkerColor> catalog,
   ) async {
-    if (on) {
-      final Set<String> next = <String>{
-        ...scope.settings.settings.ownedSetIds,
-        set.id,
-      };
-      await scope.settings.setOwnedSetIds(next);
-      return;
-    }
-    final int markers = catalog
-        .where((MarkerColor color) => color.sets.contains(set.id))
-        .length;
+    final int markers = on
+        ? 0
+        : catalog
+              .where((MarkerColor color) => color.sets.contains(set.id))
+              .length;
     if (markers > 0) {
       final bool ok = await confirmAction(
         context,
@@ -896,9 +885,15 @@ class _CollectionPageState extends State<CollectionPage> {
       );
       if (!ok || !mounted) return;
     }
-    final Set<String> next = <String>{...scope.settings.settings.ownedSetIds}
-      ..remove(set.id);
-    await scope.settings.setOwnedSetIds(next);
+    await scope.settings.updateCollection((current) {
+      final next = <String>{...current.ownedSetIds};
+      if (on) {
+        next.add(set.id);
+      } else {
+        next.remove(set.id);
+      }
+      return current.copyWith(ownedSetIds: next);
+    });
   }
 
   Future<void> _reset(
@@ -914,11 +909,8 @@ class _CollectionPageState extends State<CollectionPage> {
     );
     if (!ok) return;
     final bool ohuhu = brand.hasRetailSets;
-    // The collection is read again after the question: the markers the user
-    // added in between are kept.
-    final AppSettings current = scope.settings.settings;
-    await scope.settings.setCollection(
-      AppSettings(
+    await scope.settings.updateCollection(
+      (current) => current.copyWith(
         ownedSetIds: ohuhu ? const <String>{} : current.ownedSetIds,
         chosenSeriesIds: ohuhu ? const <String>{} : current.chosenSeriesIds,
         extraMarkerIds: current.extraMarkerIds

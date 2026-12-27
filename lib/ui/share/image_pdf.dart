@@ -37,14 +37,30 @@ final class ImagePdf {
       image.width,
       image.height,
     );
-    _pages.add((
+    addCompressedPage(
       width: width,
       height: height,
       columns: image.width,
       rows: image.height,
       data: data,
-    ));
+    );
   }
+
+  /// Adds an already deflated, row-major RGB raster. The paper size is in
+  /// millimetres. [data] is retained until [build] and must not be modified.
+  void addCompressedPage({
+    required double width,
+    required double height,
+    required int columns,
+    required int rows,
+    required Uint8List data,
+  }) => _pages.add((
+    width: width,
+    height: height,
+    columns: columns,
+    rows: rows,
+    data: data,
+  ));
 
   /// The whole document.
   Uint8List build() {

@@ -72,6 +72,93 @@ void main() {
   });
 
   group('StoredBlendRecipeRepository', () {
+    test('healthy startup leaves an identical recovery copy alone', () async {
+      final storage = _FlakyStorage();
+      final live = jsonEncode([recipe().toJson()]);
+      await storage.write(live);
+      await storage.write(live, backup: true);
+      storage.backupWrites = 0;
+      final repository = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: InMemoryArtworkPhotoStore(),
+        decodeJson: storage.decode,
+      );
+
+      await repository.load();
+
+      expect(repository.recipes.single.id, 'r1');
+      expect(storage.reads, [false, true]);
+      expect(storage.decodes, 1);
+      expect(storage.backupWrites, 0);
+    });
+
+    for (final (label, contents, unreadable) in [
+      ('missing', null, false),
+      ('stale', '[]', false),
+      ('corrupt', '[unfinished', false),
+      ('unreadable', '[]', true),
+    ]) {
+      test('healthy startup repairs the $label recovery copy', () async {
+        final storage = _FlakyStorage();
+        final live = ' ${jsonEncode([recipe().toJson()])}\n';
+        await storage.write(live);
+        if (contents != null) await storage.write(contents, backup: true);
+        storage.backupWrites = 0;
+        storage.failNextBackupRead = unreadable;
+        final repository = repo(storage: storage);
+
+        await repository.load();
+
+        expect(repository.recipes.single.id, 'r1');
+        expect(storage.backupWrites, 1);
+        expect(await storage.read(backup: true), live);
+        if (label == 'corrupt') expect(storage.preserved, [contents]);
+      });
+    }
+
+    test('desktop benchmark', () async {
+      final storage = _FlakyStorage();
+      final live = jsonEncode([
+        for (var index = 0; index < 100; index++)
+          recipe(id: 'recipe-$index').toJson(),
+      ]);
+      await storage.write(live);
+      await storage.write(live, backup: true);
+      storage.backupWrites = 0;
+      final repository = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: InMemoryArtworkPhotoStore(),
+        decodeJson: storage.decode,
+      );
+      final timer = Stopwatch()..start();
+      for (var index = 0; index < 30; index++) {
+        await repository.load();
+      }
+      timer.stop();
+      stdout.writeln(
+        'Recipe healthy loads: ${timer.elapsedMilliseconds} ms, '
+        '${storage.reads.length} reads, ${storage.decodes} decodes, '
+        '${storage.backupWrites} backup writes',
+      );
+      expect(storage.reads, hasLength(60));
+      expect(storage.decodes, 30);
+      expect(storage.backupWrites, 0);
+
+      await storage.write('[]', backup: true);
+      storage.backupWrites = 0;
+      storage.decodes = 0;
+      timer
+        ..reset()
+        ..start();
+      await repository.load();
+      timer.stop();
+      stdout.writeln(
+        'Recipe stale backup: ${timer.elapsedMicroseconds} µs, '
+        '${storage.decodes} decodes, ${storage.backupWrites} backup writes',
+      );
+      expect(storage.backupWrites, 1);
+    }, skip: !const bool.fromEnvironment('INK_LAB_BENCHMARK'));
+
     test('starts empty and saves, replaces and finds by id', () async {
       final StoredBlendRecipeRepository r = repo();
       await r.load();
@@ -206,6 +293,30 @@ void main() {
       expect(r.recipes.map((BlendRecipe e) => e.id), <String>['good']);
     });
 
+    test(
+      'a partial document preserves the good copy through the next save',
+      () async {
+        final storage = InMemoryArtworkDiaryStorage();
+        final original = jsonEncode([recipe(id: 'deleted').toJson()]);
+        final damaged = jsonEncode([
+          recipe(id: 'good').toJson(),
+          {'id': 'bad'},
+        ]);
+        await storage.write(original, backup: true);
+        await storage.write(damaged);
+        final repository = repo(storage: storage);
+        await repository.load();
+        expect(repository.recipes.map((recipe) => recipe.id), ['good']);
+        expect(await storage.read(backup: true), original);
+        await repository.save(recipe(id: 'next'));
+        expect(await storage.read(backup: true), original);
+        expect(
+          repository.recipes.map((recipe) => recipe.id),
+          containsAll(['good', 'next']),
+        );
+      },
+    );
+
     test('a corrupt document falls back to the last verified copy', () async {
       final InMemoryArtworkDiaryStorage storage = InMemoryArtworkDiaryStorage();
       final StoredBlendRecipeRepository first = repo(storage: storage);
@@ -221,13 +332,18 @@ void main() {
       );
     });
 
-    test('a corrupt document with no copy fails loudly instead of showing an empty list', () async {
-      final InMemoryArtworkDiaryStorage storage = InMemoryArtworkDiaryStorage();
-      await storage.write('[1, 2');
-      final StoredBlendRecipeRepository r = repo(storage: storage);
-      await expectLater(r.load(), throwsA(isA<DataStoreException>()));
-      expect(r.recipes, isEmpty);
-    });
+    test(
+      'a corrupt document with no copy starts empty and keeps the original',
+      () async {
+        final InMemoryArtworkDiaryStorage storage =
+            InMemoryArtworkDiaryStorage();
+        await storage.write('[1, 2');
+        final StoredBlendRecipeRepository r = repo(storage: storage);
+        await r.load();
+        expect(r.recipes, isEmpty);
+        expect(await storage.read(), '[1, 2');
+      },
+    );
 
     test('overlapping saves all land', () async {
       final StoredBlendRecipeRepository r = repo();
@@ -301,19 +417,47 @@ void main() {
 }
 
 /// A storage whose next write can be made to fail.
-class _FlakyStorage implements ArtworkDiaryStorage {
+class _FlakyStorage implements ArtworkDiaryStorage, ArtworkRecoveryCopies {
   final InMemoryArtworkDiaryStorage _inner = InMemoryArtworkDiaryStorage();
+  final preserved = <String>[];
+  final reads = <bool>[];
+  int decodes = 0;
+  int backupWrites = 0;
   bool failNext = false;
+  bool failNextBackupRead = false;
+
+  Object? decode(String raw) {
+    final value = jsonDecode(raw);
+    decodes++;
+    return value;
+  }
 
   @override
-  Future<String?> read({bool backup = false}) => _inner.read(backup: backup);
+  Future<String?> read({bool backup = false}) async {
+    reads.add(backup);
+    if (backup && failNextBackupRead) {
+      failNextBackupRead = false;
+      throw const FileSystemException('cannot read the recipe backup');
+    }
+    return _inner.read(backup: backup);
+  }
 
   @override
   Future<void> write(String json, {bool backup = false}) async {
+    if (backup) backupWrites++;
     if (failNext) {
       failNext = false;
       throw const FileSystemException('disk full');
     }
     await _inner.write(json, backup: backup);
   }
+
+  @override
+  Future<void> preserveDocument(List<int> bytes, {bool backup = false}) async {
+    preserved.add(utf8.decode(bytes));
+    await _inner.preserveDocument(bytes, backup: backup);
+  }
+
+  @override
+  Future<List<String>> readPartialCopies() => _inner.readPartialCopies();
 }

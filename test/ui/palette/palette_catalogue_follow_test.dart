@@ -5,15 +5,17 @@ import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/palette/palette_suggestion_row.dart';
 
 import '../../support/custom_markers.dart';
+import '../../support/l10n.dart';
 import 'palette_test_support.dart';
 
 // A palette that stays on screen (manual, locked) follows the catalogue: a
 // marker that changed shows as it is now, one that is gone leaves it.
 
 PaletteSuggestionRow? _row(WidgetTester tester, String code) {
-  for (final PaletteSuggestionRow row in tester.widgetList<PaletteSuggestionRow>(
-    find.byType(PaletteSuggestionRow),
-  )) {
+  for (final PaletteSuggestionRow row
+      in tester.widgetList<PaletteSuggestionRow>(
+        find.byType(PaletteSuggestionRow),
+      )) {
     if (row.suggestion.color.newCode == code) return row;
   }
   return null;
@@ -21,7 +23,9 @@ PaletteSuggestionRow? _row(WidgetTester tester, String code) {
 
 Future<void> _load(WidgetTester tester, SavedPalette palette) async {
   await openSavedPalettesSheet(tester);
-  await tester.tap(find.byKey(ValueKey<String>('palette-load-strip-${palette.id}')));
+  await tester.tap(
+    find.byKey(ValueKey<String>('palette-load-strip-${palette.id}')),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -116,5 +120,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(rowCodes(tester), <String>['A2']);
     expect(_row(tester, 'A2')!.suggestion.color.hex, 'ffcc00');
+
+    source.publish(customCatalogOf(3, {'A1': 'e8a0a8'}));
+    await tester.pumpAndSettle();
+    expect(rowCodes(tester), ['A1']);
+
+    source.publish(customCatalogOf(4, {}));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.modeRecommended), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('palette-generate')),
+      findsOneWidget,
+    );
   });
 }

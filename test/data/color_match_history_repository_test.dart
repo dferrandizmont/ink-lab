@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
@@ -5,6 +7,35 @@ import 'package:ink_lab/data/data.dart';
 import 'fixtures.dart';
 
 void main() {
+  test(
+    'overlapping records wait for persistence and skip a failed pick',
+    () async {
+      final store = _GatedStore();
+      final repository = StoredColorMatchHistoryRepository(store);
+      final seen = <List<ColorMatchPick>>[];
+      final subscription = repository.changes.listen(seen.add);
+      final first = repository.record(pick(id: 'bad'));
+      final failed = expectLater(first, throwsStateError);
+      await pumpEventQueue();
+      final second = repository.record(pick(id: 'good', matchedCode: 'G1'));
+      final third = repository.record(pick(id: 'last', matchedCode: 'B1'));
+      final whileWriting = repository.entries;
+      store.gate.completeError(StateError('write failed'));
+      await failed;
+      await Future.wait([second, third]);
+      await pumpEventQueue();
+      await subscription.cancel();
+      expect(whileWriting, isEmpty);
+      expect(
+        seen.expand((picks) => picks).map((pick) => pick.id),
+        isNot(contains('bad')),
+      );
+      final reopened = StoredColorMatchHistoryRepository(store);
+      await reopened.load();
+      expect(reopened.entries.map((pick) => pick.id), ['last', 'good']);
+    },
+  );
+
   test('records newest first and survives a reopen', () async {
     final h = await harness();
     await h.history.record(pick(id: 'a'));
@@ -81,4 +112,25 @@ void main() {
     final repository = StoredColorMatchHistoryRepository(store);
     await expectLater(repository.load(), throwsA(isA<DataStoreException>()));
   });
+}
+
+class _GatedStore implements KeyValueStore {
+  final _memory = InMemoryKeyValueStore();
+  final gate = Completer<void>();
+  bool _first = true;
+
+  @override
+  Future<String?> getString(String key) => _memory.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (_first) {
+      _first = false;
+      await gate.future;
+    }
+    await _memory.setString(key, value);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

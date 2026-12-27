@@ -650,6 +650,25 @@ void main() {
       expect(await target.photos.read('a.jpg'), photoBytes());
     });
 
+    test(
+      'a temporary photo read error aborts export and can be retried',
+      () async {
+        final source = await harness();
+        await source.artworkDiary.save(entry(photos: ['a.jpg']));
+        source.photos.put('a.jpg', photoBytes());
+        final archive = BackupArchiveService(
+          backup: source.backup(),
+          photos: RefusingPhotoStore(source.photos, {})..failRead = true,
+        );
+        await expectLater(
+          archive.exportArchive(),
+          throwsA(isA<FileSystemException>()),
+        );
+        final zip = ZipDecoder().decodeBytes(await archive.exportArchive());
+        expect(zip.find('photos/a.jpg'), isNotNull);
+      },
+    );
+
     test('leaves out the photo whose file is missing', () async {
       final Harness source = await harness();
       await source.artworkDiary.save(
@@ -662,6 +681,26 @@ void main() {
       expect(read.find('photos/a.jpg'), isNotNull);
       expect(read.find('photos/gone.jpg'), isNull);
     });
+
+    test(
+      'restore keeps existing attachment bytes when cleanup is suspended',
+      () async {
+        final source = await harness();
+        await source.artworkDiary.save(entry(photos: ['a.jpg']));
+        source.photos.put('a.jpg', photoBytes(2));
+        final archive = await service(source).exportArchive();
+
+        final target = await harness();
+        target.photos.put('a.jpg', photoBytes(1));
+        ArtworkPhotoReferences.of(target.photos).cleanupSuspended = true;
+        await service(target).importArchive(archive);
+
+        final restoredName = target.artworkDiary.entries.single.photos.single;
+        expect(restoredName, isNot('a.jpg'));
+        expect(await target.photos.read('a.jpg'), photoBytes(1));
+        expect(await target.photos.read(restoredName), photoBytes(2));
+      },
+    );
 
     test('deletes the photos of the entries it replaces', () async {
       final Harness source = await harness();
@@ -1124,17 +1163,27 @@ final class RefusingDiaryStorage implements ArtworkDiaryStorage {
 }
 
 /// A photo store that refuses to write the photos whose name it was given.
-final class RefusingPhotoStore implements ArtworkPhotoStore {
+final class RefusingPhotoStore implements ArtworkPhotoStore, StrictPhotoReader {
   RefusingPhotoStore(this.inner, this.failures);
 
   final ArtworkPhotoStore inner;
   final Set<String> failures;
+  bool failRead = false;
 
   @override
   Future<String> save(Uint8List bytes) => inner.save(bytes);
 
   @override
   Future<Uint8List?> read(String name) => inner.read(name);
+
+  @override
+  Future<Uint8List?> readOrThrow(String name) async {
+    if (failRead) {
+      failRead = false;
+      throw FileSystemException('temporary read error', name);
+    }
+    return inner.read(name);
+  }
 
   @override
   Future<void> delete(String name) => inner.delete(name);

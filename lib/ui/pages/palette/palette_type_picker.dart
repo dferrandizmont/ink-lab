@@ -46,7 +46,6 @@ const List<PaletteMode> paletteTypeModes = <PaletteMode>[
   PaletteMode.monochrome,
   PaletteMode.blendingChain,
   PaletteMode.shadow,
-  PaletteMode.customPalette,
 ];
 
 /// The one-line explanation of [mode] in the type sheet.

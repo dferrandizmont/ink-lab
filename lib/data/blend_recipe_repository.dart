@@ -8,6 +8,7 @@ import 'artwork_photo_store.dart';
 import 'brand_scoping.dart';
 import 'data_exceptions.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The user's own blending recipes, the last one edited first.
 ///
@@ -29,7 +30,8 @@ abstract class BlendRecipeRepository {
 
   /// Adds [recipe], or replaces the recipe with the same id. A photo the old
   /// version had and the new one does not is deleted from the device.
-  Future<void> save(BlendRecipe recipe);
+  /// If supplied, [newPhotoBytes] replaces the photo as part of this save.
+  Future<void> save(BlendRecipe recipe, {Uint8List? newPhotoBytes});
 
   /// Removes the recipe and deletes its photo from the device.
   Future<void> delete(String id);
@@ -45,7 +47,7 @@ abstract class BlendRecipeRepository {
   Future<String> addPhoto(Uint8List bytes);
 
   /// The bytes of the photo [name], or `null` when the file is missing.
-  Future<Uint8List?> photoBytes(String name);
+  Future<Uint8List?> photoBytes(String name, {bool strict = false});
 }
 
 /// [BlendRecipeRepository] on top of an [ArtworkDiaryStorage] document and an
@@ -54,14 +56,19 @@ abstract class BlendRecipeRepository {
 /// Recipes can share photos with the diary and marker swatches. The document
 /// is a JSON array with brand-scoped markers (`brandId:CODE`).
 final class StoredBlendRecipeRepository implements BlendRecipeRepository {
-  StoredBlendRecipeRepository({required this._storage, required this._photos}) {
+  StoredBlendRecipeRepository({
+    required this._storage,
+    required this._photos,
+    UserDataRecovery? recovery,
+    this._decodeJson = jsonDecode,
+  }) : _damage = ArtworkDocumentRecovery(_storage, UserData.recipes, recovery) {
     _photoReferences.register(
       ArtworkPhotoOwner.recipes,
       () => _recipes.map((recipe) => recipe.photo).nonNulls,
     );
     _photoReferences.registerRecovery(
       ArtworkPhotoOwner.recipes,
-      () => readRecoveryAttachmentNames(_storage, photoField: 'photo'),
+      () => _damage.attachmentNames(photoField: 'photo'),
     );
   }
 
@@ -71,6 +78,8 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
   static const String fileName = 'blend_recipes.json';
 
   final ArtworkDiaryStorage _storage;
+  final Object? Function(String) _decodeJson;
+  final ArtworkDocumentRecovery _damage;
   final ArtworkPhotoStore _photos;
   late final _photoReferences = ArtworkPhotoReferences.of(_photos);
   Future<void> _pending = Future<void>.value();
@@ -96,48 +105,63 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
 
   @override
   Future<void> load() => _serial(() async {
-    // Never publish an empty list over an unreadable document: try the live
-    // file, then the last verified copy, and fail loudly when both are bad.
-    String? raw;
-    Object? failure;
+    final live = await _damage.read(_decode);
+    final canRepairBackup = live?.document.rejected == 0 && !_damage.damaged;
+    ({String raw, ArtworkDocument<BlendRecipe> document})? backup;
     try {
-      raw = await _storage.read();
-      if (raw != null) _decode(raw);
-    } on Exception catch (error) {
-      failure = error;
-      raw = null;
+      backup = await _damage.read(
+        (raw) => live != null && raw == live.raw ? live.document : _decode(raw),
+        backup: true,
+      );
+    } on Exception {
+      // With a verified live document, an unreadable copy can be refreshed.
+      if (!canRepairBackup) rethrow;
     }
-    if (raw == null) {
-      try {
-        raw = await _storage.read(backup: true);
-        if (raw != null) _decode(raw);
-      } on Exception catch (error) {
-        failure ??= error;
-        raw = null;
+    final selected = live ?? (backup?.document.rejected == 0 ? backup : null);
+    Future<void> repair() async {
+      if (selected == null ||
+          selected.document.rejected != 0 ||
+          !_damage.writable) {
+        return;
       }
-      if (raw == null && failure != null) throw failure;
-      if (raw != null) {
-        await _storage.write(raw);
-        await _storage.write(raw, backup: true);
+      if (live == null) await _storage.write(selected.raw);
+      if (backup?.raw != selected.raw &&
+          (canRepairBackup || !_damage.damaged)) {
+        // Repair runs after any damaged backup has been set aside.
+        await _refreshBackup(selected.raw);
       }
+    }
+
+    final session = _damage.session;
+    if (session == null) {
+      await repair();
     } else {
-      // Also repairs a missing or stale copy after an interrupted save.
-      await _storage.write(raw, backup: true);
+      await session.afterReads(repair);
     }
-    _recipes = _normalize(_decode(raw));
+    _recipes = _normalize(selected?.document.records ?? const []);
     _controller.add(_recipes);
   });
 
   @override
-  Future<void> save(BlendRecipe recipe) => _serial(() async {
-    final String? oldPhoto = byId(recipe.id)?.photo;
-    await _persist(<BlendRecipe>[
-      for (final BlendRecipe r in _recipes)
-        if (r.id != recipe.id) r,
-      recipe,
-    ]);
-    if (oldPhoto != null) await _photoReferences.deleteUnused([oldPhoto]);
-  });
+  Future<void> save(BlendRecipe recipe, {Uint8List? newPhotoBytes}) =>
+      _serial(() async {
+        _damage.checkWritable();
+        final String? oldPhoto = byId(recipe.id)?.photo;
+        final String? added = newPhotoBytes == null
+            ? null
+            : await _photos.save(newPhotoBytes);
+        try {
+          await _persist(<BlendRecipe>[
+            for (final BlendRecipe r in _recipes)
+              if (r.id != recipe.id) r,
+            added == null ? recipe : recipe.copyWith(photo: () => added),
+          ]);
+        } catch (_) {
+          if (added != null) await _photoReferences.deleteUnused([added]);
+          rethrow;
+        }
+        if (oldPhoto != null) await _photoReferences.deleteUnused([oldPhoto]);
+      });
 
   @override
   Future<void> delete(String id) => _serial(() async {
@@ -169,9 +193,11 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
   Future<String> addPhoto(Uint8List bytes) => _photos.save(bytes);
 
   @override
-  Future<Uint8List?> photoBytes(String name) => _photos.read(name);
+  Future<Uint8List?> photoBytes(String name, {bool strict = false}) =>
+      strict ? readAttachmentOrThrow(_photos, name) : _photos.read(name);
 
   Future<void> _persist(Iterable<BlendRecipe> next) async {
+    _damage.checkWritable();
     final List<BlendRecipe> normalized = _normalize(next);
     final String raw = jsonEncode([
       for (final BlendRecipe recipe in normalized) recipe.toJson(),
@@ -179,7 +205,16 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
     await _storage.write(raw);
     _recipes = normalized;
     _controller.add(_recipes);
-    await _storage.write(raw, backup: true);
+    if (!_damage.damaged) await _refreshBackup(raw);
+  }
+
+  Future<void> _refreshBackup(String raw) async {
+    try {
+      await _storage.write(raw, backup: true);
+    } catch (_) {
+      // The live document already holds the change. Attachment cleanup also
+      // checks the recovery copy, which may still reference older photos.
+    }
   }
 
   // Queue the whole read/modify/write, including photo cleanup, so rapid
@@ -224,11 +259,10 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
     );
   }
 
-  List<BlendRecipe> _decode(String? raw) {
-    if (raw == null) return const <BlendRecipe>[];
+  ArtworkDocument<BlendRecipe> _decode(String raw) {
     final Object? decoded;
     try {
-      decoded = jsonDecode(raw);
+      decoded = _decodeJson(raw);
     } on FormatException catch (error) {
       throw DataStoreException(
         'could not parse the blending recipes: ${error.message}',
@@ -252,6 +286,6 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
         continue;
       }
     }
-    return recipes;
+    return (records: recipes, rejected: decoded.length - recipes.length);
   }
 }

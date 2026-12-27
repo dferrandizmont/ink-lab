@@ -10,6 +10,7 @@ import 'color_id_set_repository.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// How much ink an owned marker has left.
 ///
@@ -230,13 +231,14 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
   Future<void> load() async {
     await _runningOut.load();
     _notes = _normalizeNotes(
-      _decodeMap(await _store.getString(notesKey), notesKey),
+      await _store.readDecoded(notesKey, (raw) => _decodeMap(raw, notesKey)),
     );
     _photoNames = _normalizePhotos(
-      _decodeMap(await _store.getString(photosKey), photosKey),
+      await _store.readDecoded(photosKey, (raw) => _decodeMap(raw, photosKey)),
     );
-    _pendingDeletes = _decodePending(
-      await _store.getString(pendingPhotoDeletesKey),
+    _pendingDeletes = await _store.readDecoded(
+      pendingPhotoDeletesKey,
+      _decodePending,
     );
     _changed();
   }
@@ -324,6 +326,7 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
 
   @override
   Future<void> deletePendingPhotos(Iterable<String> names) => _serial(() async {
+    if (_photoReferences.cleanupSuspended) return;
     final Set<String> candidates = names.toSet().intersection(_pendingDeletes);
     if (candidates.isEmpty) return;
     // The stored list keeps the names until the files are dealt with: a
@@ -369,14 +372,18 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     if (raw == null || raw.trim().isEmpty) return const <String>{};
     try {
       final Object? decoded = jsonDecode(raw);
-      if (decoded is! List) return const <String>{};
+      if (decoded is! List || decoded.any((name) => name is! String)) {
+        throw const FormatException('expected a list of photo names');
+      }
       return Set<String>.unmodifiable(<String>{
         for (final Object? name in decoded)
           if (name is String && isSwatchPhotoName(name)) name,
       });
     } on FormatException {
-      // Unreadable: the files stay on the device, nothing else is lost.
-      return const <String>{};
+      throw const DataStoreException(
+        'could not parse pending photo deletions',
+        key: pendingPhotoDeletesKey,
+      );
     }
   }
 
@@ -503,6 +510,13 @@ final class StoredMarkerExtrasRepository implements MarkerExtrasRepository {
     Map<String, String>? photos,
     bool deleteRemovedPhotos = true,
   }) => _serial(() async {
+    if (_store case final RecoveringKeyValueStore store) {
+      store.checkWritable([
+        if (runningOut != null) runningOutKey,
+        if (notes != null) notesKey,
+        if (photos != null) photosKey,
+      ]);
+    }
     if (runningOut != null) await _runningOut.restore(runningOut);
     if (notes != null) {
       await _persistMap(

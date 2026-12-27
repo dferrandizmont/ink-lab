@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/collection_selection.dart';
+import 'package:ink_lab/core/custom_marker_source.dart';
 import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/core/model/custom_marker.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
+import 'package:ink_lab/ui/pages/diary/diary_pickers.dart';
 import 'package:ink_lab/ui/pages/diary/diary_stats_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 
@@ -49,6 +52,162 @@ AppScope _statsScope(_Loads loads, {double textScale = 1.0}) =>
     );
 
 void main() {
+  testWidgets('the manual picker falls back to the active catalogue', (
+    tester,
+  ) async {
+    final scope = await pumpDiaryPage(
+      tester,
+      const ArtworkEntryPage(),
+      setup: (scope) async {
+        await scope.settings.setCollection(AppSettings());
+        await scope.settings.setScope(BrandScope.mixedBrands);
+        scope.markers.customMarkers = InMemoryCustomMarkerSource(
+          CustomCatalog(
+            revision: 1,
+            sets: [
+              CustomMarkerSet(
+                id: 's00000001',
+                name: 'Test set',
+                codes: const ['R1', 'R2'],
+                createdAtEpochMs: 1,
+              ),
+            ],
+            markers: {
+              'R1': CustomMarker(
+                uid: '0000000000001',
+                code: 'R1',
+                hex: 'e04040',
+                source: CustomColorSource.typed,
+                updatedAtEpochMs: 1,
+              ),
+              'R2': CustomMarker(
+                uid: '0000000000002',
+                code: 'R2',
+                updatedAtEpochMs: 1,
+              ),
+            },
+          ),
+        );
+      },
+    );
+    Future<DiaryMarkerPickerSheet> openPicker() async {
+      await tester.ensureVisible(key('diary-markers-choose'));
+      await tester.tap(key('diary-markers-choose'));
+      await tester.pumpAndSettle();
+      return tester.widget<DiaryMarkerPickerSheet>(
+        find.byType(DiaryMarkerPickerSheet),
+      );
+    }
+
+    final ohuhu = await openPicker();
+    expect(ohuhu.showBrand, isFalse);
+    expect(ohuhu.markers.map((marker) => marker.brandId).toSet(), {
+      'ohuhu_oahu',
+    });
+    expect(ohuhu.markers.length, greaterThan(1));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await scope.settings.setBrand(MarkerBrand.custom);
+    await tester.pumpAndSettle();
+    final custom = await openPicker();
+    expect(custom.showBrand, isFalse);
+    expect(custom.markers.map((marker) => marker.colorId), ['custom:R1']);
+  });
+
+  testWidgets(
+    'mixed marker picker keeps physical tools and scoped selections',
+    (tester) async {
+      const ohuhu = 'ohuhu_oahu:120';
+      const deco = 'decotime:120';
+      const dried = 'ohuhu_oahu:B08';
+      const blender = 'ohuhu_oahu:0';
+      const deleted = 'custom:DELETED';
+      final scope = await pumpDiaryPage(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ArtworkEntryPage.open(
+              context,
+              title: 'Mixed artwork',
+              initialMarkerIds: const [deleted],
+            ),
+            child: const Text('Open artwork'),
+          ),
+        ),
+        setup: (scope) async {
+          await scope.settings.setCollection(
+            AppSettings(extraMarkerIds: const {ohuhu, deco, dried, blender}),
+          );
+          await scope.settings.setScope(BrandScope.mixedBrands);
+          await scope.dried.add(dried);
+        },
+      );
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Open artwork'));
+      await tap(key('diary-markers-choose'));
+      final picker = tester.widget<DiaryMarkerPickerSheet>(
+        find.byType(DiaryMarkerPickerSheet),
+      );
+      expect(picker.showBrand, isTrue);
+      expect(picker.markers.map((marker) => marker.colorId), [
+        blender,
+        ohuhu,
+        dried,
+        deco,
+      ]);
+      for (final id in [ohuhu, deco, dried, blender]) {
+        await tap(key('diary-marker-$id'));
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      for (final id in [ohuhu, deco, dried, blender, deleted]) {
+        expect(key('diary-marker-chip-$id'), findsOneWidget);
+      }
+      expect(
+        find.descendant(
+          of: key('diary-marker-chip-$ohuhu'),
+          matching: find.textContaining(MarkerBrand.ohuhuOahu.shortLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: key('diary-marker-chip-$deco'),
+          matching: find.textContaining(MarkerBrand.decoTime.shortLabel),
+        ),
+        findsOneWidget,
+      );
+
+      await tap(key('diary-marker-chip-$ohuhu'));
+      expect(key('diary-marker-chip-$deco'), findsOneWidget);
+      await scope.settings.setScope(BrandScope.singleBrand);
+      await tester.pumpAndSettle();
+      await tap(key('diary-markers-choose'));
+      expect(
+        tester
+            .widget<DiaryMarkerPickerSheet>(find.byType(DiaryMarkerPickerSheet))
+            .selected,
+        containsAll([deco, deleted]),
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tap(key('diary-marker-chip-$deco'));
+      expect(key('diary-marker-chip-$dried'), findsOneWidget);
+      await tap(key('diary-save'));
+      expect(scope.artworkDiary.entries.single.markerIds, [
+        deleted,
+        dried,
+        blender,
+      ]);
+    },
+  );
+
   group('the diary numbers', () {
     for (final double width in <double>[360, 412]) {
       testWidgets(

@@ -9,6 +9,7 @@ import '../../core/swatch_chart_layout.dart';
 import '../theme/app_typography.dart';
 import '../theme/tokens.dart';
 import '../widgets/color_swatch_tile.dart' show swatchColor;
+import 'chart_strip_renderer.dart';
 import 'image_painting.dart';
 import 'opaque_image_encoder.dart';
 import 'palette_card_renderer.dart' show shareFooterText;
@@ -59,42 +60,57 @@ final class SwatchChartSpec {
 @visibleForTesting
 Future<Uint8List> Function(ui.Image image)? swatchChartEncoderForTesting;
 
-/// Renders every page of [spec] as a PNG (A4 portrait, 300 dpi), one after the
-/// other so only one page is in memory at a time.
-Future<List<Uint8List>> renderSwatchChart(SwatchChartSpec spec) async {
-  final List<Uint8List> images = <Uint8List>[];
-  for (final SwatchChartPage page in spec.pages) {
-    images.add(await renderSwatchChartPage(spec, page));
-    if (swatchChartEncoderForTesting == null) {
-      await Future<void>.delayed(Duration.zero);
-    }
-  }
-  return images;
+/// Renders every page of [spec] as an A4 portrait PNG at 300 dpi.
+Future<List<Uint8List>> renderSwatchChart(
+  SwatchChartSpec spec, {
+  bool Function()? wanted,
+}) async {
+  checkChartWanted(wanted);
+  return _renderPages(spec, spec.pages, wanted);
 }
 
 /// Renders one page of the chart.
 Future<Uint8List> renderSwatchChartPage(
   SwatchChartSpec spec,
   SwatchChartPage page,
-) => withPainted(
-  width: spec.layout.pageWidth.round(),
-  height: spec.layout.pageHeight.round(),
-  paint: (Canvas canvas) => paintSwatchChartPage(canvas, spec, page),
-  use: (ui.Image image) async {
-    final Future<Uint8List> Function(ui.Image)? encoder =
-        swatchChartEncoderForTesting;
-    if (encoder != null) return encoder(image);
-    final ByteData? raw = await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
+) async => (await _renderPages(spec, <SwatchChartPage>[page], null)).single;
+
+Future<List<Uint8List>> _renderPages(
+  SwatchChartSpec spec,
+  List<SwatchChartPage> pages,
+  bool Function()? wanted,
+) async {
+  final int width = spec.layout.pageWidth.round();
+  final int height = spec.layout.pageHeight.round();
+  final Future<Uint8List> Function(ui.Image)? fake =
+      swatchChartEncoderForTesting;
+  if (fake == null) {
+    return renderChartPages(
+      pages: pages,
+      width: width,
+      height: height,
+      paint: (Canvas canvas, SwatchChartPage page) =>
+          paintSwatchChartPage(canvas, spec, page),
+      format: OpaqueFormat.png,
+      wanted: wanted,
     );
-    if (raw == null) throw StateError('The image could not be read.');
-    return encodeOpaquePng(
-      Uint8List.sublistView(raw),
-      image.width,
-      image.height,
+  }
+
+  checkChartWanted(wanted);
+  final List<Uint8List> images = <Uint8List>[];
+  for (final SwatchChartPage page in pages) {
+    images.add(
+      await withPainted(
+        width: width,
+        height: height,
+        paint: (Canvas canvas) => paintSwatchChartPage(canvas, spec, page),
+        use: fake,
+      ),
     );
-  },
-);
+    checkChartWanted(wanted);
+  }
+  return images;
+}
 
 /// Paints [page] of the chart on [canvas]: white paper, a header, the labelled
 /// empty boxes and a small footer.

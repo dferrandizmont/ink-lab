@@ -752,6 +752,49 @@ void main() {
   });
 
   group('failures', () {
+    test(
+      'an editor write rolls back the rename, ownership and refill note',
+      () async {
+        final first = await app.service.createSet('First');
+        final second = await app.service.createSet('Second');
+        final marker = await app.service.addMarker(
+          first,
+          code: _code,
+          hex: '123456',
+        );
+        final before = app.state();
+        app.store.failNextWriteTo = StoredCustomMarkerRepository.key;
+
+        Future<CustomMarker> save() => app.service.saveMarkerEdit(
+          oldCode: _code,
+          code: 'NEW7',
+          name: 'New name',
+          hex: '654321',
+          source: CustomColorSource.typed,
+          blender: false,
+          setIds: {second},
+          refillNote: '  Refill from bottle 2  ',
+        );
+
+        await expectLater(save(), throwsA(isA<FileSystemException>()));
+        await app.sync.idle;
+        expect(app.state(), before);
+        expect(app.disk, isNot(contains(CustomMarkerService.journalKey)));
+        await app.restart();
+        expect(app.state(), before);
+
+        final edited = await save();
+        expect(edited.uid, marker.uid);
+        expect(edited.name, 'New name');
+        expect(edited.hex, '654321');
+        expect(app.repository.snapshot.setById(first)!.codes, isEmpty);
+        expect(app.repository.snapshot.setById(second)!.codes, ['NEW7']);
+        expect(app.settings.settings.extraMarkerIds, {'custom:NEW7'});
+        expect(app.extras.notes, {'custom:NEW7': 'Refill from bottle 2'});
+        expect(app.disk, isNot(contains(CustomMarkerService.journalKey)));
+      },
+    );
+
     // The keys every step of a delete writes, in order.
     const List<String> deleteKeys = <String>[
       StoredMarkerExtrasRepository.pendingPhotoDeletesKey,

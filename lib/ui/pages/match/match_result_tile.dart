@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/collection_selection.dart';
 import '../../../core/color_utils.dart';
 import '../../../core/models.dart';
+import '../../../l10n/l10n.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/brand_label.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/ink_chip.dart';
-import '../../../l10n/l10n.dart';
 
 String _semanticsOf(
   BuildContext context,
@@ -14,8 +16,13 @@ String _semanticsOf(
   bool notOwned = false,
 }) {
   final MarkerColor color = match.color;
+  final String code = markerCodeLabel(
+    color,
+    mixed: true,
+    brandLabel: (brand) => brandLabel(context.l10n, brand),
+  );
   final String owned = notOwned ? '${context.l10n.matchNotOwnedLine}, ' : '';
-  return '${color.newCode}, ${color.newName}, $owned'
+  return '$code, ${color.newName}, $owned'
       '${context.l10n.matchQualityLabel(match.deltaE)}, '
       '${context.l10n.commonDeltaE(match.deltaE)}. ${context.l10n.matchSaveButton}.';
 }
@@ -30,6 +37,8 @@ class BestMatchTile extends StatelessWidget {
     required this.match,
     required this.onRecord,
     this.notOwned = false,
+    this.showBrand = false,
+    this.action,
   });
 
   /// The marker is not in the user's collection ("You don't own it").
@@ -40,9 +49,30 @@ class BestMatchTile extends StatelessWidget {
 
   /// Called when the tile is tapped.
   final VoidCallback onRecord;
+  final bool showBrand;
+
+  /// A separate target alongside the record gesture.
+  final Widget? action;
+
+  static const double _actionTop = InkGeometry.heroSwatch + InkSpacing.s4;
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _recordTile(context),
+        PositionedDirectional(
+          start: (InkGeometry.heroSwatch - InkGeometry.androidTarget) / 2,
+          top: _actionTop,
+          width: InkGeometry.androidTarget,
+          height: InkGeometry.androidTarget,
+          child: action ?? const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _recordTile(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final MarkerColor color = match.color;
     final TextStyle nameStyle = AppTypography.sheetTitle.copyWith(
@@ -59,20 +89,29 @@ class BestMatchTile extends StatelessWidget {
         color.oldCode.isNotEmpty &&
         color.oldCode.toUpperCase() != color.newCode.toUpperCase();
     return Semantics(
+      container: true,
       button: true,
       label: _semanticsOf(context, match, notOwned: notOwned),
       excludeSemantics: true,
+      onTap: onRecord,
       child: InkWell(
         onTap: onRecord,
         borderRadius: InkRadii.cardRadius,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            SwatchBlock(
-              hex: color.hex,
-              size: InkGeometry.heroSwatch,
-              radius: InkRadii.card,
-              own: color.hasOwnColor,
+            SizedBox(
+              width: InkGeometry.heroSwatch,
+              height: _actionTop + InkGeometry.androidTarget,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SwatchBlock(
+                  hex: color.hex,
+                  size: InkGeometry.heroSwatch,
+                  radius: InkRadii.card,
+                  own: color.hasOwnColor,
+                ),
+              ),
             ),
             const SizedBox(width: InkSpacing.s16),
             Expanded(
@@ -94,6 +133,7 @@ class BestMatchTile extends StatelessWidget {
                         ),
                     ],
                   ),
+                  if (showBrand) MatchBrandLine(brandId: color.brandId),
                   const SizedBox(height: InkSpacing.s4),
                   ConstrainedBox(
                     constraints: BoxConstraints(minHeight: reservedNameHeight),
@@ -141,6 +181,7 @@ class MatchResultTile extends StatelessWidget {
     super.key,
     required this.match,
     required this.onRecord,
+    this.showBrand = false,
   });
 
   /// The match, with its marker and CIELAB76 distance.
@@ -148,6 +189,7 @@ class MatchResultTile extends StatelessWidget {
 
   /// Called when the tile is tapped.
   final VoidCallback onRecord;
+  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -157,6 +199,7 @@ class MatchResultTile extends StatelessWidget {
       button: true,
       label: _semanticsOf(context, match),
       excludeSemantics: true,
+      onTap: onRecord,
       child: InkWell(
         onTap: onRecord,
         borderRadius: InkRadii.cellRadius,
@@ -170,12 +213,16 @@ class MatchResultTile extends StatelessWidget {
             children: <Widget>[
               SwatchBlock(hex: color.hex, height: 32, own: color.hasOwnColor),
               const SizedBox(height: InkSpacing.group),
-              Text(
-                color.newCode,
-                maxLines: 1,
-                softWrap: false,
-                style: AppTypography.code.copyWith(color: ink.fg),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  color.newCode,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTypography.code.copyWith(color: ink.fg),
+                ),
               ),
+              if (showBrand) MatchBrandLine(brandId: color.brandId),
               Text(
                 context.l10n.commonDeltaE(match.deltaE),
                 maxLines: 1,
@@ -186,6 +233,23 @@ class MatchResultTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A separate line keeps long brand names from squeezing the marker code.
+class MatchBrandLine extends StatelessWidget {
+  const MatchBrandLine({super.key, required this.brandId});
+
+  final String brandId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      brandShortLabel(context.l10n, MarkerBrand.fromId(brandId)),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.caption.copyWith(color: InkColors.of(context).fg2),
     );
   }
 }

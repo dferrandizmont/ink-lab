@@ -27,8 +27,10 @@ final class _FlakyStore implements KeyValueStore {
 
   /// The next write to each of these keys throws (once).
   final Set<String> failNextWriteTo = <String>{};
+  Future<void> Function(String key)? beforeWrite;
 
-  Future<void> _write(String key, Future<void> Function() write) {
+  Future<void> _write(String key, Future<void> Function() write) async {
+    await beforeWrite?.call(key);
     if (failNextWriteTo.remove(key)) {
       return Future<void>.error(const FileSystemException('write failed'));
     }
@@ -173,6 +175,7 @@ final class _App {
     markerExtras: extras,
     customService: service,
     wishlistSync: sync,
+    restoreState: RestoreState(store),
   );
 
   /// The backup without anything of custom markers, as 1.7 built it.
@@ -1128,6 +1131,48 @@ void main() {
   });
 
   group('the restore runs alone (§5.6, §5.7.5)', () {
+    test(
+      'marks JSON restore before the first live write and clears it on success',
+      () async {
+        const marker = 'restore_in_progress';
+        final marksAtWrites = <bool>[];
+        app.store.beforeWrite = (key) async {
+          if (key == StoredAppSettingsRepository.keyBrand) {
+            marksAtWrites.add(await app.store.getBool(marker) == true);
+          }
+        };
+        await app.backup().importJson(
+          _doc({
+            'appSettings': {'brand': 'decotime'},
+          }, version: 1),
+        );
+        expect(marksAtWrites, [true]);
+        expect(await app.store.containsKey(marker), isFalse);
+      },
+    );
+
+    test('a failed rollback leaves the restore mark on disk', () async {
+      final state = RestoreState(app.store);
+      app.store.beforeWrite = (key) async {
+        if (key == StoredColorMatchHistoryRepository.key) {
+          expect(await state.isPending(), isTrue);
+          throw const FileSystemException('cannot write match history');
+        }
+      };
+      await expectLater(
+        app.backup().importJson(
+          _doc({
+            'appSettings': {'brand': 'decotime'},
+            'colorMatchHistory': [pick(id: 'theirs').toJson()],
+          }, version: 1),
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await RestoreState(app.store).isPending(), isTrue);
+      app.store.beforeWrite = null;
+      await app.restart();
+      expect(await RestoreState(app.store).isPending(), isTrue);
+    });
     test('an operation asked during a restore waits for it', () async {
       final String document = _doc(<String, dynamic>{
         'customMarkers': _section(),
@@ -1502,6 +1547,7 @@ void main() {
           throwsA(anything),
         );
         expect(app.state(), before);
+        expect(await RestoreState(app.store).isPending(), isFalse);
         await app.restart();
         expect(app.state(), before);
       });

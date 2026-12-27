@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/brand_equivalents.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/swatches/brand_equivalents_section.dart';
+import 'package:ink_lab/ui/pages/swatches/swatch_detail_sheet.dart';
+import 'package:ink_lab/ui/widgets/ink_button.dart';
 import 'package:ink_lab/ui/widgets/ink_sheet.dart';
 
 import '../../support/l10n.dart';
-import 'swatches_page_test.dart' show pumpSwatches;
+import 'swatches_page_test.dart' show pumpSwatches, settleWishlist;
 
 Finder _key(String key) => find.byKey(ValueKey<String>(key));
 
@@ -38,6 +41,10 @@ Future<void> _openB08(WidgetTester tester) async {
   await tester.tap(find.text('B08'));
   await tester.pumpAndSettle();
   await _expandSheet(tester);
+  final Finder disclosure = _key('swatch-equivalents-disclosure');
+  await _scrollTo(tester, disclosure);
+  await tester.tap(disclosure);
+  await tester.pumpAndSettle();
   await _scrollTo(tester, _key('swatch-brand-equivalents'));
 }
 
@@ -114,6 +121,120 @@ Future<void> _openDetails(WidgetTester tester) async {
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('Job D acquires the brand reached by following an equivalent', (
+    WidgetTester tester,
+  ) async {
+    final AppScope scope = await pumpSwatches(tester);
+    await _openB08(tester);
+    await _openAll(tester);
+    final Finder copic = _key('swatch-equivalents-row-copic');
+    await _scrollTo(tester, copic);
+    await tester.tap(copic);
+    await tester.pumpAndSettle();
+    final Finder detail = find.byType(SwatchDetailSheet);
+    final MarkerColor marker = tester.widget<SwatchDetailSheet>(detail).color;
+    expect(marker.brandId, 'copic');
+    await scope.wishlist.add(marker.colorId);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l10n.commonMoreActions));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.swatchesOwnMarker), findsOneWidget);
+    await tester.tap(find.text(l10n.swatchesOwnMarker));
+    await settleWishlist(tester, scope);
+    expect(tester.widget<SwatchDetailSheet>(detail).owned, isTrue);
+    expect(scope.settings.settings.extraMarkerIds, <String>{marker.colorId});
+    expect(scope.settings.brand, MarkerBrand.ohuhuOahu);
+    expect(scope.wishlist.contains(marker.colorId), isFalse);
+    // Owned now, of another brand: the palette action is off, with the
+    // reason, and the wishlist is in the menu.
+    final InkButton primary = tester.widget<InkButton>(_key('swatch-primary'));
+    expect(primary.label, l10n.swatchesAddToPalette);
+    expect(primary.onPressed, isNull);
+    expect(_key('swatch-other-brand-note'), findsOneWidget);
+    await tester.tap(find.byTooltip(l10n.commonMoreActions));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.wishlistAdd), findsOneWidget);
+  });
+
+  testWidgets('Job D Palette follows live mixed scope for the exact marker', (
+    WidgetTester tester,
+  ) async {
+    final List<MarkerColor> bases = <MarkerColor>[];
+    final List<MarkerColor> chains = <MarkerColor>[];
+    final AppScope scope = await pumpSwatches(
+      tester,
+      onAddToPalette: bases.add,
+      onBlendingChain: chains.add,
+    );
+    final MarkerColor other = (await scope.markers.loadColors(
+      MarkerBrand.copic,
+    )).firstWhere((MarkerColor marker) => marker.newCode == 'B02');
+    await scope.settings.setCollection(
+      AppSettings(extraMarkerIds: <String>{'ohuhu_oahu:0', other.colorId}),
+    );
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+    await _openB08(tester);
+    tester
+        .widget<BrandEquivalentsSection>(find.byType(BrandEquivalentsSection))
+        .onSelect(other);
+    await tester.pumpAndSettle();
+
+    final Finder primary = _key('swatch-primary');
+    String primaryLabel() => tester.widget<InkButton>(primary).label;
+    bool primaryEnabled() =>
+        tester.widget<InkButton>(primary).onPressed != null;
+    final Finder note = _key('swatch-other-brand-note');
+    // Owned, but the mix is not one yet: the palette action, off.
+    expect(primaryLabel(), l10n.swatchesAddToPalette);
+    expect(primaryEnabled(), isFalse);
+    expect(note, findsNothing);
+    await scope.settings.addExtraMarkerIds(<String>{'ohuhu_oahu:B02'});
+    await tester.pumpAndSettle();
+    expect(primaryLabel(), l10n.swatchesAddToPalette);
+    expect(primaryEnabled(), isTrue);
+    final Rect action = tester.getRect(primary);
+
+    await scope.settings.setScope(BrandScope.singleBrand);
+    await tester.pumpAndSettle();
+    expect(primaryLabel(), l10n.swatchesAddToPalette);
+    expect(primaryEnabled(), isFalse);
+    expect(note, findsOneWidget);
+    expect(tester.getRect(primary), action);
+    // The wishlist stays at hand in the menu.
+    await tester.tap(find.byTooltip(l10n.commonMoreActions));
+    await tester.pumpAndSettle();
+    expect(_key('swatch-menu-wishlist'), findsOneWidget);
+    expect(_key('swatch-blending-chain'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await scope.markerExtras.setLevel(other.colorId, InkLevel.dried);
+    await tester.pumpAndSettle();
+    expect(primaryLabel(), l10n.wishlistAdd);
+    expect(note, findsNothing);
+    await scope.markerExtras.setLevel(other.colorId, InkLevel.runningOut);
+    await tester.pumpAndSettle();
+    expect(primaryLabel(), l10n.swatchesAddToPalette);
+
+    await tester.tap(find.byTooltip(l10n.commonMoreActions));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.wishlistAdd), findsOneWidget);
+    await tester.tap(_key('swatch-blending-chain'));
+    await tester.pumpAndSettle();
+    expect(chains.single.colorId, other.colorId);
+
+    await _openB08(tester);
+    tester
+        .widget<BrandEquivalentsSection>(find.byType(BrandEquivalentsSection))
+        .onSelect(other);
+    await tester.pumpAndSettle();
+    await tester.tap(primary);
+    await tester.pumpAndSettle();
+    expect(bases.single.colorId, other.colorId);
+    expect(scope.settings.brand, MarkerBrand.ohuhuOahu);
+  });
+
   group('Swatches: In other brands', () {
     testWidgets('one list holds the closest marker of every other brand, '
         'closest first', (WidgetTester tester) async {
@@ -130,7 +251,10 @@ void main() {
       expect(find.text(l10n.swatchesAllBrands(others)), findsOneWidget);
       expect(_brandRows(), findsNothing);
       // The user owns no marker of another brand: no group of their own.
-      expect(find.text(l10n.swatchesOtherBrandsYours.toUpperCase()), findsNothing);
+      expect(
+        find.text(l10n.swatchesOtherBrandsYours.toUpperCase()),
+        findsNothing,
+      );
 
       await _scrollTo(tester, all);
       await tester.tap(all);
@@ -231,6 +355,10 @@ void main() {
       expect(_key('swatch-equivalent-copic:B00'), findsOneWidget);
       expect(_key('swatch-equivalent-copic:B01'), findsNothing);
 
+      await scope.dried.remove('copic:B01');
+      await tester.pumpAndSettle();
+      expect(_key('swatch-equivalent-copic:B01'), findsOneWidget);
+
       // Off again: every brand competes, in the list of all brands.
       await tester.tap(_key('swatch-equivalents-only-mine'));
       await tester.pumpAndSettle();
@@ -265,13 +393,13 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
 
-      // Now the sheet describes a Copic marker: the palette actions give
-      // way to a note, and it lists the other brands from there. The user
-      // owns Ohuhu, so Ohuhu comes first, as a group.
+      // The unowned Copic marker offers the wishlist. Ohuhu comes first in
+      // its equivalents because the user owns Ohuhu markers.
       await _scrollToTop(tester);
       expect(find.text(l10n.swatchesAddToPalette), findsNothing);
       expect(find.text(l10n.swatchesBlendingChain), findsNothing);
-      expect(_key('swatch-other-brand-note'), findsOneWidget);
+      expect(find.text(l10n.wishlistAdd), findsOneWidget);
+      expect(_key('swatch-other-brand-note'), findsNothing);
       // Its brand is in the details, which start closed.
       await _openDetails(tester);
       expect(find.text(l10n.settingsBrandTitle.toUpperCase()), findsOneWidget);
@@ -283,29 +411,39 @@ void main() {
       expect(find.text(l10n.swatchesClosestAlternatives), findsOneWidget);
     });
 
-    testWidgets('going back to a marker of the active brand restores the '
-        'palette actions', (WidgetTester tester) async {
-      await pumpSwatches(tester);
-      await _openB08(tester);
-      await _openAll(tester);
-      final Finder row = _key('swatch-equivalents-row-copic');
-      await _scrollTo(tester, row);
-      await tester.tap(row);
-      await tester.pumpAndSettle();
-      // The sheet now describes the Copic marker; the user's own brand is
-      // a group of its own.
-      await _scrollToTop(tester);
-      await _jumpTo(tester, _key('swatch-equivalents-ohuhu_oahu'));
-      await tester.tap(_key('swatch-equivalents-ohuhu_oahu'));
-      await tester.pumpAndSettle();
-      await _jumpTo(tester, _rows(_key('swatch-equivalents-ohuhu_oahu')).first);
-      await tester.tap(_rows(_key('swatch-equivalents-ohuhu_oahu')).first);
-      await tester.pumpAndSettle();
+    testWidgets(
+      'going back to an owned marker of the active brand restores the '
+      'palette actions',
+      (WidgetTester tester) async {
+        await pumpSwatches(tester);
+        await _openB08(tester);
+        await _openAll(tester);
+        final Finder row = _key('swatch-equivalents-row-copic');
+        await _scrollTo(tester, row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        // The sheet now describes the Copic marker; the user's own brand is
+        // a group of its own.
+        await _scrollToTop(tester);
+        final Finder onlyMine = _key('swatch-equivalents-only-mine');
+        await _jumpTo(tester, onlyMine);
+        await tester.tap(onlyMine);
+        await tester.pumpAndSettle();
+        await _jumpTo(tester, _key('swatch-equivalents-ohuhu_oahu'));
+        await tester.tap(_key('swatch-equivalents-ohuhu_oahu'));
+        await tester.pumpAndSettle();
+        await _jumpTo(
+          tester,
+          _rows(_key('swatch-equivalents-ohuhu_oahu')).first,
+        );
+        await tester.tap(_rows(_key('swatch-equivalents-ohuhu_oahu')).first);
+        await tester.pumpAndSettle();
 
-      await _scrollToTop(tester);
-      expect(find.text(l10n.swatchesAddToPalette), findsOneWidget);
-      expect(_key('swatch-other-brand-note'), findsNothing);
-    });
+        await _scrollToTop(tester);
+        expect(find.text(l10n.swatchesAddToPalette), findsOneWidget);
+        expect(_key('swatch-other-brand-note'), findsNothing);
+      },
+    );
   });
 
   group('BrandEquivalentsSection', () {
@@ -349,6 +487,9 @@ void main() {
       }
 
       await tester.pumpWidget(host(loader, marker));
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      await tester.tap(_key('swatch-equivalents-disclosure'));
       await tester.pumpAndSettle();
       expect(calls, 1);
       // A rebuild of the same marker does not ask again.
@@ -405,6 +546,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(_key('swatch-equivalents-disclosure'));
+      await tester.pumpAndSettle();
       // Finecolour (closer) before DecoTime; Copic is not the user's.
       expect(
         tester.getTopLeft(_key('swatch-equivalents-finecolour')).dy,
@@ -439,7 +582,43 @@ void main() {
         host(loader, _marker('ohuhu_oahu', 'B08', '82dcfa')),
       );
       await tester.pumpAndSettle();
+      await tester.tap(_key('swatch-equivalents-disclosure'));
+      await tester.pumpAndSettle();
       expect(find.text(l10n.swatchesOtherBrandsFailed), findsOneWidget);
+    });
+
+    testWidgets('a new marker hides old groups while its lookup is pending', (
+      WidgetTester tester,
+    ) async {
+      final first = _marker('ohuhu_oahu', 'B08', '82dcfa');
+      final second = _marker('ohuhu_oahu', 'B02', '60b0ff');
+      final pending = Completer<List<BrandEquivalentGroup>>();
+      Future<List<BrandEquivalentGroup>> loader(
+        MarkerColor marker, {
+        required bool onlyMine,
+      }) async => marker == first
+          ? <BrandEquivalentGroup>[
+              BrandEquivalentGroup(
+                brandId: 'copic',
+                matches: [
+                  BrandEquivalent(
+                    color: _marker('copic', 'B01', '80d0f0'),
+                    deltaE: 3,
+                  ),
+                ],
+              ),
+            ]
+          : pending.future;
+      await tester.pumpWidget(host(loader, first));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('swatch-equivalents-disclosure'));
+      await tester.pumpAndSettle();
+      expect(_key('swatch-equivalents-all'), findsOneWidget);
+      await tester.pumpWidget(host(loader, second));
+      expect(_key('swatch-equivalents-all'), findsNothing);
+      pending.complete(<BrandEquivalentGroup>[]);
+      await tester.pumpAndSettle();
+      expect(_key('swatch-equivalents-empty'), findsOneWidget);
     });
   });
 
@@ -499,6 +678,10 @@ void main() {
         revision: () => revision,
         loader: loader,
       );
+      expect(calls, 0);
+      expect(changes.hasListener, isFalse);
+      await tester.tap(_key('swatch-equivalents-disclosure'));
+      await tester.pumpAndSettle();
       expect(calls, 1);
       // The catalogue moves before the section hears anything.
       revision = 2;
@@ -517,6 +700,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(calls, 3);
+      await tester.ensureVisible(_key('swatch-equivalents-disclosure'));
+      await tester.tap(_key('swatch-equivalents-disclosure'));
+      await tester.pumpAndSettle();
+      expect(other.hasListener, isFalse);
     });
   });
 }

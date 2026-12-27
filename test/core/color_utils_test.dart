@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/color_utils.dart';
+import 'package:ink_lab/core/model/marker_color.dart';
 
 import 'fixtures.dart';
 
@@ -76,6 +77,79 @@ void main() {
       expect(isColorDark('ff0000'), isTrue);
     },
   );
+  test('hexToColorInt accepts and rejects all boundary prefixes, lengths and characters identically', () {
+    // Valid forms across all prefixes and boundary hex digits (0, 9, A, F, a, f).
+    expect(hexToColorInt('09f'), 0xff0099ff);
+    expect(hexToColorInt('#AF0'), 0xffaaff00);
+    expect(hexToColorInt('0x0aF'), 0xff00aaff);
+    expect(hexToColorInt('0X9fA'), 0xff99ffaa);
+    expect(hexToColorInt('000000'), 0xff000000);
+    expect(hexToColorInt('FFFFFF'), 0xffffffff);
+    expect(hexToColorInt('09afAF'), 0xff09afaf);
+    expect(hexToColorInt('#09afAF'), 0xff09afaf);
+    expect(hexToColorInt('0x09afAF'), 0xff09afaf);
+    expect(hexToColorInt('0X09afAF'), 0xff09afaf);
+    expect(hexToColorInt('00000000'), 0x00000000);
+    expect(hexToColorInt('ffffffff'), 0xffffffff);
+    expect(hexToColorInt('#8009afAF'), 0x8009afaf);
+    expect(hexToColorInt('0x8009afAF'), 0x8009afaf);
+    expect(hexToColorInt('0XFF123456'), 0xff123456);
+
+    // Invalid lengths, prefixes, boundary ASCII chars (/, :, @, G, `, g),
+    // whitespace, newlines and non-ASCII digits.
+    for (final invalid in [
+      '',
+      '#',
+      '0x',
+      '0X',
+      '1',
+      '12',
+      '1234',
+      '12345',
+      '1234567',
+      '123456789',
+      '#12',
+      '#1234',
+      '#1234567',
+      '0x12',
+      '0x1234',
+      '0x1234567',
+      '##123',
+      '0x#123',
+      '#0x123',
+      '00x123',
+      '/00',
+      ':00',
+      '@00',
+      'G00',
+      '`00',
+      'g00',
+      '00000/',
+      '00000:',
+      '00000@',
+      '00000G',
+      '00000`',
+      '00000g',
+      '0000000g',
+      '123456 ',
+      ' 123456',
+      '123456\n',
+      '123\n',
+      '００００００',
+      '+123456',
+      '-123456',
+    ]) {
+      expect(
+        () => hexToColorInt(invalid),
+        throwsA(
+          isA<FormatException>()
+              .having((e) => e.message, 'message', 'Invalid hex color')
+              .having((e) => e.source, 'source', invalid),
+        ),
+        reason: 'should reject "$invalid"',
+      );
+    }
+  });
   test('sRGB piecewise boundary and HSL hue wrapping', () {
     expect(linearizeSrgbChannel(0.04045), closeTo(0.04045 / 12.92, 1e-12));
     expect(rgbToHex(hslToRgb(-120, 1, 0.5)), '0000FF');
@@ -120,5 +194,46 @@ void main() {
       findClosestMarkerMatches(0xffff0000, candidates, limit: 8).length,
       8,
     );
+  });
+
+  test('Match index keeps both legacy rankings, including tied cutoffs', () {
+    final List<MarkerColor> range = <MarkerColor>[
+      color('invalid', 'bad hex'),
+      ...harmonyColors,
+      for (int i = 0; i < 10; i++) color('tied $i', '00ffaa'),
+    ];
+    final MarkerMatchIndex index = MarkerMatchIndex(range);
+    final Set<String> dried = <String>{range[1].colorId, range.last.colorId};
+    final List<MarkerColor> usable = range
+        .where((marker) => !dried.contains(marker.colorId))
+        .toList();
+    final Set<MarkerColor> owned = Set<MarkerColor>.identity()
+      ..addAll(<MarkerColor>[
+        for (final (i, marker) in usable.indexed)
+          if (i.isOdd) marker,
+      ]);
+    final Set<MarkerColor> malformedOnly = Set<MarkerColor>.identity()
+      ..add(usable.first);
+    Iterable<(MarkerColor, double)> rows(Iterable<ColorDistanceMatch> values) =>
+        values.map((match) => (match.color, match.deltaE));
+
+    for (final int sample in <int>[0xff00ffaa, 0xff1100aa, 0xfff10000]) {
+      final ColorDistanceMatch expectedRange = findClosestMarkerMatches(
+        sample,
+        usable,
+        limit: 1,
+      ).single;
+      for (final Set<MarkerColor>? filter in [null, owned, malformedOnly]) {
+        final List<MarkerColor> eligible = filter == null
+            ? usable
+            : usable.where(filter.contains).toList();
+        final result = index.rank(sample, filter, dried);
+        expect(
+          rows(result.matches),
+          rows(findClosestMarkerMatches(sample, eligible)),
+        );
+        expect(rows([result.rangeBest!]), rows([expectedRange]));
+      }
+    }
   });
 }

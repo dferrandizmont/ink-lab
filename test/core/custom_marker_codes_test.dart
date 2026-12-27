@@ -162,6 +162,22 @@ void main() {
       expect(_one('B1 Red').blender, isFalse);
     });
 
+    test('a trailing #none in a headerless list is a missing hex', () {
+      for (final (String text, String name) in <(String, String)>[
+        ('A1 Sample #none', 'Sample'),
+        ('A1 #none', ''),
+        ('A1, Sample, #none', 'Sample'),
+        ('"A1","Sample","#none"', 'Sample'),
+        ('A1 Sample #123456 #none', 'Sample #123456'),
+        ('"A1","Sample #none"', 'Sample #none'),
+        ('A1 Sample #none pen', 'Sample #none pen'),
+      ]) {
+        final ParsedMarkerLine line = _one(text);
+        expect(line.name, name, reason: text);
+        expect(line.hex, isNull, reason: text);
+      }
+    });
+
     test('quoted CSV fields and an open quote', () {
       final ParsedMarkerLine quoted = _one('"3572","Pink, light","#E8A0A8"');
       expect(quoted.code, '3572');

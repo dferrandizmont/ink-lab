@@ -6,6 +6,7 @@ import 'collection_utils.dart';
 import 'color_utils.dart';
 import 'models.dart';
 import 'palette_advisor.dart';
+import 'shading_set.dart';
 
 export 'model/scene.dart' show ScenarioTarget;
 export 'palette_advisor.dart' show PaletteSuggestion;
@@ -23,12 +24,24 @@ enum QuickPaletteVariation {
   final String label, reasonPrefix;
 }
 
-final class _ScoredColor {
-  const _ScoredColor(this.color, this.hsv, this.score, this.reason);
-  final MarkerColor color;
+final class _PaletteColor {
+  _PaletteColor(this.node) : hsv = hexToHsv(node.color.hex);
+
+  final BlendingNode node;
   final List<double> hsv;
+  MarkerColor get color => node.color;
+  bool get neutralBase => node.c < ShadingRules.neutralBaseChroma;
+  bool get neutralCompanion => node.c <= BlendingRules.neutralChroma;
+}
+
+final class _ScoredColor {
+  const _ScoredColor(this.sample, this.score, this.reason);
+
+  final _PaletteColor sample;
   final double score;
   final String reason;
+  MarkerColor get color => sample.color;
+  List<double> get hsv => sample.hsv;
 }
 
 /// Default, entirely local implementation. Callers supply collection state;
@@ -171,7 +184,7 @@ MarkerColor? findScenarioDefaultBase(
   Scene scenario,
 ) {
   final seed = _scenarioSeed(scenario);
-  return minBy(candidates, (color) {
+  return minBy(candidates.where((c) => !isColourlessBlender(c)), (color) {
     final hsv = hexToHsv(color.hex);
     return hueDistance(hsv[0], seed.$1) / 180 * 0.55 +
         (hsv[1] - seed.$2).abs() * 0.2 +
@@ -195,7 +208,9 @@ List<PaletteSuggestion> buildPalette(
   int size = 5,
   int variationToken = 0,
 }) {
-  if (mode == PaletteMode.customPalette) return [];
+  if (mode == PaletteMode.customPalette || isColourlessBlender(baseColor)) {
+    return [];
+  }
   final wanted = size.clamp(3, 5);
   if (mode == PaletteMode.blendingChain) {
     // Size counts the companions; the chain counts the base too. The chain
@@ -213,27 +228,34 @@ List<PaletteSuggestion> buildPalette(
           PaletteSuggestion(color: chain.colors[i], reason: roles[i]),
     ];
   }
-  final base = hexToHsv(baseColor.hex);
-  final options = candidates
-      .where((c) => c.colorId != baseColor.colorId)
-      .toList();
+  final base = _PaletteColor(BlendingNode(baseColor));
+  final seen = {baseColor.colorId};
+  final options = [
+    for (final c in candidates)
+      if (!isColourlessBlender(c) && seen.add(c.colorId))
+        _PaletteColor(BlendingNode(c)),
+  ];
   if (options.isEmpty) return [];
   if (mode == PaletteMode.recommended) {
     return _buildRecommended(base, options, wanted, variationToken);
   }
-  final scored = options.map((c) {
-    final hsv = hexToHsv(c.hex);
-    return _ScoredColor(
+  final scored = options.map(
+    (c) => _ScoredColor(
       c,
-      hsv,
-      _scoreForMode(base, hsv, mode),
-      _reasonForMode(mode, base, hsv),
-    );
-  });
+      _scorePaletteMode(base, c, mode),
+      _reasonForMode(mode, base, c),
+    ),
+  );
   final sorted = stableSortedBy(scored, (c) => c.score);
   final picked = variationToken == 0
       ? _diversify(sorted, mode, wanted)
-      : _diversifyVaried(sorted, mode, wanted, variationToken);
+      : _diversifyVaried(
+          sorted,
+          mode,
+          wanted,
+          variationToken,
+          preferNeutrals: base.neutralBase && _isTonalMode(mode),
+        );
   return picked
       .map((c) => PaletteSuggestion(color: c.color, reason: c.reason))
       .toList();
@@ -253,10 +275,11 @@ List<PaletteSuggestion> buildScenarioPalette(
   int size = 5,
   int variationToken = 0,
 }) {
+  if (isColourlessBlender(baseColor)) return [];
   final wanted = size.clamp(3, 5);
   final base = hexToHsv(baseColor.hex);
   final options = candidates
-      .where((c) => c.colorId != baseColor.colorId)
+      .where((c) => c.colorId != baseColor.colorId && !isColourlessBlender(c))
       .toList();
   if (options.isEmpty) return [];
   final selected = <String>{};
@@ -269,7 +292,9 @@ List<PaletteSuggestion> buildScenarioPalette(
       (c) => scoreScenarioTarget(base, hexToHsv(c.hex), target),
     ).take(5).toList();
     if (best.isEmpty) continue;
-    final offset = (variationToken + i).abs() % math.min(4, best.length);
+    final offset = variationToken == 0
+        ? 0
+        : (variationToken + i).abs() % math.min(4, best.length);
     final color = best[offset.toInt()];
     selected.add(color.colorId);
     result.add(PaletteSuggestion(color: color, reason: target.role));
@@ -319,35 +344,27 @@ double scoreScenarioTarget(
 }
 
 List<PaletteSuggestion> _buildRecommended(
-  List<double> base,
-  List<MarkerColor> options,
+  _PaletteColor base,
+  List<_PaletteColor> options,
   int size,
   int variationToken,
 ) {
-  final scored = options.map((c) {
-    final hsv = hexToHsv(c.hex);
-    return _ScoredColor(
-      c,
-      hsv,
-      _recommendedScore(base, hsv),
-      'Balanced pairing',
-    );
-  }).toList();
   final byCode = <String, PaletteSuggestion>{};
   var role = 0;
   void pick(
-    bool Function(_ScoredColor) filter,
-    double Function(_ScoredColor) score,
+    bool Function(_PaletteColor) filter,
+    double Function(_PaletteColor) score,
     String reason,
   ) {
-    final _ScoredColor? best;
+    final eligible = options.where(
+      (c) => !byCode.containsKey(c.color.colorId) && filter(c),
+    );
+    final _PaletteColor? best;
     if (variationToken == 0) {
-      best = minBy(scored.where(filter), score);
+      best = minBy(eligible, score);
     } else {
-      // Another palette: this role takes one of its few best candidates that
-      // no other role has taken.
       final top = stableSortedBy(
-        scored.where((c) => filter(c) && !byCode.containsKey(c.color.colorId)),
+        eligible,
         score,
       ).take(_variationDepth).toList();
       best = top.isEmpty
@@ -363,53 +380,117 @@ List<PaletteSuggestion> _buildRecommended(
     }
   }
 
+  bool tonalCandidate(_PaletteColor c) =>
+      !base.neutralBase || c.neutralCompanion;
+
   pick(
-    (c) => c.hsv[2] < base[2] - 0.08,
-    (c) => _scoreForMode(base, c.hsv, PaletteMode.shadow),
+    (c) => c.node.l < base.node.l - BlendingRules.minStep && tonalCandidate(c),
+    (c) => _scorePaletteMode(base, c, PaletteMode.shadow),
     'Shadow depth',
   );
   pick(
     (c) => true,
-    (c) => _scoreForMode(base, c.hsv, PaletteMode.analogous),
+    (c) => _scoreForMode(base.hsv, c.hsv, PaletteMode.analogous),
     'Soft nearby hue',
   );
   pick(
     (c) => true,
-    (c) => _scoreForMode(base, c.hsv, PaletteMode.splitComplementary),
+    (c) => _scoreForMode(base.hsv, c.hsv, PaletteMode.splitComplementary),
     'Controlled contrast',
   );
   pick(
     (c) => c.hsv[1] < 0.28,
-    (c) => ((base[2] - c.hsv[2]).abs() - 0.16).abs(),
+    (c) => ((base.hsv[2] - c.hsv[2]).abs() - 0.16).abs(),
     'Neutral balance',
   );
   pick(
-    (c) => c.hsv[2] > base[2] + 0.1,
-    (c) => _scoreForMode(base, c.hsv, PaletteMode.monochrome),
+    (c) => c.node.l > base.node.l + BlendingRules.minStep && tonalCandidate(c),
+    (c) => _scorePaletteMode(base, c, PaletteMode.monochrome),
     'Highlight lift',
   );
   if (byCode.length < size) {
-    for (final c in stableSortedBy(scored, (c) => c.score)) {
+    final fallback = stableSortedBy(
+      options.where((c) => !byCode.containsKey(c.color.colorId)),
+      (c) => _recommendedScore(
+        base.hsv,
+        c.hsv,
+        monochrome: _scorePaletteMode(base, c, PaletteMode.monochrome),
+        shadow: _scorePaletteMode(base, c, PaletteMode.shadow),
+      ),
+    );
+    for (final c in fallback) {
       if (byCode.length >= size) break;
-      byCode.putIfAbsent(
-        c.color.colorId,
-        () => PaletteSuggestion(color: c.color, reason: 'Balanced pairing'),
+      byCode[c.color.colorId] = PaletteSuggestion(
+        color: c.color,
+        reason: 'Balanced pairing',
       );
     }
   }
   return byCode.values.take(size).toList();
 }
 
-double _recommendedScore(List<double> base, List<double> candidate) {
+double _recommendedScore(
+  List<double> base,
+  List<double> candidate, {
+  double? monochrome,
+  double? shadow,
+}) {
   final scores = [
     _scoreForMode(base, candidate, PaletteMode.analogous) + 0.08,
     _scoreForMode(base, candidate, PaletteMode.splitComplementary) + 0.1,
-    _scoreForMode(base, candidate, PaletteMode.monochrome) + 0.12,
-    _scoreForMode(base, candidate, PaletteMode.shadow) + 0.22,
+    (monochrome ?? _scoreForMode(base, candidate, PaletteMode.monochrome)) +
+        0.12,
+    (shadow ?? _scoreForMode(base, candidate, PaletteMode.shadow)) + 0.22,
   ];
   return scores.reduce(math.min) + (candidate[1] < 0.28 ? 0 : 0.15);
 }
 
+bool _isTonalMode(PaletteMode mode) =>
+    mode == PaletteMode.monochrome || mode == PaletteMode.shadow;
+
+double _scorePaletteMode(
+  _PaletteColor base,
+  _PaletteColor candidate,
+  PaletteMode mode,
+) {
+  if (!_isTonalMode(mode)) return _scoreForMode(base.hsv, candidate.hsv, mode);
+
+  final d = base.node.l - candidate.node.l;
+  final monochrome = mode == PaletteMode.monochrome;
+  if (base.neutralBase) {
+    final chromaDelta = (base.node.c - candidate.node.c).abs();
+    final fallback = candidate.neutralCompanion ? 0 : 10;
+    return fallback +
+        (monochrome
+            ? 0.45 * (0.18 - d.abs()).abs() + 0.55 * chromaDelta
+            : (d > 0 ? 0.90 * (0.24 - d).abs() : 2 - d) + 0.45 * chromaDelta);
+  }
+  final h = hueDistance(base.hsv[0], candidate.hsv[0]);
+  if (monochrome) {
+    return _monochromeScore(h, (base.hsv[1] - candidate.hsv[1]).abs(), d.abs());
+  }
+  if (d <= 0) return 4 - d;
+  final floor = math.min(
+    BlendingRules.chromaShare * base.node.c,
+    BlendingRules.paleChroma,
+  );
+  final family =
+      candidate.node.c >= floor && blendingHueOk(base.node, candidate.node);
+  return (family ? 0 : 2) +
+      0.70 * h / 180 +
+      0.45 * (candidate.hsv[1] - 0.95 * base.hsv[1]).abs() +
+      0.90 * (0.24 - d).abs();
+}
+
+double _monochromeScore(double hue, double saturationDelta, double separation) {
+  final penalty = hue > 20 ? 1.1 + (hue - 20) / 40 : 0;
+  return hue / 180 * 2.2 +
+      saturationDelta * 0.55 +
+      (0.18 - separation).abs() * 0.45 +
+      penalty;
+}
+
+// Scenario support retains its original HSV-based scores.
 double _scoreForMode(
   List<double> base,
   List<double> candidate,
@@ -451,12 +532,7 @@ double _scoreForMode(
           satDelta * 0.3 +
           (0.2 - valueDelta).abs() * 0.2;
     case PaletteMode.monochrome:
-      final distance = hueDistance(hue, base[0]);
-      final penalty = distance > 20 ? 1.1 + (distance - 20) / 40 : 0;
-      return distance / 180 * 2.2 +
-          satDelta * 0.55 +
-          (0.18 - valueDelta).abs() * 0.45 +
-          penalty;
+      return _monochromeScore(hueDistance(hue, base[0]), satDelta, valueDelta);
     case PaletteMode.customPalette:
     case PaletteMode.blendingChain:
       return 10;
@@ -471,11 +547,14 @@ double _scoreForMode(
 
 String _reasonForMode(
   PaletteMode mode,
-  List<double> base,
-  List<double> candidate,
+  _PaletteColor base,
+  _PaletteColor candidate,
 ) {
-  final distance = hueDistance(base[0], candidate[0]).toInt();
-  final valueDiff = base[2] - candidate[2];
+  final distance = hueDistance(base.hsv[0], candidate.hsv[0]).toInt();
+  final d = base.node.l - candidate.node.l;
+  if (_isTonalMode(mode) && base.neutralBase && !candidate.neutralCompanion) {
+    return 'Support tone';
+  }
   return switch (mode) {
     PaletteMode.recommended => 'Balanced pairing',
     PaletteMode.complementary => 'Opposite hue contrast',
@@ -485,13 +564,14 @@ String _reasonForMode(
     PaletteMode.square => 'Square harmony',
     PaletteMode.rectangle => 'Rectangle harmony',
     PaletteMode.monochrome =>
-      valueDiff > 0 ? 'Same family, deeper tone' : 'Same family, lighter tone',
+      d > 0
+          ? 'Same family, deeper tone'
+          : d < 0
+          ? 'Same family, lighter tone'
+          : 'Support tone',
     PaletteMode.customPalette => 'Manual palette',
     PaletteMode.blendingChain => 'Blending chain step',
-    PaletteMode.shadow =>
-      valueDiff > 0
-          ? 'Shadow tone (${(valueDiff * 100).toInt()}% darker)'
-          : 'Support tone',
+    PaletteMode.shadow => d > 0 ? 'Shadow depth' : 'Support tone',
   };
 }
 
@@ -501,8 +581,9 @@ List<_ScoredColor> _diversifyVaried(
   List<_ScoredColor> scored,
   PaletteMode mode,
   int size,
-  int token,
-) {
+  int token, {
+  required bool preferNeutrals,
+}) {
   final spread = ![
     PaletteMode.monochrome,
     PaletteMode.shadow,
@@ -531,6 +612,12 @@ List<_ScoredColor> _diversifyVaried(
               .take(_variationDepth)
               .toList()
         : <_ScoredColor>[];
+    if (preferNeutrals) {
+      pool = left
+          .where((c) => c.sample.neutralCompanion)
+          .take(_variationDepth)
+          .toList();
+    }
     if (pool.isEmpty) pool = left.take(_variationDepth).toList();
     if (pool.isEmpty) break;
     selected.add(pool[_variationOffset(token, slot, pool.length)]);
@@ -584,54 +671,79 @@ List<PaletteSuggestion> remixPaletteWithVariation(
   QuickPaletteVariation variation, {
   required int size,
 }) {
-  if (currentPalette.isEmpty || candidates.isEmpty) return currentPalette;
   final wanted = size.clamp(3, 5);
+  final excluded = baseCode?.toUpperCase();
+  final branded = excluded?.contains(':') ?? false;
+  bool allowed(MarkerColor c) =>
+      !isColourlessBlender(c) &&
+      (branded ? c.colorId.toUpperCase() : c.newCode.toUpperCase()) != excluded;
+  bool isLocked(PaletteSuggestion s) =>
+      lockedCodes.contains(s.color.colorId) ||
+      lockedCodes.contains(s.color.newCode);
+
+  if (currentPalette.isEmpty) return currentPalette;
+  final current = currentPalette.where((s) => allowed(s.color)).toList();
   final pool = candidates
-      .where(
-        (c) =>
-            baseCode == null ||
-            c.colorId.toUpperCase() != baseCode.toUpperCase() &&
-                c.newCode.toUpperCase() != baseCode.toUpperCase(),
-      )
+      .where(allowed)
+      .map((c) => _PaletteColor(BlendingNode(c)))
       .toList();
-  if (pool.isEmpty) return currentPalette.take(wanted).toList();
+  if (pool.isEmpty) return current.take(wanted).toList();
+  final temperature =
+      variation == QuickPaletteVariation.warmer ||
+      variation == QuickPaletteVariation.cooler;
   final selected = <String>{};
   final result = <PaletteSuggestion>[];
-  for (final locked in currentPalette.where(
-    (s) =>
-        (lockedCodes.contains(s.color.colorId) ||
-        lockedCodes.contains(s.color.newCode)),
-  )) {
+  for (final locked in current.where(isLocked)) {
     if (result.length >= wanted) break;
-    if (selected.add(locked.color.colorId.toUpperCase())) {
+    if (selected.add(locked.color.colorId)) {
       result.add(PaletteSuggestion(color: locked.color, reason: 'Locked'));
     }
   }
-  for (final s in currentPalette.where(
-    (s) =>
-        !(lockedCodes.contains(s.color.colorId) ||
-            lockedCodes.contains(s.color.newCode)),
-  )) {
+  final unlocked = current.where((s) => !isLocked(s)).toList();
+  final pending = temperature
+      ? unlocked.map((s) => s.color.colorId).toSet()
+      : <String>{};
+  final samples = {for (final c in pool) c.color.colorId: c};
+
+  for (final s in unlocked) {
     if (result.length >= wanted) break;
-    final target = _shiftedHsv(hexToHsv(s.color.hex), variation);
-    final best = minBy(
-      pool.where((c) => !selected.contains(c.colorId.toUpperCase())),
-      (c) => _scoreVariationTarget(target, hexToHsv(c.hex), variation),
+    final id = s.color.colorId;
+    pending.remove(id);
+    final available = pool.where(
+      (c) =>
+          !selected.contains(c.color.colorId) &&
+          !pending.contains(c.color.colorId),
     );
+    final _PaletteColor? best;
+    if (temperature) {
+      final source = samples[id] ?? _PaletteColor(BlendingNode(s.color));
+      best = _temperatureVariation(
+        source,
+        available,
+        variation,
+        retainSource: !selected.contains(id),
+      );
+    } else {
+      final target = _shiftedHsv(hexToHsv(s.color.hex), variation);
+      best = minBy(
+        available,
+        (c) => _scoreVariationTarget(target, c.hsv, variation),
+      );
+    }
     if (best != null) {
-      selected.add(best.colorId.toUpperCase());
+      selected.add(best.color.colorId);
       result.add(
         PaletteSuggestion(
-          color: best,
+          color: best.color,
           reason:
               '${variation.reasonPrefix}: ${_stripVariationPrefixes(s.reason)}',
         ),
       );
     }
   }
-  for (final s in currentPalette) {
+  for (final s in current) {
     if (result.length >= wanted) break;
-    if (selected.add(s.color.colorId.toUpperCase())) {
+    if (selected.add(s.color.colorId)) {
       result.add(
         PaletteSuggestion(
           color: s.color,
@@ -642,14 +754,94 @@ List<PaletteSuggestion> remixPaletteWithVariation(
   }
   for (final c in pool) {
     if (result.length >= wanted) break;
-    if (selected.add(c.colorId.toUpperCase())) {
-      result.add(PaletteSuggestion(color: c, reason: 'Variation support'));
+    if (selected.add(c.color.colorId)) {
+      result.add(
+        PaletteSuggestion(color: c.color, reason: 'Variation support'),
+      );
     }
   }
   return result.take(wanted).toList();
 }
 
-List<double> _shiftedHsv(List<double> hsv, QuickPaletteVariation variation) {
+_PaletteColor? _temperatureVariation(
+  _PaletteColor source,
+  Iterable<_PaletteColor> pool,
+  QuickPaletteVariation variation, {
+  required bool retainSource,
+}) {
+  final warmer = variation == QuickPaletteVariation.warmer;
+  final pole = warmer ? ShadingRules.warmPoleHue : ShadingRules.coolPoleHue;
+  final original = retainSource ? source : null;
+  final node = source.node;
+  if (source.neutralBase) {
+    final tint = warmer ? ShadowTemperature.warm : ShadowTemperature.cool;
+    final radians = pole * math.pi / 180;
+    final target = OklabColor(
+      node.l,
+      ShadingRules.idealGreyTintChroma * math.cos(radians),
+      ShadingRules.idealGreyTintChroma * math.sin(radians),
+    );
+    final candidates = pool.where(
+      (c) =>
+          c.color.colorId != source.color.colorId &&
+          (c.node.l - node.l).abs() <= 0.09 &&
+          neutralTintTemperature(c.node.c, c.node.h) == tint,
+    );
+    return minBy(candidates, (c) => deltaEOklab(target, c.node.lab)) ??
+        original;
+  }
+
+  final h = node.h;
+  const cobaltStart =
+      ShadingRules.coolPoleHue - ShadingRules.poleExclusionHalfAngle;
+  if (h >= cobaltStart && h <= ShadingRules.blueWarmMinHue) return original;
+
+  final direction = (warmer ? 1 : -1) * warmDirectionSign(h);
+  final arc = directedArcDistance(h, pole, direction);
+  final target = _shiftedHsv(
+    source.hsv,
+    variation,
+    hueShift: direction * math.min(ShadingRules.idealFirstHueShift, arc),
+  );
+  final nearWarmPole =
+      warmer && hueDistance(h, pole) <= ShadingRules.poleExclusionHalfAngle;
+
+  bool eligible(_PaletteColor candidate) {
+    final c = candidate.node;
+    if (c.color.colorId == source.color.colorId) return retainSource;
+    final shift = signedHueDelta(h, c.h);
+    final displacement = shift.abs();
+    if ((c.l - node.l).abs() > BlendingRules.maxStep ||
+        c.c < ShadingRules.hueNoiseChroma ||
+        displacement > ShadingRules.maxTemperatureHueShift) {
+      return false;
+    }
+    if (h >= ShadingRules.blueBiasStart && h < cobaltStart) {
+      return warmer
+          ? c.h >= ShadingRules.blueWarmMinHue
+          : c.h <= ShadingRules.blueBiasStart;
+    }
+    return shift * direction > 0 &&
+        displacement <= arc + ShadingRules.maxPoleOvershoot &&
+        (!nearWarmPole || hueDistance(c.h, pole) <= hueDistance(h, pole));
+  }
+
+  final best = minBy(
+    pool.where(eligible),
+    (c) => _scoreVariationTarget(target, c.hsv, variation),
+  );
+  if (original == null || best == null) return best ?? original;
+  return _scoreVariationTarget(target, original.hsv, variation) <
+          _scoreVariationTarget(target, best.hsv, variation)
+      ? original
+      : best;
+}
+
+List<double> _shiftedHsv(
+  List<double> hsv,
+  QuickPaletteVariation variation, {
+  double hueShift = 0,
+}) {
   final h = hsv[0], s = hsv[1], v = hsv[2];
   return switch (variation) {
     QuickPaletteVariation.moreVibrant => [
@@ -667,8 +859,16 @@ List<double> _shiftedHsv(List<double> hsv, QuickPaletteVariation variation) {
       (s + 0.08).clamp(0, 1),
       (v >= 0.5 ? v + 0.16 : v - 0.16).clamp(0, 1),
     ],
-    QuickPaletteVariation.warmer => [(h - 18) % 360, (s + 0.04).clamp(0, 1), v],
-    QuickPaletteVariation.cooler => [(h + 18) % 360, (s + 0.02).clamp(0, 1), v],
+    QuickPaletteVariation.warmer => [
+      (h + hueShift) % 360,
+      (s + 0.04).clamp(0, 1),
+      v,
+    ],
+    QuickPaletteVariation.cooler => [
+      (h + hueShift) % 360,
+      (s + 0.02).clamp(0, 1),
+      v,
+    ],
   };
 }
 

@@ -109,13 +109,13 @@ class _ChartTapPageState extends State<ChartTapPage> {
     return _session ??= () {
       final List<String> order = <String>[
         for (final String code in set.codes)
-          if (catalog.markers.containsKey(code)) code,
+          if (catalog.markers[code]?.blender == false) code,
       ];
       final List<String> without = <String>[
         for (final String code in order)
           if (!(catalog.markers[code]?.hasColor ?? false)) code,
       ];
-      // Everything has a colour already: the visit is for changing them.
+      // When no marker needs colour, the visit can revise existing pigments.
       return ChartTapSession(
         order: order,
         todo: without.isEmpty ? order : without,
@@ -249,19 +249,23 @@ class _ChartTapPageState extends State<ChartTapPage> {
     });
   }
 
-  Future<void> _choose(CustomMarkerSet set, CustomCatalog catalog) async {
+  Future<void> _choose(CustomCatalog catalog) async {
     final ChartTapSession? session = _session;
     if (session == null) return;
     final String? code = await chooseChartTapCode(
       context,
       markers: <CustomMarker>[
-        for (final String c in set.codes)
-          if (catalog.markers[c] case final CustomMarker m) m,
+        for (final String c in session.order)
+          if (catalog.markers[c] case final CustomMarker m when !m.blender) m,
       ],
       pending: session.pending,
       current: session.current,
     );
     if (code == null || !mounted) return;
+    if (AppScope.of(context).customRepository.snapshot.markers[code]?.blender !=
+        false) {
+      return;
+    }
     setState(() {
       session.choose(code);
       _outside = false;
@@ -305,9 +309,14 @@ class _ChartTapPageState extends State<ChartTapPage> {
     final Map<String, CustomColorAssignment> colours =
         <String, CustomColorAssignment>{};
     final Map<String, String> codeOfUid = <String, String>{};
+    final CustomCatalog current = scope.customRepository.snapshot;
     for (final MapEntry<String, String> e in given.entries) {
-      final CustomMarker? marker = catalog.markers[e.key];
-      if (marker == null) continue;
+      final CustomMarker? marker = current.markers[e.key];
+      if (marker == null ||
+          marker.blender ||
+          marker.uid != catalog.markers[e.key]?.uid) {
+        continue;
+      }
       final String? old = marker.hex;
       if (keepMine && old != null && old != e.value) continue;
       colours[marker.uid] = CustomColorAssignment(
@@ -410,7 +419,7 @@ class _ChartTapPageState extends State<ChartTapPage> {
           top: false,
           child: _pixels == null
               ? _pickStage(context, session, catalog)
-              : _tapStage(context, set, catalog, session),
+              : _tapStage(context, catalog, session),
         ),
       ),
     );
@@ -550,7 +559,6 @@ class _ChartTapPageState extends State<ChartTapPage> {
 
   Widget _tapStage(
     BuildContext context,
-    CustomMarkerSet set,
     CustomCatalog catalog,
     ChartTapSession session,
   ) {
@@ -647,7 +655,9 @@ class _ChartTapPageState extends State<ChartTapPage> {
           onSkip: () => setState(
             () => session.skip((String c) => _isColoured(c, catalog)),
           ),
-          onChoose: () => unawaited(_choose(set, catalog)),
+          onChoose: session.order.isEmpty
+              ? null
+              : () => unawaited(_choose(catalog)),
           onUndo: () => setState(() {
             session.undo();
             _outside = false;

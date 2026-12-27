@@ -70,8 +70,10 @@ test:
 - **validation**: whether a suggested colour exists in the active collection
   and in the markers the user owns.
 
-Nothing in `core/` may import `package:flutter`, read files, or talk to a
-platform channel. Anything that needs one of those belongs to a layer above.
+Domain logic in `core/` stays independent of Flutter, file I/O and platform
+channels. Two support files are exceptions. `lib/core/error_log.dart` writes a
+local error log and uses Flutter foundation APIs. `lib/core/platform_info.dart`
+reads the operating system and version from `dart:io`.
 
 ### `lib/data/` — sources, repositories, persistence
 
@@ -89,12 +91,11 @@ platform channel. Anything that needs one of those belongs to a layer above.
   markers, favourites, saved palettes, wishlist, dried-out markers, the artwork
   diary, the favourite ideas, AI settings) in the platform's private
   storage;
-- **artwork diary**: `artwork_diary_repository.dart` keeps the entries (text,
-  date, marker ids, palette id, photo file names) as one JSON list in the
-  key-value store, newest first. The photos are files in the app's private
-  documents folder (`artworks/`) behind `ArtworkPhotoStore`, addressed by bare
-  file name; they are deleted with their entry and never uploaded, shared or
-  sent to the AI features. The backup carries the entries, never the photos;
+- **artwork diary**. `artwork_diary_repository.dart` stores entries in
+  `artwork_diary.json` in the app's private documents folder, with a `.bak`
+  recovery copy. Damaged files can be preserved as separate copies. The
+  repository still reads the old preference during migration. Photos live in
+  `artworks/` and are referenced by file name through `ArtworkPhotoStore`.
 - **idea favourites**: `idea_favorites_repository.dart` keeps the ideas the
   user marked as favourite and the ones they opened last (the last 20, newest
   first, without duplicates), as two JSON arrays in the key-value store. The
@@ -102,8 +103,8 @@ platform channel. Anything that needs one of those belongs to a layer above.
   change of title; an id the catalogue does not know is dropped. The backup
   carries both lists under `ideaFavorites` and `recentIdeas`, and a backup
   without them still imports;
-- **backup codec**: export/import of user data as a versioned, plain JSON
-  text. It never contains the API key or any other secret, which live behind a
+- **clipboard backup**. Export and import use versioned JSON text with user
+  data and photo references. The API key and other secrets stay in the
   separate secret store (Android Keystore / iOS Keychain). The whole
   document is read and checked before anything is written, so a document that
   is refused leaves the data the user has exactly as it was. Backup document v2
@@ -111,10 +112,9 @@ platform channel. Anything that needs one of those belongs to a layer above.
   without custom data preserves the device’s custom catalogue. Older builds
   cannot read v2. Sideloading an older build over 1.8.0 data is unsupported: it
   can interpret the `custom` brand as Ohuhu.
-- **backup archive**: `backup_archive.dart` puts that same document and the
-  photos of the artwork diary in a ZIP file (`manifest.json`, `backup.json`
-  and `photos/<name>`), so a copy of the data can be kept in a file and not
-  only in the clipboard. The ZIP is written and read with the `archive`
+- **ZIP backup**. `backup_archive.dart` saves the same JSON document in
+  `backup.json` alongside `manifest.json`, photo files in `photos/`, and
+  editable pages in `pages/`. The ZIP is written and read with the `archive`
   package, which is pure Dart and needs no platform channel. An archive that
   comes from outside is hostile until it is checked: the central directory is
   read and checked before any entry is unpacked, and the entry names, the
@@ -125,8 +125,12 @@ platform channel. Anything that needs one of those belongs to a layer above.
   an archive that
   is refused leaves the data the user has exactly as it was.
 
-The data layer is the only place that knows about assets, files and storage
-mechanisms.
+At startup, `lib/data/user_data_recovery.dart` defers recovery copies and
+migrations until the stores have read their data. The app opens with the data
+it can read, shows which sections were damaged, and protects originals if a
+recovery copy fails. `lib/data/restore_state.dart` records a pending clipboard
+or ZIP restore. If the mark survives a restart, the app offers to restore
+again and suspends automatic cleanup.
 
 ### `lib/ui/` — screens, widgets, theme
 
@@ -232,7 +236,10 @@ user picks a base colour
   contract is the same for all three advisors.
 - `lib/ui/` has widget tests for the main flows.
 
-CI runs `flutter analyze` and `flutter test` on every push and pull request.
+CI runs on pushes and pull requests that target `main` in the public
+repository. Manual runs also work in forks and mirrors. Ubuntu jobs run the
+legal checks, `flutter analyze`, the test suite in five file shards and four
+text-fit shards, and a debug APK build. [Workflow](../.github/workflows/ci.yml)
 
 ## Adding a new brand or marker set
 

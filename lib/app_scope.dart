@@ -35,6 +35,9 @@ class AppScope extends InheritedWidget {
     this.customMarkerService,
     this.chartPrints,
     this.wishlistSync,
+    this.restoreState,
+    this.interruptedRestore = false,
+    this.dataRecovery,
     super.key,
   });
 
@@ -95,6 +98,9 @@ class AppScope extends InheritedWidget {
   /// instance, so an Undo or a backup restore can pause it
   /// ([WishlistOwnershipSync.runSuppressed]).
   final WishlistOwnershipSync? wishlistSync;
+  final RestoreState? restoreState;
+  final bool interruptedRestore;
+  final UserDataRecovery? dataRecovery;
 
   /// Builds a scope over in-memory stores (tests and previews).
   ///
@@ -123,6 +129,8 @@ class AppScope extends InheritedWidget {
     DateTime Function()? reviewClock,
     String reviewAppVersion = '1.0.0',
     CustomMarkerSource? customMarkers,
+    UserDataRecovery? dataRecovery,
+    bool interruptedRestore = false,
   }) {
     final store = InMemoryKeyValueStore();
     final resolvedAiSettings = aiSettings ?? StoredAiSettingsRepository(store);
@@ -210,6 +218,8 @@ class AppScope extends InheritedWidget {
             ),
       chartPrints: StoredChartPrintRepository(store),
       wishlistSync: wishlistSync,
+      dataRecovery: dataRecovery,
+      interruptedRestore: interruptedRestore,
       aiService:
           aiService ??
           ai.AiService(
@@ -252,6 +262,9 @@ class AppScope extends InheritedWidget {
     customMarkerService: customMarkerService,
     chartPrints: chartPrints,
     wishlistSync: wishlistSync,
+    restoreState: restoreState,
+    interruptedRestore: interruptedRestore,
+    dataRecovery: dataRecovery,
     child: child,
   );
 

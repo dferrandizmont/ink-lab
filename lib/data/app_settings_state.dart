@@ -149,17 +149,6 @@ final class AppSettingsState with JsonValue {
     lastBackupAtEpochMs: lastBackupAtEpochMs ?? this.lastBackupAtEpochMs,
   );
 
-  /// Adds or removes a favourite, returning a new state.
-  AppSettingsState withFavorite(String colorId, {bool favorite = true}) {
-    final next = {...favorites};
-    if (favorite) {
-      next.add(colorId);
-    } else {
-      next.remove(colorId);
-    }
-    return copyWith(favorites: next);
-  }
-
   factory AppSettingsState.fromJson(Map<String, dynamic> json) =>
       AppSettingsState(
         brand: MarkerBrand.fromAvailableId(_string(json['brand'])),

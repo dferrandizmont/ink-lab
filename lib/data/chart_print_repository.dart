@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import '../core/chart_reading/chart_manifest.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The charts this phone printed (spec §7.2): one immutable manifest per
 /// shared or saved chart, so a photographed page can be read back to the
@@ -21,7 +22,7 @@ abstract interface class ChartPrintRepository {
 
   Future<void> load();
 
-  /// A manifest id that no stored manifest has.
+  /// A manifest id that no stored or pending print has.
   String newId();
 
   /// Stores [manifest] (a print never changes afterwards) and drops what no
@@ -54,6 +55,8 @@ final class StoredChartPrintRepository implements ChartPrintRepository {
   final StreamController<List<ChartManifest>> _controller =
       StreamController<List<ChartManifest>>.broadcast();
   List<ChartManifest> _manifests = const <ChartManifest>[];
+  final List<String> _pendingIds = <String>[];
+  Future<void> _writes = Future<void>.value();
 
   @override
   List<ChartManifest> get manifests => _manifests;
@@ -63,60 +66,93 @@ final class StoredChartPrintRepository implements ChartPrintRepository {
       replayStream<List<ChartManifest>>(() => _manifests, _controller.stream);
 
   @override
-  Future<void> load() async {
+  Future<void> load() => _serial(() async {
     final String? raw = await _store.getString(key);
-    _manifests = raw == null ? const <ChartManifest>[] : _decode(raw);
-  }
+    if (raw == null) {
+      _manifests = const [];
+      return;
+    }
+    final result = _decode(raw);
+    if (result.damaged) await _store.preservePreference(key, raw);
+    _manifests = result.manifests;
+  });
 
-  static List<ChartManifest> _decode(String raw) {
+  static ({List<ChartManifest> manifests, bool damaged}) _decode(String raw) {
     try {
       final Object? root = jsonDecode(raw);
       if (root is! Map<String, dynamic> || root['version'] != version) {
-        return const <ChartManifest>[];
+        return (manifests: const [], damaged: true);
       }
       final Object? list = root['prints'];
-      if (list is! List<dynamic>) return const <ChartManifest>[];
+      if (list is! List<dynamic>) return (manifests: const [], damaged: true);
       final List<ChartManifest> manifests = <ChartManifest>[];
+      var damaged = false;
       for (final Object? item in list) {
         // One damaged manifest does not take the others with it.
         try {
           if (item is Map<String, dynamic>) {
             manifests.add(ChartManifest.fromJson(item));
+          } else {
+            damaged = true;
           }
         } on FormatException {
-          continue;
+          damaged = true;
+        } on TypeError {
+          damaged = true;
         }
       }
       // Stored oldest first; the list is newest first.
-      return keepChartManifests(
-        manifests,
-        perSet: ChartManifestKeep.perSet,
-        total: ChartManifestKeep.total,
+      return (
+        manifests: keepChartManifests(
+          manifests,
+          perSet: ChartManifestKeep.perSet,
+          total: ChartManifestKeep.total,
+        ),
+        damaged: damaged,
       );
     } on FormatException {
-      return const <ChartManifest>[];
+      return (manifests: const [], damaged: true);
     }
   }
 
   @override
   String newId() => newChartManifestId(_random, <String>[
     for (final ChartManifest m in _manifests) m.id,
+    ..._pendingIds,
   ]);
 
   @override
-  Future<void> add(ChartManifest manifest, {Set<String>? liveSetIds}) =>
-      _write(<ChartManifest>[..._manifests.reversed, manifest], liveSetIds);
+  Future<void> add(ChartManifest manifest, {Set<String>? liveSetIds}) {
+    final live = liveSetIds?.toSet();
+    _pendingIds.add(manifest.id);
+    return _serial(() async {
+      try {
+        await _write(<ChartManifest>[..._manifests.reversed, manifest], live);
+      } finally {
+        _pendingIds.remove(manifest.id);
+      }
+    });
+  }
 
   @override
-  Future<void> prune(Set<String> liveSetIds) async {
-    final List<ChartManifest> kept = keepChartManifests(
-      _manifests.reversed,
-      liveSetIds: liveSetIds,
-      perSet: ChartManifestKeep.perSet,
-      total: ChartManifestKeep.total,
-    );
-    if (kept.length == _manifests.length) return;
-    await _write(kept.reversed, liveSetIds);
+  Future<void> prune(Set<String> liveSetIds) {
+    final live = liveSetIds.toSet();
+    return _serial(() async {
+      final List<ChartManifest> kept = keepChartManifests(
+        _manifests.reversed,
+        liveSetIds: live,
+        perSet: ChartManifestKeep.perSet,
+        total: ChartManifestKeep.total,
+      );
+      if (kept.length == _manifests.length) return;
+      await _write(kept.reversed, live);
+    });
+  }
+
+  Future<void> _serial(Future<void> Function() action) {
+    final result = _writes.then((_) => action());
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   /// [oldestFirst] is the order [keepChartManifests] breaks ties in: on

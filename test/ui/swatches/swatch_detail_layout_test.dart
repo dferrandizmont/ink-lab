@@ -9,6 +9,7 @@ import 'package:ink_lab/core/purchase_advisor.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
+import 'package:ink_lab/ui/theme/tokens.dart';
 import 'package:ink_lab/ui/widgets/color_swatch_tile.dart';
 import 'package:ink_lab/ui/widgets/ink_adaptive.dart';
 import 'package:ink_lab/ui/widgets/ink_sheet.dart';
@@ -43,22 +44,29 @@ Finder _sheetScroll() => find
     .first;
 
 class _Env {
-  const _Env(this.locale, this.width, this.scale, this.dark);
+  const _Env(
+    this.locale,
+    this.width,
+    this.scale,
+    this.dark, {
+    this.height = 800,
+  });
 
   final Locale locale;
   final double width;
+  final double height;
   final double scale;
   final bool dark;
 
   AppLocalizations get t => lookupAppLocalizations(locale);
 
   String get tag =>
-      '${locale.languageCode} ${width.toInt()}dp x$scale '
+      '${locale.languageCode} ${width.toInt()}×${height.toInt()}dp x$scale '
       '${dark ? 'dark' : 'light'}';
 }
 
 Future<AppScope> _pump(WidgetTester tester, _Env env) async {
-  tester.view.physicalSize = Size(env.width, 800);
+  tester.view.physicalSize = Size(env.width, env.height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final AppScope scope = AppScope.inMemory(
@@ -90,12 +98,23 @@ Future<AppScope> _pump(WidgetTester tester, _Env env) async {
 Future<void> _open(WidgetTester tester, String code) async {
   await tester.enterText(find.byType(TextField), code);
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(ColorSwatchTile),
-      matching: find.text(code),
-    ),
+  final Finder tile = find.descendant(
+    of: find.byType(ColorSwatchTile),
+    matching: find.text(code),
   );
+  final Finder gridScroll = find
+      .descendant(
+        of: find.byKey(SwatchesPage.pageKey),
+        matching: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      )
+      .first;
+  await tester.scrollUntilVisible(tile, 120, scrollable: gridScroll);
+  await tester.pumpAndSettle();
+  await tester.tap(tile);
   await tester.pumpAndSettle();
 }
 
@@ -160,6 +179,108 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 void main() {
   setUpAll(loadAppFonts);
 
+  for (final double width in <double>[390, 1100]) {
+    for (final bool dark in <bool>[false, true]) {
+      final _Env env = _Env(const Locale('en'), width, 1, dark);
+      testWidgets('opaque detail controls while scrolling at ${env.tag}', (
+        WidgetTester tester,
+      ) async {
+        await _pump(tester, env);
+        await _open(tester, 'B08');
+        final Finder frame = find.byType(
+          width == 390 ? InkSheet : InkDetailPane,
+        );
+        if (width == 390) await _expand(tester);
+        final Finder close = find.descendant(
+          of: frame,
+          matching: find.byTooltip(env.t.commonClose),
+        );
+        final Rect closeBefore = tester.getRect(close);
+        final double frameHeight = tester.getSize(frame).height;
+
+        final ScrollPosition scroll = tester
+            .state<ScrollableState>(_sheetScroll())
+            .position;
+        scroll.jumpTo(scroll.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(scroll.pixels, greaterThan(0));
+        expect(tester.getRect(close), closeBefore);
+        expect(tester.getSize(frame).height, frameHeight);
+
+        final Color surface = InkColors.of(tester.element(frame)).raised;
+        final Finder backdrop = find.descendant(
+          of: frame,
+          matching: find.byWidgetPredicate(
+            (Widget widget) => widget is ColoredBox && widget.color == surface,
+          ),
+        );
+        final Finder header = find.ancestor(of: close, matching: backdrop);
+        expect(header, findsOneWidget);
+        final Rect bounds = tester.getRect(header);
+        expect(bounds.contains(tester.getCenter(close)), isTrue);
+        expect(
+          bounds.contains(tester.getCenter(_key('swatch-overflow'))),
+          isTrue,
+        );
+      });
+    }
+  }
+
+  group('the primary action keeps its space', () {
+    for (final Locale locale in AppLocalizations.supportedLocales) {
+      for (final _Env env in <_Env>[
+        _Env(locale, 320, 1.6, false),
+        _Env(locale, 412, 1.0, true),
+        _Env(locale, 720, 1.6, false, height: 440),
+        _Env(locale, 1100, 1.6, false),
+      ]) {
+        testWidgets(env.tag, (WidgetTester tester) async {
+          final AppScope scope = await _pump(tester, env);
+          await scope.settings.setCollection(AppSettings());
+          await tester.pumpAndSettle();
+          await _open(tester, 'B08');
+          if (find.byType(InkSheet).evaluate().isNotEmpty) {
+            await _expand(tester);
+          }
+          final Finder primary = _key('swatch-primary');
+          final Rect bounds = tester.getRect(primary);
+          expect(
+            find.descendant(
+              of: primary,
+              matching: find.text(env.t.wishlistAdd),
+            ),
+            findsOneWidget,
+          );
+          _check(tester, env, 'wishlist add');
+
+          await scope.wishlist.add('ohuhu_oahu:B08');
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: primary,
+              matching: find.text(env.t.wishlistRemove),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.getRect(primary), bounds);
+          _check(tester, env, 'wishlist remove');
+
+          await scope.settings.addExtraMarkerIds(<String>{'ohuhu_oahu:B08'});
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: primary,
+              matching: find.text(env.t.swatchesAddToPalette),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.getRect(primary), bounds);
+          _check(tester, env, 'palette base');
+        });
+      }
+    }
+  });
+
   group('the detail sheet fits', () {
     for (final Locale locale in AppLocalizations.supportedLocales) {
       for (final double width in const <double>[360, 412, 768]) {
@@ -223,6 +344,9 @@ void main() {
               _check(tester, env, 'blend result');
 
               // The groups at the end of the sheet, open.
+              await _scrollTo(tester, _key('swatch-equivalents-disclosure'));
+              await tester.tap(_key('swatch-equivalents-disclosure'));
+              await tester.pumpAndSettle();
               await _scrollTo(tester, _key('swatch-equivalents-all'));
               await tester.tap(_key('swatch-equivalents-all'));
               await tester.pumpAndSettle();

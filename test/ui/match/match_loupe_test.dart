@@ -132,25 +132,36 @@ void main() {
       await tester.ensureVisible(_canvas);
       await tester.pumpAndSettle();
       final BuildContext context = tester.element(_canvas);
-      await tester.runAsync(() => precacheImage(MemoryImage(bytes), context));
+      // The photo on screen is decoded to the size it is shown at.
+      final ImageProvider shown = tester
+          .widget<Image>(
+            find.descendant(of: _canvas, matching: find.byType(Image)),
+          )
+          .image;
+      await tester.runAsync(() => precacheImage(shown, context));
       await tester.pumpAndSettle();
 
       final Rect box = tester.getRect(_canvas);
-      final RawImage displayed = tester.widget<RawImage>(
-        find.descendant(of: _canvas, matching: find.byType(RawImage)),
+      final Finder drawnImage = find.descendant(
+        of: _canvas,
+        matching: find.byType(RawImage),
       );
+      final RawImage displayed = tester.widget<RawImage>(drawnImage);
       final Size source = Size(
         displayed.image!.width.toDouble(),
         displayed.image!.height.toDouble(),
       );
       if (panoramic) {
-        expect(source, const Size(4000, 1003));
+        expect(source.width, lessThan(4000));
+        expect(source.width, greaterThanOrEqualTo(box.width.floor()));
         expect((image.width, image.height), (720, 181));
       }
-      final Rect photo = Alignment.center.inscribe(
-        applyBoxFit(displayed.fit!, source, box.size).destination,
-        box,
-      );
+      // The photo keeps its ratio in the box, and the bitmap fills its rect.
+      final Rect photo = tester.getRect(drawnImage);
+      expect(displayed.fit, BoxFit.fill);
+      expect(photo.width / photo.height, closeTo(image.aspectRatio, 0.01));
+      expect(photo.center.dx, closeTo(box.center.dx, 0.01));
+      expect(photo.center.dy, closeTo(box.center.dy, 0.01));
       final TestGesture gesture = await tester.startGesture(photo.center);
       final Offset finger = photo.bottomRight + const Offset(0.0001, 0.0001);
       await gesture.moveTo(finger);

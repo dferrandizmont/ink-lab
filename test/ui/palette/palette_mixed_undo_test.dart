@@ -87,6 +87,47 @@ Future<void> undo(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Clear and Undo restore a manual result and its lock', (
+    tester,
+  ) async {
+    final scope = await pumpPalette(tester, setup: mixOhuhuAndDecoTime);
+    final ohuhu = await scope.markers.loadColors(MarkerBrand.ohuhuOahu);
+    final deco = await scope.markers.loadColors(MarkerBrand.decoTime);
+    final colors = [
+      deco.firstWhere((c) => c.newCode == '91'),
+      ohuhu.firstWhere((c) => c.newCode == 'B08'),
+      deco.firstWhere((c) => c.newCode == '92'),
+    ];
+    paletteDraft.value = PaletteDraft(
+      suggestions: [
+        for (final color in colors) PaletteSuggestion(color: color, reason: ''),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await toggleRowLock(tester, 'decotime:91');
+    final before = snapshot(tester);
+    await tapResultItem(tester, 'palette-clear');
+    expect(find.text(l10n.paletteReplaceTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.paletteReplaceButton));
+    await tester.pumpAndSettle();
+    expect(snapshot(tester)['mode'], PaletteMode.recommended);
+    await undo(tester);
+    expect(snapshot(tester), before);
+
+    await handBaseOver(tester, scope, 'B08');
+    expect(find.text(l10n.paletteReplaceTitle), findsOneWidget);
+    await closeSheet(tester);
+    expect(snapshot(tester), before);
+    await handBaseOver(tester, scope, 'B08', mode: PaletteMode.blendingChain);
+    await tester.tap(find.text(l10n.paletteReplaceButton));
+    await tester.pumpAndSettle();
+    expect(snapshot(tester)['mode'], PaletteMode.blendingChain);
+    expect(key('palette-base-replaced'), findsOneWidget);
+    await tester.tap(find.text(l10n.paletteUndoButton));
+    await tester.pumpAndSettle();
+    expect(snapshot(tester), before);
+  });
+
   for (final Size size in [const Size(390, 844), const Size(844, 390)]) {
     for (final double scale in [1.0, 2.0]) {
       testWidgets(

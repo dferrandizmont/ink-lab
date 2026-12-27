@@ -4,8 +4,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../color_vision.dart';
 import 'cut_off_drawing.dart';
 import 'line_art.dart';
+import 'line_art_png.dart';
 import 'zone_preview.dart';
 
 export 'cut_off_drawing.dart' show CutOffDrawing, CutOffSide;
@@ -119,6 +121,11 @@ final class PaintResult {
 
 /// Owns one line-art page in a long-lived worker isolate.
 final class LineArtEngine {
+  static int _starts = 0;
+
+  /// Completed worker starts in this isolate, for tests and measurements.
+  static int get debugStartCount => _starts;
+
   LineArtEngine._(this._isolate, this._events) {
     _events.listen(_onMessage);
   }
@@ -153,6 +160,7 @@ final class LineArtEngine {
     }
     final engine = LineArtEngine._(isolate, events);
     engine._commands = await engine._ready.future;
+    _starts++;
     return engine;
   }
 
@@ -171,6 +179,10 @@ final class LineArtEngine {
 
   /// Simulates an uncaught worker error for lifecycle tests.
   Future<void> debugCrashWorker() => _request<void>(_Operation.debugCrash);
+
+  /// Simulates an encoder failure on the next committed export for tests.
+  Future<void> debugFailNextExport() =>
+      _request<void>(_Operation.debugFailNextExport);
 
   /// Cleans premultiplied RGBA8888 and previews the zones for a new photo.
   ///
@@ -288,15 +300,18 @@ final class LineArtEngine {
   ///
   /// [highlightedZones] is an optional view for this request. Other painted
   /// zones blend 75% toward white, bare paper is white, and unrelated black
-  /// ink fades to RGB 128. Paint and history are independent of this view.
+  /// ink fades to RGB 128. [simulation] is applied after highlighting.
+  /// Paint and history are independent of these views.
   Future<List<RgbaTile>> tiles(
     Iterable<TileCoordinates> coordinates, {
     Set<int>? highlightedZones,
+    ColorVisionType? simulation,
   }) async {
     _checkOpen();
     final result = await _request<List<_WireTile>>(_Operation.tiles, (
       coordinates: coordinates.toList(),
       highlighted: highlightedZones,
+      simulation: simulation,
     ));
     return _readTiles(result);
   }
@@ -317,7 +332,24 @@ final class LineArtEngine {
   /// This request is rejected during preview.
   Future<LineArtSnapshot> snapshot() async {
     final bytes = await _request<TransferableTypedData>(_Operation.snapshot);
-    return LineArtSnapshot._read(_materialize(bytes), generated: true);
+    return _readSnapshot(bytes);
+  }
+
+  /// Exports ordinary painted pixels and, optionally, the matching editable
+  /// snapshot. Both come from the same committed paint revision.
+  Future<({Uint8List png, int revision, LineArtSnapshot? snapshot})> exportPng({
+    required bool includeSnapshot,
+  }) async {
+    final result = await _request<_WireExport>(
+      _Operation.exportPng,
+      includeSnapshot,
+    );
+    final snapshot = result.snapshot;
+    return (
+      png: _materialize(result.png),
+      revision: result.revision,
+      snapshot: snapshot == null ? null : _readSnapshot(snapshot),
+    );
   }
 
   /// Opens a committed page from a snapshot in a fresh worker.
@@ -441,8 +473,10 @@ enum _Operation {
   tiles,
   tilesChangedByHighlight,
   snapshot,
+  exportPng,
   restore,
   debugCrash,
+  debugFailNextExport,
 }
 
 typedef _Request = ({int id, _Operation operation, Object? payload});
@@ -479,10 +513,16 @@ typedef _WireTile = ({
   TransferableTypedData rgba,
 });
 typedef _WirePaint = ({List<int> zones, int revision, List<_WireTile> tiles});
+typedef _WireExport = ({
+  TransferableTypedData png,
+  int revision,
+  TransferableTypedData? snapshot,
+});
 typedef _Tap = ({int x, int y, int color});
 typedef _TileRequest = ({
   List<TileCoordinates> coordinates,
   Set<int>? highlighted,
+  ColorVisionType? simulation,
 });
 typedef _HighlightChange = ({Set<int>? before, Set<int>? after});
 
@@ -491,6 +531,9 @@ TransferableTypedData _transfer(Uint8List bytes) =>
 
 Uint8List _materialize(TransferableTypedData bytes) =>
     bytes.materialize().asUint8List();
+
+LineArtSnapshot _readSnapshot(TransferableTypedData bytes) =>
+    LineArtSnapshot._read(_materialize(bytes), generated: true);
 
 List<RgbaTile> _readTiles(List<_WireTile> tiles) => [
   for (final tile in tiles)
@@ -589,6 +632,7 @@ final class _Worker {
   late LineArtParams _params;
   late int _k;
   int _previewComputations = 0;
+  bool _failNextExport = false;
 
   Object? run(_Request request) {
     final payload = request.payload;
@@ -629,6 +673,9 @@ final class _Worker {
         return _restore(payload as TransferableTypedData);
       case _Operation.debugCrash:
         throw StateError('Simulated worker failure.');
+      case _Operation.debugFailNextExport:
+        _failNextExport = true;
+        return null;
       default:
         return _runPaintRequest(request);
     }
@@ -713,7 +760,8 @@ final class _Worker {
     final payload = request.payload;
     switch (request.operation) {
       case _Operation.tiles:
-        final (:coordinates, :highlighted) = payload as _TileRequest;
+        final (:coordinates, :highlighted, :simulation) =
+            payload as _TileRequest;
         if (coordinates.any(
           (tile) =>
               !_inRange(tile.x, 0, (_width - 1) ~/ tileSize) ||
@@ -723,7 +771,11 @@ final class _Worker {
             'Tile coordinates outside the page.',
           );
         }
-        return _render(coordinates, highlighted: highlighted);
+        return _render(
+          coordinates,
+          highlighted: highlighted,
+          simulation: simulation,
+        );
       case _Operation.tilesChangedByHighlight:
         final (:before, :after) = payload as _HighlightChange;
         return <TileCoordinates>[
@@ -732,9 +784,9 @@ final class _Worker {
               tile,
         ];
       case _Operation.snapshot:
-        return _transfer(
-          LineArtSnapshot._encode(_gray!, _ink!, zones, _params, _k, paint),
-        );
+        return _snapshot(zones, paint);
+      case _Operation.exportPng:
+        return _exportPng(zones, paint, includeSnapshot: payload as bool);
       case _Operation.retainUndoHistory:
         paint.retainUndoHistory(payload as int);
         return null;
@@ -771,6 +823,38 @@ final class _Worker {
     }
   }
 
+  TransferableTypedData _snapshot(ZoneMap zones, PaintState paint) => _transfer(
+    LineArtSnapshot._encode(_gray!, _ink!, zones, _params, _k, paint),
+  );
+
+  _WireExport _exportPng(
+    ZoneMap zones,
+    PaintState paint, {
+    required bool includeSnapshot,
+  }) {
+    final revision = paint.revision;
+    try {
+      if (_failNextExport) {
+        _failNextExport = false;
+        throw StateError('Simulated PNG encoding failure.');
+      }
+      final png = encodeLineArtPng(
+        _width,
+        _height,
+        _page().tiles.map(
+          (tile) => renderTile(_gray!, zones, paint, tile.x, tile.y),
+        ),
+      );
+      return (
+        png: _transfer(png),
+        revision: revision,
+        snapshot: includeSnapshot ? _snapshot(zones, paint) : null,
+      );
+    } catch (error) {
+      throw LineArtEngineException('Could not export the page: $error');
+    }
+  }
+
   int? _tap(_Tap tap) {
     final zone = _zones!.zoneAt(tap.x, tap.y);
     return zone != null && _paint!.paintZone(zone, tap.color) ? zone : null;
@@ -784,6 +868,7 @@ final class _Worker {
   List<_WireTile> _render(
     Iterable<TileCoordinates> coordinates, {
     Set<int>? highlighted,
+    ColorVisionType? simulation,
   }) => [
     for (final (:x, :y) in coordinates)
       _wireTile(
@@ -794,6 +879,7 @@ final class _Worker {
           x,
           y,
           highlightedZones: highlighted,
+          simulation: simulation,
         ),
       ),
   ];

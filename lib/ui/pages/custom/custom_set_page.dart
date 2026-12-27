@@ -105,14 +105,12 @@ class _CustomSetPageState extends State<CustomSetPage> {
       for (final String code in set.codes)
         if (catalog.markers[code] case final CustomMarker m) m,
     ];
-    final int coloured = markers.where((CustomMarker m) => m.hasColor).length;
-    final int without = markers.length - coloured;
-    final List<CustomMarker> shown = _filter == _Filter.all
-        ? markers
-        : <CustomMarker>[
-            for (final CustomMarker m in markers)
-              if (!m.hasColor) m,
-          ];
+    final int coloured = markers.where((CustomMarker m) => m.isPigment).length;
+    final List<CustomMarker> without = <CustomMarker>[
+      for (final CustomMarker m in markers)
+        if (!m.blender && !m.hasColor) m,
+    ];
+    final List<CustomMarker> shown = _filter == _Filter.all ? markers : without;
     final String widestAll = _widest(
       (AppLocalizations t) => t.customSetFilterAll(8888),
     );
@@ -230,7 +228,7 @@ class _CustomSetPageState extends State<CustomSetPage> {
                         ),
                         InkSegment<_Filter>(
                           value: _Filter.noColour,
-                          label: l10n.customSetFilterNoColour(without),
+                          label: l10n.customSetFilterNoColour(without.length),
                           reserve: widestNone,
                         ),
                       ],
@@ -392,7 +390,7 @@ class _CustomSetPageState extends State<CustomSetPage> {
 enum _AddChoice { one, paste }
 
 /// One marker of a set: swatch (hatched without colour), code and name, and
-/// its hex or "No colour".
+/// its hex, "No colour" or "Colourless blender".
 class _MarkerRow extends StatelessWidget {
   const _MarkerRow({super.key, required this.marker, required this.onTap});
 
@@ -404,7 +402,11 @@ class _MarkerRow extends StatelessWidget {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
     final String? hex = marker.hex;
-    final String value = hex == null ? l10n.customNoColour : displayHex(hex);
+    final String value = marker.blender
+        ? l10n.customBlenderLabel
+        : hex == null
+        ? l10n.customNoColour
+        : displayHex(hex);
     return Semantics(
       button: true,
       label: <String>[
@@ -425,48 +427,54 @@ class _MarkerRow extends StatelessWidget {
               horizontal: InkSpacing.gutter,
               vertical: InkSpacing.s8,
             ),
-            child: Row(
-              children: <Widget>[
-                CustomSwatch(hex: hex),
-                const SizedBox(width: InkSpacing.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Tooltip(
-                        message: marker.code,
-                        child: Text(
-                          marker.code,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.code.copyWith(color: ink.fg),
-                        ),
-                      ),
-                      if (marker.name.isNotEmpty)
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) => Row(
+                children: <Widget>[
+                  CustomSwatch(hex: hex),
+                  const SizedBox(width: InkSpacing.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
                         Tooltip(
-                          message: marker.name,
+                          message: marker.code,
                           child: Text(
-                            marker.name,
+                            marker.code,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.secondary.copyWith(
-                              color: ink.fg,
-                            ),
+                            style: AppTypography.code.copyWith(color: ink.fg),
                           ),
                         ),
-                    ],
+                        if (marker.name.isNotEmpty)
+                          Tooltip(
+                            message: marker.name,
+                            child: Text(
+                              marker.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.secondary.copyWith(
+                                color: ink.fg,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: InkSpacing.s8),
-                Text(
-                  value,
-                  style:
-                      (hex == null
-                              ? AppTypography.secondary
-                              : AppTypography.data)
-                          .copyWith(color: ink.fg2),
-                ),
-              ],
+                  const SizedBox(width: InkSpacing.s8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      style:
+                          (marker.isPigment
+                                  ? AppTypography.data
+                                  : AppTypography.secondary)
+                              .copyWith(color: ink.fg2),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

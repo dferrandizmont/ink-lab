@@ -82,6 +82,37 @@ void main() {
   });
 
   group('WhiteBalanceFit', () {
+    test('bright coloured references are refused', () {
+      for (final hex in ['ffff8a', '8affff', 'ff8aff', '9e7db8']) {
+        expect(
+          rejectionFor(hex),
+          WhiteBalanceRejection.tooColourful,
+          reason: hex,
+        );
+      }
+    });
+
+    test('shaded references reach an achievable neutral near-white', () {
+      for (final (reference, expected) in [
+        ('8f8c88', 'fdfdfd'),
+        ('868a8d', 'fafafa'),
+        ('879098', 'fcfcfc'),
+        ('ebdcc8', 'ffffff'),
+        ('e6c8a0', 'ffffff'),
+      ]) {
+        final input = hexToColorInt(reference);
+        expect(
+          balanceFor(reference).apply(input),
+          hexToColorInt(expected),
+          reason: reference,
+        );
+      }
+      final balance = balanceFor('8f8c88');
+      expect(balance.gainR, closeTo(3.5853, 0.0001));
+      expect(balance.gainG, closeTo(3.7552, 0.0001));
+      expect(balance.gainB, 4);
+    });
+
     test('a dark point is refused as too dark', () {
       expect(rejectionFor('202020'), WhiteBalanceRejection.tooDark);
       expect(rejectionFor('000000'), WhiteBalanceRejection.tooDark);

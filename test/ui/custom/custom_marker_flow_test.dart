@@ -73,6 +73,35 @@ void main() {
   tearDown(tearDownCustom);
 
   group('a new marker', () {
+    testWidgets('a full second set rejects the whole editor save', (
+      tester,
+    ) async {
+      final full = [
+        for (var i = 0; i < customMaxMarkersPerSet; i++) seedMarker('Z$i'),
+      ];
+      final catalog = seedCatalog([
+        seedSet('sbox00001', 'Box', []),
+        seedSet('sother001', 'Other', full.map((m) => m.code).toList()),
+      ], full);
+      final h = await _open(tester, catalog: catalog);
+      await tester.enterText(find.byKey(_k('custom-code-field')), '0');
+      await tester.tap(find.byKey(_k('custom-sets-row')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_k('custom-pick-set-sother001')));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_k('custom-marker-save')));
+      await _settle(tester);
+      expect(find.text(l10n.importLimit(customMaxMarkers)), findsOneWidget);
+      expect(h.catalog.markers, catalog.markers);
+      expect(h.catalog.setById('sbox00001')!.codes, isEmpty);
+      expect(
+        h.scope.settings.settings.extraMarkerIds,
+        isNot(contains('custom:0')),
+      );
+    });
+
     testWidgets('a code and a name make a marker without colour that you own', (
       tester,
     ) async {
@@ -303,6 +332,38 @@ void main() {
   });
 
   group('an existing marker', () {
+    testWidgets('renaming into a deleted historical code asks before saving', (
+      tester,
+    ) async {
+      final h = await _open(tester, code: 'K2');
+      await h.scope.savedPalettes.save(
+        SavedPalette(
+          id: 'p1',
+          brandId: 'custom',
+          name: 'Mine',
+          baseCode: 'K1',
+          baseName: 'Used',
+          mode: PaletteMode.triad,
+          paletteSize: 1,
+          createdAtEpochMs: 1,
+          colorCodes: const ['K1'],
+        ),
+      );
+      await h.scope.customService.deleteMarkers({'K1'});
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_k('custom-code-field')), 'k1');
+      await tester.pump();
+      await tester.tap(find.byKey(_k('custom-marker-save')));
+      await _settle(tester);
+      expect(find.text(l10n.customCodeReused('K1')), findsOneWidget);
+      expect(h.catalog.markers, contains('K2'));
+      expect(h.catalog.markers, isNot(contains('K1')));
+      await tester.tap(find.byKey(_k('custom-create-anyway')));
+      await _settle(tester);
+      expect(h.catalog.markers['K1']?.hex, 'ccaa00');
+      expect(h.catalog.markers, isNot(contains('K2')));
+    });
+
     testWidgets('an unused code can be renamed', (tester) async {
       final CustomHarness h = await _open(tester, code: 'K2');
       expect(find.byKey(_k('custom-code-locked')), findsNothing);

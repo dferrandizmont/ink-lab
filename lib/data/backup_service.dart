@@ -20,6 +20,7 @@ import 'data_exceptions.dart';
 import 'idea_favorites_repository.dart';
 import 'marker_extras_repository.dart';
 import 'own_color_repository.dart';
+import 'restore_state.dart';
 import 'saved_palette_repository.dart';
 import 'wishlist_ownership_sync.dart';
 
@@ -88,6 +89,7 @@ final class BackupService {
     CustomMarkerRepository? customMarkers,
     this.customService,
     this.wishlistSync,
+    this.restoreState,
   }) : customMarkers = customMarkers ?? customService?.repository;
 
   /// The newest version this build writes and reads: 2 once anything refers
@@ -158,6 +160,7 @@ final class BackupService {
   /// Paused while a restore runs ([WishlistOwnershipSync.runSuppressed]), so
   /// the restored ownership never removes restored wishes.
   final WishlistOwnershipSync? wishlistSync;
+  final RestoreState? restoreState;
 
   /// Serialises the current state. Deterministic for a given state, so
   /// `export -> import -> export` is byte-identical.
@@ -410,17 +413,35 @@ final class BackupService {
   /// operations and with the wishlist sync paused (spec §5.7.5). A restore
   /// already running inside one runs [action] directly.
   Future<T> runRestore<T>(Future<T> Function() action) {
-    if (Zone.current[_restoreZone] == true) return action();
+    if (Zone.current[_restoreZone] is _RestoreAttempt) return action();
     final WishlistOwnershipSync? sync = wishlistSync;
-    Future<T> guarded() => runZoned(
-      () => sync == null ? action() : sync.runSuppressed(action),
-      zoneValues: <Object?, Object?>{_restoreZone: true},
-    );
+    Future<T> guarded() {
+      final attempt = _RestoreAttempt(restoreState);
+      return runZoned(
+        () => attempt.run(
+          () => sync == null ? action() : sync.runSuppressed(action),
+        ),
+        zoneValues: <Object?, Object?>{_restoreZone: attempt},
+      );
+    }
+
     final CustomMarkerService? service = customService;
     return service == null ? guarded() : service.exclusive(guarded);
   }
 
   static final Object _restoreZone = Object();
+
+  Future<void> beginRestoreWrites() async {
+    await (Zone.current[_restoreZone] as _RestoreAttempt?)?.begin();
+  }
+
+  bool get restoreRollbackIncomplete =>
+      (Zone.current[_restoreZone] as _RestoreAttempt?)?.rollbackComplete ==
+      false;
+
+  void restoreRollbackFailed() {
+    (Zone.current[_restoreZone] as _RestoreAttempt?)?.rollbackComplete = false;
+  }
 
   /// Restores the state from [source], replacing every section the document
   /// carries. Missing sections are left untouched; unknown fields are ignored.
@@ -1007,6 +1028,7 @@ final class BackupService {
       return write();
     }
 
+    await beginRestoreWrites();
     try {
       await _writeSections(document, acceptedPages, step);
     } catch (_) {
@@ -1014,7 +1036,7 @@ final class BackupService {
         try {
           await rollback();
         } catch (_) {
-          // Put back what can be; the failure itself is what is reported.
+          restoreRollbackFailed();
         }
       }
       rethrow;
@@ -1723,5 +1745,41 @@ List<T> _parseList<T>(
     rethrow;
   } catch (error) {
     throw BackupFormatException('could not read $field: $error', field: field);
+  }
+}
+
+// The outer restore owns the mark and both document and attachment rollback.
+final class _RestoreAttempt {
+  _RestoreAttempt(this.state);
+
+  final RestoreState? state;
+  bool _began = false;
+  bool _alreadyPending = false;
+  bool rollbackComplete = true;
+
+  Future<void> begin() async {
+    final storage = state;
+    if (_began || storage == null) return;
+    _alreadyPending = await storage.isPending();
+    await storage.start();
+    _began = true;
+  }
+
+  Future<T> run<T>(Future<T> Function() action) async {
+    final T result;
+    try {
+      result = await action();
+    } catch (_) {
+      if (_began && rollbackComplete && !_alreadyPending) {
+        try {
+          await state!.clear();
+        } catch (_) {
+          // A mark that could not be cleared will be shown on restart.
+        }
+      }
+      rethrow;
+    }
+    if (_began) await state!.clear();
+    return result;
   }
 }

@@ -9,6 +9,7 @@ import 'artwork_diary_storage.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 // The stored custom catalogue: every set and marker the person made
 // (docs/ideas/custom-markers.md §5.3). The operations that change it together
@@ -246,12 +247,14 @@ final class StoredCustomMarkerRepository implements CustomMarkerRepository {
     try {
       _damagedNotice = await _store.getBool(damagedNoticeKey) ?? false;
     } catch (_) {
+      if (_store.userDataRecovery != null) rethrow;
       _damagedNotice = false;
     }
     final Uint8List? bytes;
     try {
       bytes = await _storage.readBytes();
     } catch (error) {
+      if (_store.userDataRecovery != null) rethrow;
       _unreadable = DataStoreException(
         'could not read custom markers: $error',
         key: key,
@@ -275,18 +278,33 @@ final class StoredCustomMarkerRepository implements CustomMarkerRepository {
     final ({CustomCatalog catalog, bool repaired})? read =
         raw == null || raw.trim().isEmpty ? null : _read(raw);
     if (read == null) {
-      await _setAside(bytes);
+      final original = bytes;
+      final recovery = _store.userDataRecovery;
+      if (recovery == null) {
+        try {
+          await _setAside(bytes);
+        } catch (error) {
+          _blockReplacement(error);
+        }
+      } else {
+        await recovery.preserve(
+          UserData.customMarkers,
+          () => _setAside(original),
+          onFailure: () => _blockReplacement('copy failed'),
+        );
+      }
       _publish(CustomCatalog.empty);
       return;
     }
     _publish(read.catalog);
     if (read.repaired) {
-      try {
-        await _storage.write(_encode(_snapshot));
-      } catch (_) {
-        // Written again with the next change; the repair is redone at the
-        // next start until then.
-      }
+      await _store.afterStartupReads(() async {
+        try {
+          await _storage.write(_encode(_snapshot));
+        } catch (_) {
+          // The next load can repair the original again.
+        }
+      });
     }
   });
 
@@ -302,6 +320,8 @@ final class StoredCustomMarkerRepository implements CustomMarkerRepository {
     // Checked before anything waits or is written.
     final CustomCatalog catalog = CustomCatalog.fromJson(document);
     return _serial(() async {
+      final unreadable = _unreadable;
+      if (unreadable != null) throw unreadable;
       final CustomCatalog published = await _write(catalog);
       _unreadable = null;
       return published;
@@ -392,19 +412,39 @@ final class StoredCustomMarkerRepository implements CustomMarkerRepository {
   /// written, the live document is never written over: every [save] is
   /// refused until a load reads it.
   Future<void> _setAside(Uint8List bytes) async {
-    try {
-      final Uint8List? before = await _damaged.readBytes();
-      if (before == null || !_sameBytes(before, bytes)) {
-        await _store.setBool(damagedNoticeKey, true);
-        _damagedNotice = true;
-        await _damaged.writeBytes(bytes);
+    for (var index = 0; ; index++) {
+      final CustomCatalogStorage slot = switch (_damaged) {
+        final KeyValueCustomCatalogStorage storage when index != 0 =>
+          KeyValueCustomCatalogStorage(_store, '${storage.key}.$index'),
+        final FileCustomCatalogStorage storage when index != 0 =>
+          FileCustomCatalogStorage(
+            directory: storage._directory,
+            name: '${storage.name}.$index',
+          ),
+        _ when index == 0 => _damaged,
+        _ => throw StateError('No free custom-marker recovery slot'),
+      };
+      final before = await slot.readBytes();
+      if (before != null) {
+        if (_sameBytes(before, bytes)) return;
+        continue;
       }
-    } catch (error) {
-      _unreadable = DataStoreException(
-        'could not set aside unreadable custom markers: $error',
-        key: key,
-      );
+      await _store.setBool(damagedNoticeKey, true);
+      _damagedNotice = true;
+      if (_damaged case final FileCustomCatalogStorage storage) {
+        await keepRecoveryFile(await storage._path(), bytes);
+      } else {
+        await slot.writeBytes(bytes);
+      }
+      return;
     }
+  }
+
+  void _blockReplacement(Object error) {
+    _unreadable = DataStoreException(
+      'could not set aside unreadable custom markers: $error',
+      key: key,
+    );
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {

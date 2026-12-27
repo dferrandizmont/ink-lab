@@ -1,4 +1,5 @@
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'match_quality.dart';
 import 'models.dart';
 import 'own_colors.dart';
@@ -65,18 +66,15 @@ final class BrandEquivalentFinder {
   }) {
     // A copy, so a change of the caller's map cannot mix colours of two
     // revisions in the same answer.
-    final Map<String, String> own = Map<String, String>.unmodifiable(
-      ownColors,
-    );
+    final Map<String, String> own = Map<String, String>.unmodifiable(ownColors);
     final Map<String, List<_Entry>> byBrand = <String, List<_Entry>>{};
     int index = 0;
-    for (final MarkerColor color
-        in applyOwnColors(catalogue.toList(), own)) {
-      final LabColor? lab = _labOf(color);
+    for (final MarkerColor color in applyOwnColors(catalogue.toList(), own)) {
+      final LabColor? lab = isColourlessBlender(color) ? null : _labOf(color);
       if (lab != null) {
-        byBrand.putIfAbsent(color.brandId, () => <_Entry>[]).add(
-          _Entry(color, lab, index),
-        );
+        byBrand
+            .putIfAbsent(color.brandId, () => <_Entry>[])
+            .add(_Entry(color, lab, index));
       }
       index++;
     }
@@ -109,11 +107,12 @@ final class BrandEquivalentFinder {
     bool skipDried = false,
     Set<String> driedIds = const {},
   }) {
-    if (limit <= 0) return const <BrandEquivalentGroup>[];
-    final MarkerColor source = applyOwnColors(
-      <MarkerColor>[marker],
-      _ownColors,
-    ).single;
+    if (limit <= 0 || isColourlessBlender(marker)) {
+      return const <BrandEquivalentGroup>[];
+    }
+    final MarkerColor source = applyOwnColors(<MarkerColor>[
+      marker,
+    ], _ownColors).single;
     final LabColor? sourceLab = _labOf(source);
     if (sourceLab == null) return const <BrandEquivalentGroup>[];
     final List<BrandEquivalentGroup> groups = <BrandEquivalentGroup>[];

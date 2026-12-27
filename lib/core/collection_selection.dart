@@ -1,3 +1,4 @@
+import 'colourless_blender.dart';
 import 'models.dart';
 import 'natural_sort.dart';
 
@@ -75,10 +76,11 @@ List<MarkerColor> swatchCandidateColors({
 
 /// The colours the palette engines may use: the user's own markers.
 ///
-/// Only the markers the user owns are offered, and never the dried-out ones
-/// (see [ownedColors]). A collection that owns nothing of the brand offers
-/// nothing: there is no fallback to the whole range, so no screen can pretend
-/// that a marker the user does not have is theirs.
+/// Only the markers the user owns are offered, never the dried-out ones (see
+/// [ownedColors]) and never the colourless blender, which is no colour. A
+/// collection that owns nothing of the brand offers nothing: there is no
+/// fallback to the whole range, so no screen can pretend that a marker the
+/// user does not have is theirs.
 ///
 /// The whole range is still one click away, but only where the user asks for
 /// it explicitly and the control says so (see [brandRangeColors]).
@@ -245,12 +247,14 @@ List<MarkerColor> mixedCandidateColors({
   );
   if (cached != null) return cached;
 
-  List<MarkerColor> of(MarkerBrand b) => ownedColors(
-    colors: colors,
-    brand: b,
-    ownedSetIds: activeSetIds,
-    ownedMarkerCodes: ownedMarkerCodes,
-    driedColorIds: driedColorIds,
+  List<MarkerColor> of(MarkerBrand b) => _pigments(
+    ownedColors(
+      colors: colors,
+      brand: b,
+      ownedSetIds: activeSetIds,
+      ownedMarkerCodes: ownedMarkerCodes,
+      driedColorIds: driedColorIds,
+    ),
   );
   List<MarkerColor> computed;
   if (scope == BrandScope.mixedBrands) {
@@ -278,7 +282,8 @@ List<MarkerColor> mixedCandidateColors({
 
 /// The markers of the collection the palette producers work with, the
 /// dried-out ones included: what tells a collection whose markers all ran dry
-/// from one that owns nothing.
+/// from one that owns nothing. The colourless blender is left out, so a
+/// collection of blenders alone never counts as dried out.
 ///
 /// It follows [mixedCandidateColors]: with [BrandScope.singleBrand], or with
 /// "Mix my brands" left on while only one brand has a usable marker, it is
@@ -304,11 +309,13 @@ List<MarkerColor> ownedCandidateColors({
   );
   if (cached != null) return cached;
 
-  List<MarkerColor> of(MarkerBrand b) => ownedColors(
-    colors: colors,
-    brand: b,
-    ownedSetIds: activeSetIds,
-    ownedMarkerCodes: ownedMarkerCodes,
+  List<MarkerColor> of(MarkerBrand b) => _pigments(
+    ownedColors(
+      colors: colors,
+      brand: b,
+      ownedSetIds: activeSetIds,
+      ownedMarkerCodes: ownedMarkerCodes,
+    ),
   );
   List<MarkerColor> computed;
   if (scope == BrandScope.mixedBrands &&
@@ -338,7 +345,7 @@ List<MarkerColor> ownedCandidateColors({
   return computed;
 }
 
-/// The brands the user owns a usable (not dried) marker of, in
+/// The brands the user owns a usable (not dried, not the blender) colour of, in
 /// [MarkerBrand.values] order. Two or more make "Mix my brands" available.
 List<MarkerBrand> usableOwnedBrands({
   required List<MarkerColor> colors,
@@ -353,8 +360,14 @@ List<MarkerBrand> usableOwnedBrands({
       ownedSetIds: activeSetIds,
       ownedMarkerCodes: ownedMarkerCodes,
       driedColorIds: driedColorIds,
-    ).isNotEmpty)
+    ).any((MarkerColor c) => !isColourlessBlender(c)))
       b,
+];
+
+/// [colors] without the colourless blender.
+List<MarkerColor> _pigments(List<MarkerColor> colors) => <MarkerColor>[
+  for (final MarkerColor c in colors)
+    if (!isColourlessBlender(c)) c,
 ];
 
 /// Whether [colors] hold markers of more than one brand.

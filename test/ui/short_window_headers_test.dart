@@ -456,13 +456,14 @@ void main() {
       final Finder add = find.byKey(const ValueKey<String>('diary-add'));
       expect(add, findsOneWidget);
       expect(find.byKey(ArtworkDiaryView.viewKey), findsOneWidget);
+      final double header = _headerExtent(tester);
+      expect(_position(tester).maxScrollExtent, greaterThan(header));
+      await _scrollTo(tester, 100000);
+      // The oldest entry is the last row, built when it is reached.
       expect(
         find.byKey(const ValueKey<String>('diary-entry-e0')),
         findsOneWidget,
       );
-      final double header = _headerExtent(tester);
-      expect(_position(tester).maxScrollExtent, greaterThan(header));
-      await _scrollTo(tester, 100000);
       expect(_position(tester).pixels, greaterThan(header));
       expect(add, findsNothing);
       expect(find.byType(InkPageHeader), findsNothing);

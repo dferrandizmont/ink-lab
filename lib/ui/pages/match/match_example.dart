@@ -3,12 +3,15 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show ByteData, rootBundle;
 
+import '../../../core/collection_selection.dart';
 import '../../../core/color_utils.dart';
 import '../../../core/models.dart';
 import '../../../l10n/l10n.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/brand_label.dart';
 import '../../widgets/color_swatch_tile.dart';
+import 'match_result_tile.dart';
 import 'photo_sampling.dart';
 
 /// The bundled example photo of the empty Match tab (CC0, see
@@ -65,13 +68,19 @@ final class MatchExample {
 /// Tapping the preview does what the example button does; a `null` [onTap]
 /// disables it.
 class MatchExamplePreview extends StatelessWidget {
-  const MatchExamplePreview({super.key, required this.example, this.onTap});
+  const MatchExamplePreview({
+    super.key,
+    required this.example,
+    this.onTap,
+    this.showBrand = false,
+  });
 
   /// The photo and its match, or `null` while it is being read.
   final MatchExample? example;
 
   /// Loads the example into Match; `null` disables the preview.
   final VoidCallback? onTap;
+  final bool showBrand;
 
   /// Width over height of the box the photo is drawn in.
   static const double boxAspect = 2;
@@ -127,7 +136,7 @@ class MatchExamplePreview extends StatelessWidget {
           ),
         ),
         const SizedBox(height: InkSpacing.group),
-        _MarkerChip(match: shown?.match),
+        _MarkerChip(match: shown?.match, showBrand: showBrand),
       ],
     );
   }
@@ -180,11 +189,12 @@ class MatchExamplePreview extends StatelessWidget {
 
 /// The chip of the marker that matches the example: its swatch, code and name.
 class _MarkerChip extends StatelessWidget {
-  const _MarkerChip({required this.match});
+  const _MarkerChip({required this.match, required this.showBrand});
 
   static const int _nameMaxLines = 4;
 
   final ColorDistanceMatch? match;
+  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -199,45 +209,62 @@ class _MarkerChip extends StatelessWidget {
       maintainSize: true,
       maintainAnimation: true,
       maintainState: true,
-      child: Container(
-        key: const ValueKey<String>('match-example-chip'),
-        padding: const EdgeInsets.symmetric(
-          horizontal: InkSpacing.s10,
-          vertical: InkSpacing.s6,
-        ),
-        decoration: BoxDecoration(
-          color: ink.surface,
-          borderRadius: InkRadii.controlRadius,
-          border: Border.all(color: ink.line),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  color?.newCode ?? '0',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: codeStyle,
+      child: Semantics(
+        label: color == null
+            ? null
+            : '${markerCodeLabel(color, mixed: true, brandLabel: (brand) => brandLabel(context.l10n, brand))}, ${color.newName}',
+        excludeSemantics: true,
+        child: Container(
+          key: const ValueKey<String>('match-example-chip'),
+          padding: const EdgeInsets.symmetric(
+            horizontal: InkSpacing.s10,
+            vertical: InkSpacing.s6,
+          ),
+          decoration: BoxDecoration(
+            color: ink.surface,
+            borderRadius: InkRadii.controlRadius,
+            border: Border.all(color: ink.line),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    color?.newCode ?? '0',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: codeStyle,
+                  ),
+                  const SizedBox(width: InkSpacing.s8),
+                  SwatchBlock(
+                    hex: color?.hex ?? 'ffffff',
+                    size: InkGeometry.smallIcon,
+                    radius: InkRadii.xs,
+                  ),
+                ],
+              ),
+              if (showBrand)
+                // Its room is kept while the catalogue is being read.
+                Visibility(
+                  visible: color != null,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: MatchBrandLine(
+                    brandId: color?.brandId ?? MarkerBrand.ohuhuOahu.id,
+                  ),
                 ),
-                const SizedBox(width: InkSpacing.s8),
-                SwatchBlock(
-                  hex: color?.hex ?? 'ffffff',
-                  size: InkGeometry.smallIcon,
-                  radius: InkRadii.xs,
-                ),
-              ],
-            ),
-            Text(
-              color?.newName ?? 'M',
-              style: nameStyle,
-              maxLines: _nameMaxLines,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+              Text(
+                color?.newName ?? 'M',
+                style: nameStyle,
+                maxLines: _nameMaxLines,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/blending_chain.dart' show firstRealColour;
 import 'package:ink_lab/core/brand_equivalents.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/color_utils.dart';
@@ -120,7 +121,9 @@ void main() {
       '${brand.label}: owned markers, Match and the Palette base code',
       () async {
         final List<MarkerColor> colors = await repo.loadColors(brand);
-        final MarkerColor chosen = colors.first;
+        // Not the colourless blender some catalogues list first: Match and the
+        // other colour calculations leave it out.
+        final MarkerColor chosen = firstRealColour(colors)!;
         final List<MarkerColor> mine = ownedColors(
           colors: colors,
           brand: brand,
@@ -183,7 +186,7 @@ void main() {
     final BrandEquivalentsIndex index = await BrandEquivalentsIndex.load(repo);
     final List<MarkerColor> firsts = <MarkerColor>[
       for (final MarkerBrand brand in MarkerBrand.bundled)
-        (await repo.loadColors(brand)).first,
+        firstRealColour(await repo.loadColors(brand))!,
     ];
     final AppSettings settings = AppSettings(
       extraMarkerIds: <String>{for (final MarkerColor c in firsts) c.colorId},

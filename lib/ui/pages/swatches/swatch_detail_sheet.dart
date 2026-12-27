@@ -2,8 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/color_utils.dart';
-import '../../../core/match_quality.dart';
+import '../../../core/colourless_blender.dart';
 import '../../../core/models.dart';
 import '../../../data/marker_extras_repository.dart' show InkLevel;
 import '../../../l10n/l10n.dart';
@@ -18,60 +17,12 @@ import '../../widgets/ink_overflow_menu.dart';
 import '../../widgets/ink_sheet.dart';
 import 'blend_section.dart';
 import 'ink_level_section.dart';
+import 'swatch_detail_analysis.dart';
 import 'swatch_neighbours_section.dart';
 import 'swatch_photo_row.dart';
 
-/// A colour close to the one a [SwatchDetailSheet] describes.
-@immutable
-class SwatchAlternative {
-  const SwatchAlternative({required this.color, required this.deltaE});
-
-  final MarkerColor color;
-
-  /// Colour distance to the described colour (CIE76, from `core`).
-  final double deltaE;
-}
-
-/// The [SwatchAlternative]s closest to [color] among [pool], nearest first.
-///
-/// Distances come from the colour utilities of `core` (CIE76); colours whose
-/// hex cannot be parsed are skipped. Colours farther than [maxDeltaE] (the
-/// "No close match" distance by default) are not alternatives at all, so the
-/// list can be shorter than [limit] or empty.
-List<SwatchAlternative> closestAlternatives(
-  MarkerColor color,
-  Iterable<MarkerColor> pool, {
-  int limit = 3,
-  double maxDeltaE = MatchQuality.noCloseMatchThreshold,
-}) {
-  final LabColor origin;
-  try {
-    origin = hexToLab(color.hex);
-  } on FormatException {
-    return const <SwatchAlternative>[];
-  }
-  final List<SwatchAlternative> found = <SwatchAlternative>[];
-  for (final MarkerColor other in pool) {
-    if (other.colorId == color.colorId) continue;
-    try {
-      found.add(
-        SwatchAlternative(
-          color: other,
-          deltaE: deltaE76(origin, hexToLab(other.hex)),
-        ),
-      );
-    } on FormatException {
-      // A malformed catalogue entry is simply not offered.
-    }
-  }
-  found.sort(
-    (SwatchAlternative a, SwatchAlternative b) => a.deltaE.compareTo(b.deltaE),
-  );
-  return found
-      .where((SwatchAlternative a) => a.deltaE <= maxDeltaE)
-      .take(limit)
-      .toList();
-}
+export 'swatch_detail_analysis.dart'
+    show SwatchAlternative, closestAlternatives;
 
 /// Detail sheet content of a single swatch (spec §4 "Swatch detail sheet").
 ///
@@ -100,6 +51,7 @@ class SwatchDetailSheet extends StatefulWidget {
     required this.onToggleFavorite,
     this.onCopyHex,
     this.onAddToPalette,
+    this.otherBrandOnly = false,
     this.onBlendingChain,
     this.alternatives = const <SwatchAlternative>[],
     this.onSelectAlternative,
@@ -111,6 +63,8 @@ class SwatchDetailSheet extends StatefulWidget {
     this.onEditCustom,
     this.onDeleteCustom,
     this.onToggleWishlist,
+    this.onToggleOwnership,
+    this.inOwnedSet = false,
     this.onToggleDried,
     this.inkLevel = InkLevel.full,
     this.onInkLevelChanged,
@@ -120,6 +74,7 @@ class SwatchDetailSheet extends StatefulWidget {
     this.hasPhoto = false,
     this.onSwatchPhoto,
     this.ownedMarkers,
+    this.analysis,
     this.blendCatalogue = const <MarkerColor>[],
     this.onSelectNeighbour,
     this.wished = false,
@@ -127,7 +82,6 @@ class SwatchDetailSheet extends StatefulWidget {
     this.owned = false,
     this.brandEquivalents,
     this.brandLabel,
-    this.showPaletteActions = true,
     this.scrollController,
     this.sheetController,
     this.menuItems,
@@ -145,8 +99,13 @@ class SwatchDetailSheet extends StatefulWidget {
   /// Called when the user asks for the hexadecimal value to be copied.
   final VoidCallback? onCopyHex;
 
-  /// Called when the user adds the colour to a palette.
+  /// Called when the user adds the colour to a palette. Without it an owned
+  /// marker shows that action disabled.
   final VoidCallback? onAddToPalette;
+
+  /// Whether palettes leave this marker out for its brand (another one than
+  /// the chosen brand, with the brands not mixed): the sheet says why.
+  final bool otherBrandOnly;
 
   /// Called when the user asks for a blending chain around the colour. Without
   /// it the action is not shown.
@@ -192,6 +151,12 @@ class SwatchDetailSheet extends StatefulWidget {
   /// Without it the wishlist is not offered.
   final VoidCallback? onToggleWishlist;
 
+  /// Adds or removes a bundled marker as a loose marker.
+  final VoidCallback? onToggleOwnership;
+
+  /// Whether a retail set already supplies the marker.
+  final bool inOwnedSet;
+
   /// Called when the user marks the marker as dried out, or as usable again.
   final VoidCallback? onToggleDried;
 
@@ -225,6 +190,9 @@ class SwatchDetailSheet extends StatefulWidget {
   /// measure again when it is another one.
   final Future<List<MarkerColor>>? ownedMarkers;
 
+  /// Cached recommendations for the marker and collection on screen.
+  final SwatchMarkerAnalysis? analysis;
+
   /// The range the user could buy from, to fill a gap in "Blend with…".
   final List<MarkerColor> blendCatalogue;
 
@@ -249,11 +217,6 @@ class SwatchDetailSheet extends StatefulWidget {
   /// sheet describes a marker of a brand other than the one the app works
   /// with, where a code alone would be ambiguous.
   final String? brandLabel;
-
-  /// Whether "Add to palette" and the blending chain are offered. A marker of
-  /// a brand other than the active one cannot go into a palette, which only
-  /// holds the markers of the brand chosen in Settings.
-  final bool showPaletteActions;
 
   /// The scroll controller of the sheet's content. The sheet uses it to go
   /// back to the top when the user picks another marker.
@@ -306,6 +269,15 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
   /// Whether the entries of the "⋯" menu have already been published.
   bool _menuPublished = false;
 
+  /// Whether the marker can be the base of a palette now.
+  bool get _paletteEligible =>
+      widget.onAddToPalette != null && !isColourlessBlender(widget.color);
+
+  /// A marker the user owns and that has ink always shows the palette action
+  /// (disabled when it cannot be used); the wishlist is then in the menu.
+  bool get _palettePrimary =>
+      _paletteEligible || (widget.owned && !widget.dried);
+
   @override
   void didUpdateWidget(SwatchDetailSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -353,19 +325,35 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
           icon: InkIcons.copy,
           onSelected: widget.onCopyHex!,
         ),
-      if (widget.showPaletteActions && widget.onBlendingChain != null)
+      if (_paletteEligible && widget.onBlendingChain != null)
         InkMenuItem(
           key: const ValueKey<String>('swatch-blending-chain'),
           label: l10n.swatchesBlendingChain,
           icon: InkIcons.arrowRight,
           onSelected: widget.onBlendingChain!,
         ),
-      if (widget.showPaletteActions && widget.onToggleWishlist != null)
+      if (_palettePrimary && widget.onToggleWishlist != null)
         InkMenuItem(
           key: const ValueKey<String>('swatch-menu-wishlist'),
           label: widget.wished ? l10n.wishlistRemove : l10n.wishlistAdd,
           icon: widget.wished ? InkIcons.check : InkIcons.bookmark,
           onSelected: widget.onToggleWishlist!,
+        ),
+      if (!widget.isCustom && widget.onToggleOwnership != null)
+        InkMenuItem(
+          key: const ValueKey<String>('swatch-menu-ownership'),
+          label: widget.inOwnedSet
+              ? l10n.collectionInYourSets
+              : widget.owned
+              ? l10n.swatchesRemoveOwnedMarker
+              : l10n.swatchesOwnMarker,
+          icon: widget.inOwnedSet
+              ? InkIcons.check
+              : widget.owned
+              ? InkIcons.minus
+              : InkIcons.plus,
+          enabled: !widget.inOwnedSet,
+          onSelected: widget.onToggleOwnership!,
         ),
       if ((widget.owned || widget.dried) && widget.onToggleDried != null)
         InkMenuItem(
@@ -544,37 +532,82 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
               ),
             ),
           );
-    if (status.isEmpty) return tappable;
+    final AppLocalizations l10n = context.l10n;
+    final String allStatuses = <String>[
+      l10n.commonOwned,
+      l10n.commonDried,
+      l10n.swatchesStatusWished,
+    ].join(' · ');
     return Row(
       key: const ValueKey<String>('swatch-hex-line'),
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         tappable,
-        Text(' · ', style: style),
-        Expanded(child: Text(status, style: style)),
+        IndexedStack(
+          index: status.isEmpty ? null : 0,
+          children: <Widget>[Text(' · ', style: style)],
+        ),
+        Expanded(
+          child: IndexedStack(
+            alignment: AlignmentDirectional.centerStart,
+            children: <Widget>[
+              Text(status, style: style),
+              Text(allStatuses, style: style),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  /// The one primary action of the sheet: "Add to palette" for a marker of
-  /// the active brand, the wishlist for a marker of another one.
+  /// The Palette or wishlist action, sized to fit all three labels.
   Widget _buildPrimaryAction(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
-    if (!widget.showPaletteActions) {
-      return InkButton(
-        key: const ValueKey<String>('swatch-primary'),
-        label: widget.wished ? l10n.wishlistRemove : l10n.wishlistAdd,
-        icon: widget.wished ? InkIcons.check : InkIcons.bookmark,
-        expand: true,
-        onPressed: widget.onToggleWishlist,
-      );
-    }
-    return InkButton(
-      key: const ValueKey<String>('swatch-primary'),
-      label: l10n.swatchesAddToPalette,
-      icon: InkIcons.plus,
-      expand: true,
-      onPressed: widget.onAddToPalette,
+    final List<(String, InkIcons)> actions = <(String, InkIcons)>[
+      (l10n.swatchesAddToPalette, InkIcons.columns),
+      (l10n.wishlistAdd, InkIcons.bookmark),
+      (l10n.wishlistRemove, InkIcons.check),
+    ];
+    final (String label, InkIcons icon) =
+        actions[_palettePrimary
+            ? 0
+            : widget.wished
+            ? 2
+            : 1];
+    return Stack(
+      children: <Widget>[
+        IndexedStack(
+          index: null,
+          children: <Widget>[
+            for (final (String label, InkIcons icon) in actions)
+              InkButton(
+                label: label,
+                icon: icon,
+                expand: true,
+                maxLines: null,
+                onPressed: null,
+              ),
+          ],
+        ),
+        Positioned.fill(
+          child: InkButton(
+            key: const ValueKey<String>('swatch-primary'),
+            // Taking a marker off the wishlist is not a call to action.
+            variant: !_palettePrimary && widget.wished
+                ? InkButtonVariant.secondary
+                : InkButtonVariant.primary,
+            label: label,
+            icon: icon,
+            expand: true,
+            maxLines: null,
+            onPressed: !_palettePrimary
+                ? widget.onToggleWishlist
+                : _paletteEligible
+                ? widget.onAddToPalette
+                : null,
+          ),
+        ),
+      ],
     );
   }
 
@@ -838,6 +871,7 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
     final MarkerColor color = widget.color;
+    final bool pigment = !isColourlessBlender(color);
     final bool hasOldName = color.oldName != color.newName;
     final List<(String, String)> definitions = <(String, String)>[
       if (widget.brandLabel != null)
@@ -878,7 +912,9 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
         ],
         const SizedBox(height: InkSpacing.s12),
         _buildPrimaryAction(context),
-        if (!widget.showPaletteActions) ...<Widget>[
+        if (widget.otherBrandOnly &&
+            _palettePrimary &&
+            !_paletteEligible) ...<Widget>[
           const SizedBox(height: InkSpacing.group),
           Text(
             l10n.swatchesOtherBrandsPaletteNote,
@@ -890,8 +926,10 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
           const SizedBox(height: InkSpacing.group),
           _buildMyColourRow(context),
         ],
-        const SizedBox(height: InkSpacing.group),
-        _buildAlternatives(context),
+        if (pigment) ...<Widget>[
+          const SizedBox(height: InkSpacing.group),
+          _buildAlternatives(context),
+        ],
         // The ink of a marker the user has; for one they do not have, how
         // many near-duplicates they own already.
         if (widget.onInkLevelChanged != null &&
@@ -903,11 +941,14 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
             note: widget.refillNote,
             onEditNote: widget.onEditRefillNote,
           ),
-        ] else if (!widget.owned && widget.ownedMarkers != null) ...<Widget>[
+        ] else if (pigment &&
+            !widget.owned &&
+            widget.ownedMarkers != null) ...<Widget>[
           const SizedBox(height: InkSpacing.block),
           NearDuplicatesSection(
             marker: color,
             owned: widget.ownedMarkers!,
+            analysis: widget.analysis,
             onSelect: _selectNeighbour,
           ),
         ],
@@ -921,11 +962,12 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
             onTap: widget.onSwatchPhoto,
           ),
         ],
-        if (widget.ownedMarkers != null) ...<Widget>[
+        if (pigment && widget.ownedMarkers != null) ...<Widget>[
           const SizedBox(height: InkSpacing.s24),
           ShadowLightSection(
             marker: color,
             owned: widget.ownedMarkers!,
+            analysis: widget.analysis,
             onSelect: _selectNeighbour,
           ),
           const SizedBox(height: InkSpacing.block),
@@ -936,7 +978,7 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
             onSelect: _selectNeighbour,
           ),
         ],
-        if (widget.brandEquivalents != null) ...<Widget>[
+        if (pigment && widget.brandEquivalents != null) ...<Widget>[
           const SizedBox(height: InkSpacing.s24),
           widget.brandEquivalents!,
         ],

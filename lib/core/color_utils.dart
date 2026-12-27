@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'collection_utils.dart';
+import 'colourless_blender.dart';
 import 'model/marker_color.dart';
 
 final class RgbColor {
@@ -29,6 +30,9 @@ final class ColorDistanceMatch {
   final double deltaE;
 }
 
+final RegExp _shorthandHex = RegExp(r'^[0-9a-fA-F]{3}$');
+final RegExp _fullHex = RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$');
+
 /// RGB shorthand, RRGGBB and AARRGGBB, with optional '#' or '0x'.
 int hexToColorInt(String hex) {
   var value = hex.startsWith('#')
@@ -36,10 +40,10 @@ int hexToColorInt(String hex) {
       : hex.toLowerCase().startsWith('0x')
       ? hex.substring(2)
       : hex;
-  if (RegExp(r'^[0-9a-fA-F]{3}$').hasMatch(value)) {
+  if (_shorthandHex.hasMatch(value)) {
     value = value.split('').map((digit) => '$digit$digit').join();
   }
-  if (!RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(value)) {
+  if (!_fullHex.hasMatch(value)) {
     throw FormatException('Invalid hex color', hex);
   }
   final parsed = int.parse(value, radix: 16);
@@ -214,6 +218,7 @@ List<ColorDistanceMatch> findClosestMarkerMatches(
   final sample = colorIntToLab(sampleColorInt);
   final matches = <ColorDistanceMatch>[];
   for (final candidate in candidates) {
+    if (isColourlessBlender(candidate)) continue;
     try {
       matches.add(
         ColorDistanceMatch(
@@ -229,4 +234,59 @@ List<ColorDistanceMatch> findClosestMarkerMatches(
     matches,
     (match) => match.deltaE,
   ).take(math.max(1, limit)).toList();
+}
+
+/// The Lab coordinates of a Match catalogue, in its whole-range order.
+final class MarkerMatchIndex {
+  MarkerMatchIndex(Iterable<MarkerColor> range) {
+    for (final MarkerColor color in range) {
+      if (isColourlessBlender(color)) continue;
+      try {
+        _range.add((color: color, id: color.colorId, lab: hexToLab(color.hex)));
+      } on FormatException {
+        // The regular matcher skips malformed colours too.
+      }
+    }
+  }
+
+  final List<({MarkerColor color, String id, LabColor lab})> _range = [];
+
+  /// Finds the closest eligible markers and the best of the whole range in
+  /// one pass. [owned] selects the eligible markers, or is null
+  /// when all usable markers are eligible. Owned markers keep the order of
+  /// the catalogue, including ties.
+  ({List<ColorDistanceMatch> matches, ColorDistanceMatch? rangeBest}) rank(
+    int sampleColor,
+    Set<MarkerColor>? owned,
+    Set<String> dried, {
+    int limit = 6,
+  }) {
+    final LabColor sample = colorIntToLab(sampleColor);
+    final int count = math.max(1, limit);
+    final List<ColorDistanceMatch> best = <ColorDistanceMatch>[];
+    MarkerColor? rangeBest;
+    double rangeDistance = double.infinity;
+    for (final (:color, :id, :lab) in _range) {
+      if (dried.contains(id)) continue;
+      final double distance = deltaE76(sample, lab);
+      if (distance < rangeDistance) {
+        rangeBest = color;
+        rangeDistance = distance;
+      }
+      if (owned != null && !owned.contains(color)) continue;
+      int slot = best.length;
+      while (slot > 0 && distance < best[slot - 1].deltaE) {
+        slot--;
+      }
+      if (slot == count) continue;
+      if (best.length == count) best.removeLast();
+      best.insert(slot, ColorDistanceMatch(color: color, deltaE: distance));
+    }
+    return (
+      matches: best,
+      rangeBest: rangeBest == null
+          ? null
+          : ColorDistanceMatch(color: rangeBest, deltaE: rangeDistance),
+    );
+  }
 }

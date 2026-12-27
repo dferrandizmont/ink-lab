@@ -9,6 +9,7 @@ import '../../icons/ink_icons.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/palette_strip.dart';
+import 'artwork_photo_provider.dart';
 
 /// The saved palette with [id], looked for in every brand, or `null` when it
 /// was deleted since the entry linked to it.
@@ -178,7 +179,7 @@ class DiaryPaletteStrip extends StatelessWidget {
 
 /// One photo of the diary, read from the private folder and drawn square.
 /// A photo whose file is missing draws nothing.
-class ArtworkPhoto extends StatefulWidget {
+class ArtworkPhoto extends StatelessWidget {
   const ArtworkPhoto({
     super.key,
     required this.name,
@@ -190,50 +191,22 @@ class ArtworkPhoto extends StatefulWidget {
   final String name;
   final double size;
 
-  /// Called with the bytes once they are read.
-  final void Function(Uint8List bytes)? onTap;
-
-  @override
-  State<ArtworkPhoto> createState() => _ArtworkPhotoState();
-}
-
-class _ArtworkPhotoState extends State<ArtworkPhoto> {
-  AppScope? _scope;
-  Future<Uint8List?>? _bytes;
-  String? _name;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final AppScope scope = AppScope.of(context);
-    if (identical(scope, _scope) && widget.name == _name) return;
-    _scope = scope;
-    _name = widget.name;
-    _bytes = scope.artworkDiary.photoBytes(widget.name);
-  }
-
-  @override
-  void didUpdateWidget(ArtworkPhoto oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name) {
-      _name = widget.name;
-      _bytes = _scope!.artworkDiary.photoBytes(widget.name);
-    }
-  }
+  /// Called when a resolved thumbnail is tapped.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final InkColors ink = InkColors.of(context);
-    return FutureBuilder<Uint8List?>(
-      future: _bytes,
-      builder: (BuildContext context, AsyncSnapshot<Uint8List?> snapshot) {
-        final Uint8List? bytes = snapshot.data;
-        if (snapshot.connectionState == ConnectionState.done && bytes == null) {
-          return const SizedBox.shrink();
-        }
+    final diary = AppScope.of(context).artworkDiary;
+    return StoredArtworkPhoto(
+      store: diary.photoStore,
+      name: name,
+      readBytes: diary.photoBytes,
+      builder: (context, image, loading) {
+        if (image == null && !loading) return const SizedBox.shrink();
+        final ink = InkColors.of(context);
         return SizedBox.square(
-          dimension: widget.size,
-          child: bytes == null
+          dimension: size,
+          child: image == null
               ? DecoratedBox(
                   decoration: BoxDecoration(
                     color: ink.surface,
@@ -241,13 +214,7 @@ class _ArtworkPhotoState extends State<ArtworkPhoto> {
                     border: Border.all(color: ink.line),
                   ),
                 )
-              : DiaryPhotoImage(
-                  bytes: bytes,
-                  size: widget.size,
-                  onTap: widget.onTap == null
-                      ? null
-                      : () => widget.onTap!(bytes),
-                ),
+              : _PhotoThumbnail(image: image, size: size, onTap: onTap),
         );
       },
     );
@@ -270,6 +237,31 @@ class DiaryPhotoImage extends StatelessWidget {
   final String? semanticLabel;
 
   @override
+  Widget build(BuildContext context) => _PhotoThumbnail(
+    image: MemoryImage(bytes),
+    size: size,
+    onTap: onTap,
+    semanticLabel: semanticLabel,
+    gaplessPlayback: true,
+  );
+}
+
+class _PhotoThumbnail extends StatelessWidget {
+  const _PhotoThumbnail({
+    required this.image,
+    required this.size,
+    this.onTap,
+    this.semanticLabel,
+    this.gaplessPlayback = false,
+  });
+
+  final ImageProvider image;
+  final double size;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
+  final bool gaplessPlayback;
+
+  @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final double pixels = MediaQuery.devicePixelRatioOf(context) * size;
@@ -287,13 +279,12 @@ class DiaryPhotoImage extends StatelessWidget {
           borderRadius: InkRadii.controlRadius,
           child: InkWell(
             onTap: onTap,
-            child: Image.memory(
-              bytes,
+            child: Image(
+              image: ResizeImage.resizeIfNeeded(pixels.ceil(), null, image),
               width: size,
               height: size,
               fit: BoxFit.cover,
-              cacheWidth: pixels.ceil(),
-              gaplessPlayback: true,
+              gaplessPlayback: gaplessPlayback,
               errorBuilder: (BuildContext context, Object error, _) => Center(
                 child: InkIcon(
                   InkIcons.image,

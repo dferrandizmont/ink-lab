@@ -97,13 +97,14 @@ Future<AppScope> pumpTools(
   ArtworkDiaryRepository? artworkDiary,
   BlendRecipeRepository? blendRecipes,
   double height = 900,
+  MarkerRepository? markers,
   Future<void> Function(AppScope scope)? setup,
 }) async {
   tester.view.physicalSize = Size(env.width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final AppScope scope = AppScope.inMemory(
-    markers: diskMarkers(),
+    markers: markers ?? diskMarkers(),
     settingsState: settingsState ?? mixOffSettings(),
     artworkDiary: artworkDiary,
     blendRecipes: blendRecipes,

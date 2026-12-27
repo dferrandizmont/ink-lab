@@ -203,6 +203,7 @@ class InkDetailPane extends StatelessWidget {
     required this.child,
     this.onClose,
     this.actions = const <Widget>[],
+    this.opaqueActions = false,
     this.closeTooltip,
   });
 
@@ -215,6 +216,9 @@ class InkDetailPane extends StatelessWidget {
 
   /// Icon buttons painted to the left of the close button.
   final List<Widget> actions;
+
+  /// Paints the pane surface behind the controls over scrolling content.
+  final bool opaqueActions;
 
   /// Tooltip of the close button; defaults to the localised "Close".
   final String? closeTooltip;
@@ -245,21 +249,24 @@ class InkDetailPane extends StatelessWidget {
           PositionedDirectional(
             top: InkSpacing.s10,
             end: InkSpacing.s8,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (final Widget action in actions) ...<Widget>[
-                  action,
-                  const SizedBox(width: InkSpacing.s4),
+            child: Container(
+              color: opaqueActions ? ink.raised : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final Widget action in actions) ...<Widget>[
+                    action,
+                    const SizedBox(width: InkSpacing.s4),
+                  ],
+                  if (onClose != null)
+                    InkIconButton(
+                      key: const ValueKey<String>('detail-pane-close'),
+                      icon: InkIcons.x,
+                      tooltip: closeTooltip ?? context.l10n.commonClose,
+                      onPressed: onClose,
+                    ),
                 ],
-                if (onClose != null)
-                  InkIconButton(
-                    key: const ValueKey<String>('detail-pane-close'),
-                    icon: InkIcons.x,
-                    tooltip: closeTooltip ?? context.l10n.commonClose,
-                    onPressed: onClose,
-                  ),
-              ],
+              ),
             ),
           ),
         ],

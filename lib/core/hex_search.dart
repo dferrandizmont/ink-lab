@@ -1,5 +1,6 @@
 import 'color_utils.dart';
 import 'collection_utils.dart';
+import 'colourless_blender.dart';
 import 'model/marker_color.dart';
 
 // Searching the swatches "by code, name or hex": a search text that is a
@@ -42,8 +43,8 @@ int? hexSearchColor(String query, Iterable<MarkerColor> markers) {
 }
 
 /// The [limit] markers of [markers] closest to [colorInt], the closest first,
-/// by OKLab distance. Markers whose colour is malformed are left out; markers
-/// at the same distance keep their order.
+/// by OKLab distance. The colourless blender and markers whose colour is
+/// malformed are left out; markers at the same distance keep their order.
 List<MarkerColor> nearestMarkers(
   int colorInt,
   Iterable<MarkerColor> markers, {
@@ -52,6 +53,7 @@ List<MarkerColor> nearestMarkers(
   final OklabColor target = rgbToOklab(colorIntToRgb(colorInt));
   final List<(MarkerColor, double)> measured = <(MarkerColor, double)>[];
   for (final MarkerColor marker in markers) {
+    if (isColourlessBlender(marker)) continue;
     try {
       measured.add((marker, deltaEOklab(target, hexToOklab(marker.hex))));
     } on FormatException {

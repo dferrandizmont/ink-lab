@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/color_vision.dart';
+import '../../../core/line_art/tile_color_vision.dart';
 
 /// How the painted page is looked at: as it is, in greys (the value view) or
 /// as a dichromat sees it. Both are explicit switches the user turns on; the
@@ -47,16 +48,7 @@ final class PageTryView {
 Uint8List applyPageTryView(Uint8List rgba, PageTryView view) {
   final ColorVisionType? type = view.simulation;
   if (type == null) return rgba;
-  final Uint8List out = Uint8List(rgba.length);
-  final Map<int, int> seen = <int, int>{};
-  for (var i = 0; i < rgba.length; i += 4) {
-    final int source =
-        0xff000000 | rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2];
-    final int result = seen[source] ??= ColorVision.simulateInt(source, type);
-    out[i] = result >> 16 & 255;
-    out[i + 1] = result >> 8 & 255;
-    out[i + 2] = result & 255;
-    out[i + 3] = rgba[i + 3];
-  }
+  final out = Uint8List.fromList(rgba);
+  simulateTileRgba(out, type);
   return out;
 }

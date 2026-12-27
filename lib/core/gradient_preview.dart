@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'blend_chart.dart' show BlendChartRules, blendHueDetour;
 import 'blending_chain.dart';
 import 'color_utils.dart';
 import 'model/marker_color.dart';
@@ -82,8 +83,8 @@ final class GradientPreview {
   /// The owned markers between the two, in order from [from] to [to].
   final List<GradientPick> picks;
 
-  /// How many markers in between the path asks for: 0 when the two are close
-  /// enough to blend straight into each other.
+  /// How many intermediate markers the path calls for. A short path can
+  /// still use one to smooth a large chroma jump.
   final int slots;
 
   /// The closest marker the user does not own to the biggest gap, or `null`
@@ -96,7 +97,7 @@ final class GradientPreview {
   /// How far [missing] is from its point of the path.
   final double? missingOffPath;
 
-  /// Whether the two markers are close enough to need nothing in between.
+  /// Whether the preview suggests blending the two markers directly.
   bool get isDirect => slots == 0;
 }
 
@@ -146,12 +147,14 @@ GradientPreview buildGradientPreview(
     (distance / BlendingRules.idealStep).round() - 1,
   );
   if (slots < 1) {
+    final midpoint = _directIntermediate(a, b, distance, owned, from, to);
     return GradientPreview(
       from: from,
       to: to,
       distance: distance,
       stops: stops,
-      picks: const <GradientPick>[],
+      picks: midpoint == null ? const <GradientPick>[] : [midpoint],
+      slots: midpoint == null ? 0 : 1,
     );
   }
 
@@ -224,6 +227,47 @@ GradientPreview buildGradientPreview(
   );
 }
 
+GradientPick? _directIntermediate(
+  OklabColor a,
+  OklabColor b,
+  double distance,
+  Iterable<MarkerColor> owned,
+  MarkerColor from,
+  MarkerColor to,
+) {
+  final ca = _chroma(a), cb = _chroma(b);
+  final low = math.min(ca, cb), high = math.max(ca, cb);
+  if (high - low <= BlendingRules.maxChromaStep) return null;
+  final ha = _hue(a), hb = _hue(b);
+  const t = 0.5;
+  final best = _closest(
+    _candidates(owned, from, to),
+    _mix(a, b, t),
+    const <String>{},
+    eligible: (c, offPath) {
+      final chroma = _chroma(c.lab);
+      if (offPath > GradientRules.maxOffPath ||
+          chroma <= low ||
+          chroma >= high ||
+          deltaEOklab(a, c.lab) >= distance ||
+          deltaEOklab(c.lab, b) >= distance) {
+        return false;
+      }
+      return chroma < BlendingRules.neutralChroma ||
+          low < BlendingRules.hueNoiseChroma ||
+          blendHueDetour(ha, _hue(c.lab), hb) <= BlendChartRules.maxHueDetour;
+    },
+  );
+  return best == null
+      ? null
+      : GradientPick(t: t, color: best.color, offPath: best.offPath);
+}
+
+double _chroma(OklabColor lab) => math.sqrt(lab.a * lab.a + lab.b * lab.b);
+
+double _hue(OklabColor lab) =>
+    (math.atan2(lab.b, lab.a) * 180 / math.pi + 360) % 360;
+
 final class _Candidate {
   _Candidate(this.color, this.lab);
 
@@ -261,13 +305,15 @@ List<_Candidate> _candidates(
 _Candidate? _closest(
   List<_Candidate> pool,
   OklabColor point,
-  Set<String> used,
-) {
+  Set<String> used, {
+  bool Function(_Candidate, double)? eligible,
+}) {
   _Candidate? best;
   double bestDistance = double.infinity;
   for (final _Candidate c in pool) {
     if (used.contains(c.color.colorId)) continue;
     final double d = deltaEOklab(point, c.lab);
+    if (eligible != null && !eligible(c, d)) continue;
     final bool better =
         d < bestDistance - 1e-9 ||
         (best != null &&

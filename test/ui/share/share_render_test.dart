@@ -235,6 +235,33 @@ void main() {
   });
 
   group('swatch chart images', () {
+    testWidgets('a cancelled chart never starts painting or calls onReady', (
+      WidgetTester tester,
+    ) async {
+      final FakeShareSink sink = FakeShareSink();
+      int painted = 0;
+      bool ready = false;
+      await tester.runAsync(
+        () => shareSwatchChart(
+          sink,
+          SwatchChartSpec(
+            brand: 'Copic',
+            title: 'Swatch chart',
+            pageLabel: (int n, int count) {
+              painted++;
+              return '$n/$count';
+            },
+            markers: _spec(40).markers,
+          ),
+          wanted: () => false,
+          onReady: () => ready = true,
+        ),
+      );
+      expect(painted, 0);
+      expect(ready, isFalse);
+      expect(sink.shared, isEmpty);
+    });
+
     testWidgets('every page is A4 at 300 dpi', (WidgetTester tester) async {
       final List<Uint8List> pages = (await tester.runAsync(
         () => renderSwatchChart(_spec(40)),

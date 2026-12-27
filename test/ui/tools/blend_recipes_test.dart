@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ import 'package:ink_lab/ui/widgets/empty_state.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 
 import '../../support/l10n.dart';
+import '../../support/temporary_photo_read.dart';
 import '../match/match_test_support.dart' show FakeImagePickerService, tinyPng;
 import 'tools_test_support.dart';
 
@@ -64,6 +67,26 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('BlendRecipesPage (the list)', () {
+    testWidgets('builds recipe rows on demand in list order', (tester) async {
+      await pumpTools(
+        tester,
+        const BlendRecipesPage(),
+        setup: (scope) => scope.blendRecipes.restore([
+          for (var index = 0; index < 30; index++)
+            recipe(id: '$index', markers: const [], updated: 5000 - index),
+        ]),
+      );
+      final list = tester.widget<ListView>(
+        find.byKey(BlendRecipesPage.pageKey),
+      );
+      expect(list.childrenDelegate, isA<SliverChildBuilderDelegate>());
+      expect(key('recipe-card-0'), findsOneWidget);
+      expect(key('recipe-card-29'), findsNothing);
+      await tester.scrollUntilVisible(key('recipe-card-29'), 300);
+      expect(key('recipe-card-29'), findsOneWidget);
+      expect(key('recipe-card-0'), findsNothing);
+    });
+
     testWidgets('with no recipe it says so and offers a new one', (
       WidgetTester tester,
     ) async {
@@ -112,6 +135,137 @@ void main() {
   });
 
   group('BlendRecipePage (the form)', () {
+    testWidgets(
+      'a failed recipe photo read keeps the reference and blocks saving until retry',
+      (tester) async {
+        final photos = TemporaryPhotoRead()
+          ..photos.put('original.jpg', tinyPng);
+        final recipes = StoredBlendRecipeRepository(
+          storage: InMemoryArtworkDiaryStorage(),
+          photos: photos,
+        );
+        final original = recipe(photo: 'original.jpg');
+        await recipes.save(original);
+        await pumpTools(
+          tester,
+          const BlendRecipesPage(),
+          blendRecipes: recipes,
+        );
+        await tester.tap(key('recipe-card-r1'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<InkButton>(key('recipe-save')).onPressed, isNull);
+        expect(recipes.recipes.single.photo, 'original.jpg');
+        await tester.ensureVisible(find.text(l10n.commonTryAgain));
+        await tester.tap(find.text(l10n.commonTryAgain));
+        await tester.pumpAndSettle();
+        expect(key('recipe-photo'), findsOneWidget);
+        await _tapControl(tester, 'recipe-save');
+        expect(recipes.recipes.single.photo, 'original.jpg');
+        expect(await photos.read('original.jpg'), tinyPng);
+      },
+    );
+    testWidgets('a failed live save removes its new photo and allows retry', (
+      WidgetTester tester,
+    ) async {
+      final diaryParts = newDiary();
+      final storage = _RecipeStorage();
+      final recipes = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: diaryParts.photos,
+      );
+      await pumpTools(
+        tester,
+        BlendRecipesPage(picker: FakeImagePickerService(PhotoPicked(tinyPng))),
+        artworkDiary: diaryParts.diary,
+        blendRecipes: recipes,
+      );
+      await tester.tap(key('recipes-add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(key('recipe-title'), 'Dusk sky');
+      await _tapControl(tester, 'recipe-photo-gallery');
+      storage.failLive = true;
+      await _tapControl(tester, 'recipe-save');
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.blendChartSaveFailed), findsOneWidget);
+      expect(recipes.recipes, isEmpty);
+      expect(diaryParts.photos.names, isEmpty);
+      expect(key('recipe-photo'), findsOneWidget);
+      expect(tester.widget<InkButton>(key('recipe-save')).onPressed, isNotNull);
+
+      storage.failLive = false;
+      await _tapControl(tester, 'recipe-save');
+      expect(key('blend-recipe-page'), findsNothing);
+      expect(recipes.recipes.single.title, 'Dusk sky');
+      expect(diaryParts.photos.names, {recipes.recipes.single.photo});
+    });
+
+    testWidgets('a save with only a recovery-copy failure closes the editor', (
+      WidgetTester tester,
+    ) async {
+      final storage = _RecipeStorage()..failBackup = true;
+      final photos = InMemoryArtworkPhotoStore();
+      final recipes = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: photos,
+      );
+      await pumpTools(
+        tester,
+        BlendRecipesPage(picker: FakeImagePickerService(PhotoPicked(tinyPng))),
+        blendRecipes: recipes,
+      );
+      await tester.tap(key('recipes-add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(key('recipe-title'), 'Committed');
+      await _tapControl(tester, 'recipe-photo-gallery');
+      await _tapControl(tester, 'recipe-save');
+      expect(tester.takeException(), isNull);
+      expect(key('blend-recipe-page'), findsNothing);
+      final reopened = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: photos,
+      );
+      await reopened.load();
+      expect(reopened.recipes.single.title, 'Committed');
+      expect(photos.names, {reopened.recipes.single.photo});
+    });
+
+    testWidgets('a slow save keeps another route open after Back', (
+      WidgetTester tester,
+    ) async {
+      final storage = _RecipeStorage();
+      final recipes = StoredBlendRecipeRepository(
+        storage: storage,
+        photos: InMemoryArtworkPhotoStore(),
+      );
+      await pumpTools(tester, const BlendRecipesPage(), blendRecipes: recipes);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      await tester.tap(key('recipes-add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(key('recipe-title'), 'Captured name');
+      final gate = storage.liveGate = Completer<void>();
+      await tester.ensureVisible(key('recipe-save'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('recipe-save'));
+      await tester.pump();
+      expect(storage.liveWrites, 1);
+      await tester.binding.handlePopRoute();
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Another route')),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Another route'), findsOneWidget);
+      expect(recipes.recipes.single.title, 'Captured name');
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(key('blend-recipe-page'), findsNothing);
+    });
+
     testWidgets('cannot be saved without a name', (WidgetTester tester) async {
       await pumpTools(
         tester,
@@ -489,4 +643,34 @@ void main() {
       },
     );
   });
+}
+
+Future<void> _tapControl(WidgetTester tester, String control) async {
+  await tester.ensureVisible(key(control));
+  await tester.pumpAndSettle();
+  await tester.tap(key(control));
+  await tester.pumpAndSettle();
+}
+
+class _RecipeStorage implements ArtworkDiaryStorage {
+  final _inner = InMemoryArtworkDiaryStorage();
+  bool failLive = false;
+  bool failBackup = false;
+  int liveWrites = 0;
+  Completer<void>? liveGate;
+
+  @override
+  Future<String?> read({bool backup = false}) => _inner.read(backup: backup);
+
+  @override
+  Future<void> write(String json, {bool backup = false}) async {
+    if (!backup) {
+      liveWrites++;
+      await liveGate?.future;
+    }
+    if (backup ? failBackup : failLive) {
+      throw const FileSystemException('disk full');
+    }
+    await _inner.write(json, backup: backup);
+  }
 }

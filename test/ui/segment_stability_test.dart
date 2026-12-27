@@ -76,6 +76,32 @@ Finder _verticalScrollable() => find
     .first;
 
 void main() {
+  testWidgets('a required anchor must appear in every segment', (tester) async {
+    const env = StabilityEnv(Locale('en'), 360, 1);
+    Future<void> show({required bool visible}) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: visible ? const Text('anchor') : const SizedBox(),
+      ),
+    );
+    TestFailure? failure;
+    try {
+      await expectStableAcrossSegments(
+        tester,
+        env: env,
+        anchors: {'text': find.text('anchor')},
+        segments: [
+          (name: 'first', activate: () => show(visible: true)),
+          (name: 'missing', activate: () => show(visible: false)),
+          (name: 'last', activate: () => show(visible: true)),
+        ],
+      );
+    } on TestFailure catch (error) {
+      failure = error;
+    }
+    expect(failure?.message, contains('missing in segment "missing"'));
+  });
+
   stabilityTest('ideas: Ideas | Diary keeps the header and the control', (
     WidgetTester tester,
     StabilityEnv env,
@@ -96,6 +122,7 @@ void main() {
         // Only the ideas segment has a search field below the control.
         'search': _key('ideas-search'),
       },
+      optionalAnchors: const {'search'},
       segments: <StabilitySegment>[
         (name: 'ideas', activate: () async {}),
         (name: 'diary', activate: () => tap(env.t.ideasDiarySegment)),
@@ -155,13 +182,10 @@ void main() {
       anchors: <String, Finder>{
         'header': find.byType(InkPageHeader),
         'type field': _key('palette-type-field'),
+        'saved palettes action': _key('palette-saved-palettes'),
       },
       segments: <StabilitySegment>[
         (name: 'recommended', activate: () async {}),
-        (
-          name: 'custom palette',
-          activate: () => _pickType(tester, 'palette-mode-customPalette'),
-        ),
         (
           name: 'triad',
           activate: () => _pickType(tester, 'palette-mode-triad'),
@@ -224,6 +248,7 @@ void main() {
         // its place.
         'grid': find.byType(ColorSwatchTile),
       },
+      optionalAnchors: const {'grid'},
       segments: <StabilitySegment>[
         (name: 'all', activate: () async {}),
         (name: 'mine', activate: () => tap(env.t.swatchesOwnedOnly)),
@@ -305,7 +330,10 @@ void main() {
         'my colour': _key('swatch-my-colour-row'),
       },
       segments: <StabilitySegment>[
-        (name: 'every brand', activate: () async {}),
+        (
+          name: 'every brand',
+          activate: () => tapBelow(_key('swatch-equivalents-disclosure')),
+        ),
         (
           name: 'all brands open',
           activate: () => tapBelow(_key('swatch-equivalents-all')),

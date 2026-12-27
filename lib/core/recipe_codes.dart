@@ -1,4 +1,5 @@
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'match_quality.dart';
 import 'model/marker_color.dart';
 
@@ -183,8 +184,12 @@ final class RecipeLine {
   /// (or the only one close enough when [mine] is `null`).
   final TranslationCandidate? range;
 
+  /// The code names the colourless blender: a material of the recipe, with no
+  /// colour to translate.
+  bool get blender => source != null && isColourlessBlender(source!);
+
   /// The code is real but nothing the user owns is close to it.
-  bool get missing => source != null && mine == null;
+  bool get missing => source != null && !blender && mine == null;
 
   /// The code does not exist in the brand the recipe was written for.
   bool get unknown => source == null;
@@ -215,6 +220,9 @@ final class RecipeTranslator {
   /// names in the recipe's brand, `null` when there is none.
   RecipeLine translate(String code, MarkerColor? source) {
     if (source == null) return RecipeLine(code: code, source: null);
+    if (isColourlessBlender(source)) {
+      return RecipeLine(code: code, source: source);
+    }
     final LabColor? lab = _labOf(source.hex);
     if (lab == null) return RecipeLine(code: code, source: source);
     final TranslationCandidate? mine = _best(_owned, lab, owned: true);
@@ -261,11 +269,13 @@ final class RecipeTranslator {
           );
   }
 
-  static List<_Candidate> _withLab(Iterable<MarkerColor> colors) =>
-      <_Candidate>[
-        for (final MarkerColor color in colors)
-          if (_labOf(color.hex) case final LabColor lab) _Candidate(color, lab),
-      ];
+  static List<_Candidate> _withLab(
+    Iterable<MarkerColor> colors,
+  ) => <_Candidate>[
+    for (final MarkerColor color in colors)
+      if (!isColourlessBlender(color))
+        if (_labOf(color.hex) case final LabColor lab) _Candidate(color, lab),
+  ];
 }
 
 final class _Candidate {

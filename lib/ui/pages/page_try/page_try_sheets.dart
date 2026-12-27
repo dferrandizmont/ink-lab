@@ -221,6 +221,7 @@ Future<void> showPageTryViewSheet(
               InkSegmented<ColorVisionType>(
                 key: const ValueKey<String>('page-try-view-type'),
                 expand: true,
+                stackIfCramped: true,
                 semanticLabel: t.pageTryViewVision,
                 segments: <InkSegment<ColorVisionType>>[
                   InkSegment<ColorVisionType>(

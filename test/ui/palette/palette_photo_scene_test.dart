@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ink_lab/ai/ai.dart';
@@ -311,6 +312,15 @@ void main() {
       expect(_key('palette-step-zone-1'), findsOneWidget);
       expect(_key('palette-save'), findsOneWidget);
       expect(_key('palette-overflow'), findsOneWidget);
+      await tapResultItem(tester, 'palette-diary');
+      expect(
+        tester
+            .widget<ArtworkEntryPage>(find.byType(ArtworkEntryPage))
+            .initialMarkerIds,
+        [for (final code in codes) 'ohuhu_oahu:$code'],
+      );
+      await closeSheet(tester);
+      expect(_stripCodes(tester), codes);
     });
 
     testWidgets('every size is found at once; a new size only picks a list', (
@@ -541,6 +551,9 @@ void main() {
       );
       await _fromPhoto(tester);
 
+      // The colourless blender is owned, and is never a colour of the photo.
+      expect(_stripCodes(tester), isNot(contains('0')));
+      expect(_stripCodes(tester), hasLength(2));
       expect(_key('palette-photo-far-note'), findsOneWidget);
       expect(find.text(l10n.paletteFromPhotoFarNote), findsOneWidget);
     });

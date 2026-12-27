@@ -10,6 +10,51 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
+  String get commonTryAgain => 'Riprova';
+
+  @override
+  String get startupReadFailed =>
+      'Ink Lab non è riuscito a leggere i tuoi dati.';
+
+  @override
+  String startupDataDamaged(String data) {
+    return 'Impossibile leggere $data. È stata conservata una copia. Ripristina un backup per recuperare i dati.';
+  }
+
+  @override
+  String startupDataDamagedCopiesFailed(String data) {
+    return 'Impossibile leggere $data. Non è stato possibile conservare tutte le copie. Ripristina un backup per recuperare i dati.';
+  }
+
+  @override
+  String get startupRestoreInterrupted =>
+      'L’ultimo ripristino non è terminato. Scegli di nuovo il backup o prosegui con i dati sul dispositivo.';
+
+  @override
+  String get settingsBackupDamagedData =>
+      'Questo backup è incompleto. Non è stato possibile leggere alcuni dati.';
+
+  @override
+  String get recoveryMatchHistory => 'Cronologia degli abbinamenti';
+
+  @override
+  String get recoveryOwnColors => 'I miei colori';
+
+  @override
+  String get recoveryPrintedCharts => 'Cartelle colori stampate';
+
+  @override
+  String get importCodesReused =>
+      'Alcuni codici sono già stati usati in lavori precedenti. Importandoli, i colori di quei lavori potrebbero cambiare.';
+
+  @override
+  String get importUsageUnchecked =>
+      'Impossibile verificare dove vengono usati questi codici. Riprova.';
+
+  @override
+  String get importAnyway => 'Importa comunque';
+
+  @override
   String get settingsTitle => 'Opzioni';
 
   @override
@@ -255,7 +300,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsAiExplainColourTheory =>
-      'Le palette arrivano dal motore di teoria del colore integrato. Nessuna IA, niente esce dal dispositivo.';
+      'Le palette arrivano dal motore di teoria del colore integrato. Non si usa alcuna IA e restano sul dispositivo.';
 
   @override
   String get settingsAiExplainOnDevice =>
@@ -782,6 +827,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get paletteSaveButton => 'Salva palette';
 
   @override
+  String get paletteSaveLimit =>
+      'Limite di palette raggiunto. Elimina prima una palette di questa marca.';
+
+  @override
   String get paletteSavedButton => 'Palette salvata';
 
   @override
@@ -921,10 +970,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get missingMarkersAction => 'Vai alla collezione';
 
   @override
-  String get paletteCustomModeHint =>
-      'La modalità palette personalizzata è manuale: carica una palette salvata o applicane una da Idee.';
-
-  @override
   String get paletteNoSuggestions =>
       'Con la tua collezione non è stato possibile creare nessuna palette. Prova un’altra modalità o aggiungi altri pennarelli.';
 
@@ -1022,7 +1067,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get swatchesLocation => 'Posizione';
 
   @override
-  String get swatchesAddToPalette => 'Aggiungi alla palette';
+  String get swatchesAddToPalette => 'Usa come base della palette';
+
+  @override
+  String get swatchesOwnMarker => 'Ce l’ho';
+
+  @override
+  String get swatchesRemoveOwnedMarker => 'Togli dalla collezione';
 
   @override
   String get swatchesLayoutGrid => 'Griglia';
@@ -1044,15 +1095,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get swatchesLabelMode => 'Codici';
-
-  @override
-  String get swatchesToggleLayout => 'Passa tra griglia ed elenco';
-
-  @override
-  String get swatchesGridLayout => 'Griglia';
-
-  @override
-  String get swatchesListLayout => 'Elenco';
 
   @override
   String get swatchesNewCode => 'Codice nuovo';
@@ -5505,8 +5547,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get matchClearDialogTitle => 'Cancellare le scelte recenti?';
 
   @override
-  String get matchClearDialogBody =>
-      'Tutte le scelte salvate vengono rimosse. Non si può annullare.';
+  String get matchClearDialogBody => 'Le scelte mostrate qui vengono rimosse.';
 
   @override
   String get matchCancelButton => 'Annulla';
@@ -5980,11 +6021,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String swatchesClassicPack(String label) {
     return 'Classic $label';
-  }
-
-  @override
-  String ideasPaletteSent(String title) {
-    return 'La palette «$title» è pronta in Palette.';
   }
 
   @override
@@ -7806,8 +7842,9 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Migliora $count scene: $scenes',
-      one: 'Migliora 1 scena: $scenes',
+      other:
+          'Usato in almeno $count palette di scena predefinite, tra cui $scenes',
+      one: 'Usato in almeno 1 palette di scena predefinita, $scenes',
     );
     return '$_temp0';
   }
@@ -7822,6 +7859,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get buyNextComplete =>
       'Niente da suggerire: i tuoi pennarelli coprono già bene ogni scena.';
+
+  @override
+  String get buyNextFailed => 'Non è stato possibile preparare i suggerimenti.';
 
   @override
   String get buyNextRefill => 'Secco: una ricarica lo riporta in vita.';
@@ -8034,6 +8074,21 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setAdvisorNothingToAdd => 'Niente di diverso da aggiungere';
 
   @override
+  String setAdvisorRemoveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Togliere $count dai tuoi desideri?',
+      one: 'Togliere 1 dai tuoi desideri?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setAdvisorRemoveOverlap =>
+      'Include colori che hai aggiunto a parte o da un altro set.';
+
+  @override
   String get setAdvisorSetOwned => 'Hai questo set';
 
   @override
@@ -8223,6 +8278,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get diaryStatusFinished => 'Finita';
+
+  @override
+  String get diaryNothingInProgress => 'Niente in corso.';
 
   @override
   String get diaryNewTitle => 'Nuova voce';
@@ -8719,7 +8777,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get swatchShadingRowNone => 'Nessuna adatta';
 
   @override
-  String get swatchShadingNone => 'Nessuna ombra è adatta a questo colore.';
+  String get swatchShadingNone =>
+      'Nessuna ombra calda, neutra o fredda è adatta.';
 
   @override
   String swatchShadingSemantics(
@@ -8753,7 +8812,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get swatchBlendNothingBetween =>
-      'Questi due sono abbastanza vicini da sfumare direttamente.';
+      'Prova a sfumare direttamente questi due colori.';
 
   @override
   String get swatchBlendNoneBetween =>
@@ -8962,9 +9021,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Gli schermi alterano i colori. Imposta la luminosità al massimo e disattiva True Tone, Night Shift o la modalità lettura.';
 
   @override
-  String get pageTryCropTitle => 'Ruota e ritaglia';
-
-  @override
   String get pageTryCropSemantics =>
       'Foto da ritagliare. Trascina gli angoli per scegliere la pagina.';
 
@@ -9008,9 +9064,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pageTryCropMoveDown => 'Sposta in basso';
-
-  @override
-  String get pageTryStraighten => 'Raddrizza';
 
   @override
   String get pageTryContinue => 'Continua';
@@ -9867,7 +9920,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get customGetColours => 'Ottieni i colori';
 
   @override
-  String get customSetAllColoured => 'Tutti i pennarelli hanno un colore.';
+  String get customSetAllColoured =>
+      'Nessun pennarello ha bisogno di un colore.';
 
   @override
   String get importNewer =>

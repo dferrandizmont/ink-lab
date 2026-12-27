@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:ink_lab/core/white_balance.dart';
 import 'package:ink_lab/ui/pages/match/color_sampling.dart';
 import 'package:ink_lab/ui/pages/match/photo_sample_loupe.dart';
@@ -451,4 +454,111 @@ void main() {
       const Rect.fromLTRB(97, 197, 100, 200),
     );
   });
+
+  testWidgets(
+    'display image is bounded to physical canvas size without upscaling while sampling reads original pixels',
+    (WidgetTester tester) async {
+      Future<ui.Image> resolveImage(ImageProvider provider) async {
+        final Completer<ui.Image> completer = Completer<ui.Image>();
+        final ImageStream stream = provider.resolve(ImageConfiguration.empty);
+        late final ImageStreamListener listener;
+        listener = ImageStreamListener((ImageInfo info, bool _) {
+          stream.removeListener(listener);
+          completer.complete(info.image.clone());
+          info.dispose();
+        });
+        stream.addListener(listener);
+        return completer.future;
+      }
+
+      // A 75 dp box at 2x fits the 600x400 photo into 150x100 pixels.
+      // Make the sampling buffer blue on the right while the display fixture
+      // is all red so we can tell which pixels actually supply the sample.
+      final img.Image large = img.Image(width: 600, height: 400);
+      img.fill(large, color: img.ColorRgb8(255, 0, 0));
+      final Uint8List largePng = Uint8List.fromList(img.encodePng(large));
+      final SampledImage sampled = imageFromRgb(600, 400, <List<int>>[
+        for (int y = 0; y < 400; y++)
+          for (int x = 0; x < 600; x++)
+            x < 300 ? const <int>[255, 0, 0] : const <int>[0, 0, 255],
+      ]);
+      final List<Offset> points = <Offset>[];
+      tester.view.physicalSize = const Size(400, 400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 75,
+                height: 75,
+                child: PhotoSampleCanvas(
+                  gestureKey: _canvasKey,
+                  manageDisplayDecode: true,
+                  bytes: largePng,
+                  image: sampled,
+                  onPoint: points.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ImageProvider largeProvider = tester
+          .widget<Image>(find.byType(Image))
+          .image;
+      final ui.Image decodedLarge = (await tester.runAsync(
+        () => resolveImage(largeProvider),
+      ))!;
+      addTearDown(decodedLarge.dispose);
+      expect(decodedLarge.width, 150);
+      expect(decodedLarge.height, 100);
+
+      // Sampling reads the original 600x400 pixels.
+      final Rect box = tester.getRect(find.byKey(_canvasKey));
+      await tester.tapAt(Offset(box.left + 15, box.center.dy));
+      await tester.pump();
+      expect(averageColorOfRegion(sampled, points.last), 0xffff0000);
+      await tester.tapAt(Offset(box.right - 15, box.center.dy));
+      await tester.pump();
+      expect(averageColorOfRegion(sampled, points.last), 0xff0000ff);
+
+      // A tiny 8x8 source keeps its decoded dimensions in the larger box.
+      tester.view.physicalSize = const Size(800, 800);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 300,
+                child: PhotoSampleCanvas(
+                  gestureKey: _canvasKey,
+                  manageDisplayDecode: true,
+                  bytes: tinyPng,
+                  image: sampledImage(8, 8, <int>[255, 0, 0]),
+                  onPoint: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ImageProvider tinyProvider = tester
+          .widget<Image>(find.byType(Image))
+          .image;
+      final ui.Image decodedTiny = (await tester.runAsync(
+        () => resolveImage(tinyProvider),
+      ))!;
+      addTearDown(decodedTiny.dispose);
+      expect(decodedTiny.width, 8);
+      expect(decodedTiny.height, 8);
+    },
+  );
 }

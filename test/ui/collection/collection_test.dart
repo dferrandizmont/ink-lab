@@ -22,6 +22,7 @@ import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
 import 'package:ink_lab/ui/shell/app_shell.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/brand_list.dart';
+import 'package:ink_lab/ui/widgets/ink_chip.dart';
 import 'package:ink_lab/ui/widgets/section_card.dart';
 
 import '../../support/l10n.dart';
@@ -152,6 +153,29 @@ void main() {
     },
   );
   group('My collection screen', () {
+    testWidgets('two taps before storage publishes keep both selections', (
+      tester,
+    ) async {
+      final scope = await _pumpCollection(tester);
+      await _openGroup(tester, 'collection-series');
+      void choose(String id) =>
+          tester.widget<InkChip>(_key(id)).onSelected!(true);
+      choose('collection-series-honolulu');
+      choose('collection-series-kaala');
+      await tester.pumpAndSettle();
+      expect(scope.settings.settings.chosenSeriesIds, {'honolulu', 'kaala'});
+
+      await _openGroup(tester, 'collection-sets');
+      choose('collection-set-honolulu_24');
+      choose('collection-set-honolulu_48');
+      await tester.pumpAndSettle();
+      expect(scope.settings.settings.ownedSetIds, {
+        'classic_160',
+        'honolulu_24',
+        'honolulu_48',
+      });
+    });
+
     testWidgets('Ohuhu: series, sets and extras add up to one count', (
       WidgetTester tester,
     ) async {
@@ -967,7 +991,10 @@ void main() {
           await tester.tap(_nav('Match'));
           await tester.pumpAndSettle();
           expect(find.byKey(MatchPage.pageKey), findsOneWidget);
-          expect(find.text(l10n.matchSubtitleEmpty), findsOneWidget);
+          expect(
+            find.text('${brand.label} · ${l10n.matchSubtitleEmpty}'),
+            findsOneWidget,
+          );
 
           await tester.tap(_nav('Swatches'));
           await tester.pumpAndSettle();

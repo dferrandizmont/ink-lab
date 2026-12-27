@@ -26,6 +26,7 @@ class BackupSection extends StatefulWidget {
     required this.scope,
     this.fileIo = const SystemBackupFileIo(),
     this.now = DateTime.now,
+    this.restoreFileOnOpen = false,
   });
 
   /// The app services.
@@ -39,6 +40,9 @@ class BackupSection extends StatefulWidget {
   /// decides whether the last one is old.
   final DateTime Function() now;
 
+  /// Starts restoring a backup file as soon as the section is up.
+  final bool restoreFileOnOpen;
+
   @override
   State<BackupSection> createState() => _BackupSectionState();
 }
@@ -49,6 +53,18 @@ enum _FileWork { saving, picking, restoring }
 
 class _BackupSectionState extends State<BackupSection> {
   AppScope get scope => widget.scope;
+
+  bool get _incomplete => scope.dataRecovery?.damaged.isNotEmpty ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.restoreFileOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _restoreFile();
+      });
+    }
+  }
 
   /// The backup file work in progress, or `null`. While it runs the two file
   /// buttons are off, so a second tap cannot start a second backup.
@@ -245,10 +261,13 @@ class _BackupSectionState extends State<BackupSection> {
         origin: mounted ? globalRectOf(_saveButton.currentContext) : null,
       );
       if (saved) {
-        await _rememberBackup(stamp);
-        if (omittedPhotos > 0) {
-          message = l10n.settingsBackupPhotosOmitted(omittedPhotos);
-        }
+        if (!_incomplete) await _rememberBackup(stamp);
+        final warnings = [
+          if (_incomplete) l10n.settingsBackupDamagedData,
+          if (omittedPhotos > 0)
+            l10n.settingsBackupPhotosOmitted(omittedPhotos),
+        ];
+        if (warnings.isNotEmpty) message = warnings.join('\n');
       }
     } on BackupArchiveException catch (error) {
       message = backupArchiveMessage(l10n, error);
@@ -281,6 +300,7 @@ class _BackupSectionState extends State<BackupSection> {
     String? problem;
     String? done;
     BackupFilePick? pick;
+    bool restoring = false;
     try {
       pick = await widget.fileIo.pickBackup();
       if (pick == null) {
@@ -317,6 +337,7 @@ class _BackupSectionState extends State<BackupSection> {
       );
       if (!confirmed || !mounted) return;
       scope.reviewPrompt?.markQuiet();
+      restoring = true;
       setState(() => _work = _FileWork.restoring);
       final (:omittedPhotos, summary: restored) = await _archiveService
           .importArchiveWithReport(bytes);
@@ -337,9 +358,20 @@ class _BackupSectionState extends State<BackupSection> {
     } finally {
       await pick?.discard();
     }
+    if (restoring && problem != null && await _restoreStillPending()) {
+      problem = l10n.startupRestoreInterrupted;
+    }
     if (!mounted) return;
     setState(() => _work = null);
     if (target.isCurrent) showMessage(context, problem ?? done ?? '');
+  }
+
+  Future<bool> _restoreStillPending() async {
+    try {
+      return await scope.restoreState?.isPending() ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Whether [bytes] start like a ZIP archive.
@@ -361,6 +393,7 @@ class _BackupSectionState extends State<BackupSection> {
     customMarkers: scope.customMarkerRepository,
     customService: scope.customMarkerService,
     wishlistSync: scope.wishlistSync,
+    restoreState: scope.restoreState,
   );
 
   /// The message for a backup document that was refused.
@@ -386,7 +419,13 @@ class _BackupSectionState extends State<BackupSection> {
     }
     await Clipboard.setData(ClipboardData(text: json));
     if (!context.mounted || !target.isCurrent) return;
-    showMessage(context, context.l10n.settingsBackupExported);
+    final l10n = context.l10n;
+    showMessage(
+      context,
+      _incomplete
+          ? l10n.settingsBackupDamagedData
+          : l10n.settingsBackupExported,
+    );
   }
 
   Future<void> _import(BuildContext context) async {
@@ -434,8 +473,15 @@ class _BackupSectionState extends State<BackupSection> {
       showMessage(context, _formatProblem(context.l10n, error));
       return;
     } catch (error) {
+      final interrupted = await _restoreStillPending();
       if (!context.mounted || !target.isCurrent) return;
-      showMessage(context, context.l10n.settingsImportFailed('$error'));
+      final l10n = context.l10n;
+      showMessage(
+        context,
+        interrupted
+            ? l10n.startupRestoreInterrupted
+            : l10n.settingsImportFailed('$error'),
+      );
       return;
     }
     if (!context.mounted || !target.isCurrent) return;

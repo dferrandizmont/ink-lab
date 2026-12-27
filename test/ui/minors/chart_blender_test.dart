@@ -89,6 +89,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await _open(tester, (String plain, String blender) => <String>{blender});
+    expect(shareButton(tester).onPressed, isNotNull);
     await tapOn(tester, find.text(l10n.collectionChartOneSheet));
     expect(_says(), findsOneWidget);
     expect(shareButton(tester).onPressed, isNull);

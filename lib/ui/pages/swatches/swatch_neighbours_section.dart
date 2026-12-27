@@ -8,6 +8,7 @@ import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/skeleton_block.dart';
+import 'swatch_detail_analysis.dart';
 import 'swatch_marker_row.dart';
 import 'swatch_shading_rows.dart';
 
@@ -25,12 +26,15 @@ class ShadowLightSection extends StatefulWidget {
     required this.marker,
     required this.owned,
     required this.onSelect,
+    this.analysis,
   });
 
   final MarkerColor marker;
 
   /// The markers the user owns and can use, of every brand.
   final Future<List<MarkerColor>> owned;
+
+  final SwatchMarkerAnalysis? analysis;
 
   /// Called when a neighbour is tapped.
   final ValueChanged<MarkerColor> onSelect;
@@ -42,15 +46,20 @@ class ShadowLightSection extends StatefulWidget {
 class _ShadowLightSectionState extends State<ShadowLightSection> {
   late Future<ShadowLight> _result = _compute();
 
-  Future<ShadowLight> _compute() => widget.owned.then(
-    (List<MarkerColor> owned) => findShadowAndLight(widget.marker, owned),
-    onError: (Object _) => const ShadowLight(),
-  );
+  Future<ShadowLight> _compute() {
+    final MarkerColor marker = widget.marker;
+    return widget.analysis?.shadowLight ??
+        widget.owned.then(
+          (List<MarkerColor> owned) => findShadowAndLight(marker, owned),
+          onError: (Object _) => const ShadowLight(),
+        );
+  }
 
   @override
   void didUpdateWidget(ShadowLightSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.owned, widget.owned) ||
+    if (!identical(oldWidget.analysis, widget.analysis) ||
+        !identical(oldWidget.owned, widget.owned) ||
         oldWidget.marker.colorId != widget.marker.colorId ||
         oldWidget.marker.hex != widget.marker.hex) {
       _result = _compute();
@@ -69,8 +78,10 @@ class _ShadowLightSectionState extends State<ShadowLightSection> {
         FutureBuilder<ShadowLight>(
           future: _result,
           builder: (BuildContext context, AsyncSnapshot<ShadowLight> snapshot) {
-            final bool loading = !snapshot.hasData;
-            final ShadowLight result = snapshot.data ?? const ShadowLight();
+            final bool loading =
+                snapshot.connectionState != ConnectionState.done;
+            final ShadowLight result =
+                (loading ? null : snapshot.data) ?? const ShadowLight();
             final Widget shadow = _Slot(
               slotKey: const ValueKey<String>('swatch-shadow'),
               label: l10n.swatchShadow,
@@ -113,6 +124,7 @@ class _ShadowLightSectionState extends State<ShadowLightSection> {
         SwatchShadingRows(
           marker: widget.marker,
           owned: widget.owned,
+          result: widget.analysis?.shading,
           onSelect: widget.onSelect,
         ),
       ],
@@ -242,12 +254,15 @@ class NearDuplicatesSection extends StatefulWidget {
     required this.marker,
     required this.owned,
     required this.onSelect,
+    this.analysis,
   });
 
   final MarkerColor marker;
 
   /// The markers the user owns and can use, of every brand.
   final Future<List<MarkerColor>> owned;
+
+  final SwatchMarkerAnalysis? analysis;
 
   final ValueChanged<MarkerColor> onSelect;
 
@@ -256,22 +271,26 @@ class NearDuplicatesSection extends StatefulWidget {
 }
 
 class _NearDuplicatesSectionState extends State<NearDuplicatesSection> {
-  late Future<({int ownedCount, List<NearDuplicate> found})> _result =
-      _compute();
+  late Future<SwatchDuplicateResults> _result = _compute();
 
-  Future<({int ownedCount, List<NearDuplicate> found})> _compute() =>
-      widget.owned.then(
-        (List<MarkerColor> owned) => (
-          ownedCount: owned.length,
-          found: findNearDuplicates(widget.marker, owned),
-        ),
-        onError: (Object _) => (ownedCount: 0, found: const <NearDuplicate>[]),
-      );
+  Future<SwatchDuplicateResults> _compute() {
+    final MarkerColor marker = widget.marker;
+    return widget.analysis?.duplicates ??
+        widget.owned.then(
+          (List<MarkerColor> owned) => (
+            ownedCount: owned.length,
+            found: findNearDuplicates(marker, owned),
+          ),
+          onError: (Object _) =>
+              (ownedCount: 0, found: const <NearDuplicate>[]),
+        );
+  }
 
   @override
   void didUpdateWidget(NearDuplicatesSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.owned, widget.owned) ||
+    if (!identical(oldWidget.analysis, widget.analysis) ||
+        !identical(oldWidget.owned, widget.owned) ||
         oldWidget.marker.colorId != widget.marker.colorId ||
         oldWidget.marker.hex != widget.marker.hex) {
       _result = _compute();
@@ -282,15 +301,12 @@ class _NearDuplicatesSectionState extends State<NearDuplicatesSection> {
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
-    return FutureBuilder<({int ownedCount, List<NearDuplicate> found})>(
+    return FutureBuilder<SwatchDuplicateResults>(
       future: _result,
       builder:
-          (
-            BuildContext context,
-            AsyncSnapshot<({int ownedCount, List<NearDuplicate> found})> snap,
-          ) {
+          (BuildContext context, AsyncSnapshot<SwatchDuplicateResults> snap) {
             final data = snap.data;
-            if (data == null) {
+            if (snap.connectionState != ConnectionState.done || data == null) {
               return const SkeletonBlock(height: InkGeometry.rowTall);
             }
             // Nothing owned yet: there is nothing to compare with.

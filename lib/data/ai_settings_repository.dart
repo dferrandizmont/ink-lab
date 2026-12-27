@@ -5,6 +5,7 @@ import 'ai_settings.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// Loads and stores the non-secret [AiSettings].
 ///
@@ -46,6 +47,7 @@ final class StoredAiSettingsRepository implements AiSettingsRepository {
       StreamController<AiSettings>.broadcast();
 
   AiSettings _value = AiSettings();
+  Future<void> _writes = Future<void>.value();
 
   @override
   AiSettings get value => _value;
@@ -56,63 +58,78 @@ final class StoredAiSettingsRepository implements AiSettingsRepository {
 
   @override
   Future<void> load() async {
-    final raw = await _store.getString(key);
-    _value = _decode(raw);
+    String? raw;
+    _value = await _store.readDecoded(key, (value) {
+      final settings = _decode(value);
+      raw = value;
+      return settings;
+    });
     // An older build (or a hand-written backup) may have stored the provider
     // under another spelling: decode it, then rewrite it in the canonical form
     // so the selection survives updates instead of silently resetting.
     if (_providerNeedsMigration(raw)) {
-      await _store.setString(key, jsonEncode(_value.toJson()));
+      await _store.afterStartupReads(
+        () => _store.setString(key, jsonEncode(_value.toJson())),
+      );
     }
   }
 
   @override
-  Future<void> replace(AiSettings settings) => _persist(settings);
+  Future<void> replace(AiSettings settings) => _update(() => settings);
 
   @override
   Future<void> setEnabled(bool enabled) =>
-      _persist(_value.copyWith(enabled: enabled));
+      _update(() => _value.copyWith(enabled: enabled));
 
   @override
   Future<void> setProvider(AiProvider provider) =>
-      _persist(_value.copyWith(provider: provider));
+      _update(() => _value.copyWith(provider: provider));
 
   @override
   Future<void> setTextModel(String model) =>
-      _persist(_value.copyWith(textModel: model));
+      _update(() => _value.copyWith(textModel: model));
 
   @override
   Future<void> setVisionModel(String model) =>
-      _persist(_value.copyWith(visionModel: model));
+      _update(() => _value.copyWith(visionModel: model));
 
   @override
-  Future<void> setTextFallbacks(List<String> models) =>
-      _persist(_value.copyWith(textFallbacks: models));
+  Future<void> setTextFallbacks(List<String> models) {
+    final next = List<String>.of(models);
+    return _update(() => _value.copyWith(textFallbacks: next));
+  }
 
   @override
-  Future<void> setVisionFallbacks(List<String> models) =>
-      _persist(_value.copyWith(visionFallbacks: models));
+  Future<void> setVisionFallbacks(List<String> models) {
+    final next = List<String>.of(models);
+    return _update(() => _value.copyWith(visionFallbacks: next));
+  }
 
   @override
   Future<void> setTemperature(double temperature) =>
-      _persist(_value.copyWith(temperature: temperature));
+      _update(() => _value.copyWith(temperature: temperature));
 
   @override
   Future<void> setMaxTokens(int maxTokens) =>
-      _persist(_value.copyWith(maxTokens: maxTokens));
+      _update(() => _value.copyWith(maxTokens: maxTokens));
 
   @override
   Future<void> setAutoFallback(bool autoFallback) =>
-      _persist(_value.copyWith(autoFallback: autoFallback));
+      _update(() => _value.copyWith(autoFallback: autoFallback));
 
   @override
   Future<void> setCatalogFilter(String filter) =>
-      _persist(_value.copyWith(catalogFilter: filter));
+      _update(() => _value.copyWith(catalogFilter: filter));
 
-  Future<void> _persist(AiSettings settings) async {
-    _value = settings;
-    await _store.setString(key, jsonEncode(settings.toJson()));
-    _controller.add(_value);
+  Future<void> _update(AiSettings Function() next) {
+    final result = _writes.then((_) async {
+      final settings = next();
+      await _store.setString(key, jsonEncode(settings.toJson()));
+      _value = settings;
+      _controller.add(settings);
+    });
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   bool _providerNeedsMigration(String? raw) {

@@ -9,6 +9,7 @@ import 'brand_scoping.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The colours the user sees for their own markers, by marker.
 ///
@@ -63,6 +64,7 @@ final class StoredOwnColorRepository implements OwnColorRepository {
 
   Map<String, String> _colors = const {};
   int _revision = 0;
+  Future<void> _writes = Future<void>.value();
 
   @override
   Map<String, String> get colors => _colors;
@@ -86,36 +88,43 @@ final class StoredOwnColorRepository implements OwnColorRepository {
       .length;
 
   @override
-  Future<void> load() async {
-    _colors = normalizeOwnColors(_decode(await _store.getString(key)));
+  Future<void> load() => _serial(() async {
+    _colors = normalizeOwnColors(await _store.readDecoded(key, _decode));
     _revision++;
     _controller.add(_colors);
-  }
+  });
 
   @override
-  Future<void> set(String colorId, String hex) {
+  Future<void> set(String colorId, String hex) => _serial(() async {
     final String? scoped = scopedColorId(colorId);
     final String? normalized = normalizeOwnHex(hex);
-    if (scoped == null || normalized == null) return Future<void>.value();
-    return _persist(<String, String>{..._colors, scoped: normalized});
-  }
+    if (scoped == null || normalized == null) return;
+    await _persist(<String, String>{..._colors, scoped: normalized});
+  });
 
   @override
-  Future<void> remove(String colorId) {
+  Future<void> remove(String colorId) => _serial(() async {
     final String? scoped = scopedColorId(colorId);
-    if (scoped == null || !_colors.containsKey(scoped)) {
-      return Future<void>.value();
-    }
-    return _persist(<String, String>{..._colors}..remove(scoped));
+    if (scoped == null || !_colors.containsKey(scoped)) return;
+    await _persist(<String, String>{..._colors}..remove(scoped));
+  });
+
+  @override
+  Future<void> clear() => _serial(() async {
+    if (_colors.isNotEmpty) await _persist(const {});
+  });
+
+  @override
+  Future<void> restore(Map<String, String> colors) {
+    final next = Map<String, String>.of(colors);
+    return _serial(() => _persist(next));
   }
 
-  @override
-  Future<void> clear() =>
-      _colors.isEmpty ? Future<void>.value() : _persist(const {});
-
-  @override
-  Future<void> restore(Map<String, String> colors) =>
-      _persist(normalizeOwnColors(colors));
+  Future<void> _serial(Future<void> Function() action) {
+    final result = _writes.then((_) => action());
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   Future<void> _persist(Map<String, String> next) async {
     final Map<String, String> sorted = normalizeOwnColors(next);

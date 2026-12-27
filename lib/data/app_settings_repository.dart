@@ -9,6 +9,7 @@ import 'brand_scoping.dart';
 import 'key_value_store.dart';
 import 'onboarding_draft.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// Reads and writes the user's app settings: active brand and scope, pack
 /// selection, owned markers, favourites (brand-scoped), name display mode and
@@ -92,8 +93,11 @@ abstract class AppSettingsRepository {
   /// Same as [setExtraMarkerIds] (the name older call sites use).
   Future<void> setOwnedMarkerCodes(Set<String> codes);
 
-  /// Replaces both parts of the collection in one change.
+  /// Replaces the whole collection in one change.
   Future<void> setCollection(AppSettings settings);
+
+  /// Applies [change] to the latest collection when its write runs.
+  Future<void> updateCollection(AppSettings Function(AppSettings) change);
   Future<void> setMatchSuggestUnowned(bool value);
 
   /// Whether the colours the user stored for their markers are used.
@@ -275,25 +279,59 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
       changes.map((state) => state.settings);
 
   @override
-  Future<void> load() async {
-    final rawSets = await _store.getStringList(keyOwnedSetIds);
-    final rawExtras = await _store.getStringList(keyExtraMarkerIds);
-    final rawSeries = await _store.getStringList(keyChosenSeriesIds);
-    final bool migrate = rawSets == null && rawExtras == null;
+  Future<void> load() => _enqueue(_load);
+
+  Future<void> _load() async {
+    final lists = Future.wait([
+      _store.getStringList(keyOwnedSetIds),
+      _store.getStringList(keyExtraMarkerIds),
+      _store.getStringList(keyChosenSeriesIds),
+      _store.getStringList(keyFavorites),
+    ]);
+    final strings = Future.wait([
+      _store.getString(keyOnboardingDraft),
+      _store.getString(keyScope),
+      _store.getString(keyNameDisplayMode),
+      _store.getString(keyThemeMode),
+      _store.getString(keyLanguage),
+      _store.getString(keyBrand),
+    ]);
+    final flags = Future.wait([
+      _store.getBool(keyOnboardingCompleted),
+      _store.getBool(keyMatchSuggestUnowned),
+      _store.getBool(keyUseOwnColors),
+      _store.getBool(keyRailExpanded),
+      _store.getBool(keyPageTryEntryHidden),
+    ]);
+    final backupTime = _store.getInt(keyLastBackupAt);
+    await Future.wait<void>([lists, strings, flags, backupTime]);
+    final [rawSets, rawExtras, rawSeries, rawFavorites] = await lists;
+    final [draft, rawScope, rawNameMode, rawTheme, rawLanguage, rawBrand] =
+        await strings;
+    final [onboarded, matchUnowned, useOwnColors, railExpanded, pageTryHidden] =
+        await flags;
+    final bool migrate =
+        rawSets == null &&
+        rawExtras == null &&
+        !_store.preferenceDamaged(keyOwnedSetIds) &&
+        !_store.preferenceDamaged(keyExtraMarkerIds);
     AppSettings collection;
     var legacyConfigured = false;
     if (migrate) {
-      final rawCore = await _store.getStringList(keySelectedCoreSetIds);
-      final rawAddon = await _store.getStringList(keySelectedAddonSetIds);
-      final rawOwned = await _store.getStringList(keyOwnedMarkerCodes);
+      final legacyLists = Future.wait([
+        _store.getStringList(keySelectedCoreSetIds),
+        _store.getStringList(keySelectedAddonSetIds),
+        _store.getStringList(keyOwnedMarkerCodes),
+      ]);
+      final legacyMode = _store.getString(keyPackSelectionMode);
+      await Future.wait<void>([legacyLists, legacyMode]);
+      final [rawCore, rawAddon, rawOwned] = await legacyLists;
       legacyConfigured =
           rawCore != null ||
           rawAddon != null ||
           (rawOwned != null && rawOwned.isNotEmpty);
       final legacy = AppSettings.fromLegacy(
-        singlePackMode:
-            (await _store.getString(keyPackSelectionMode))?.toLowerCase() !=
-            'compare',
+        singlePackMode: (await legacyMode)?.toLowerCase() != 'compare',
         selectedCoreSetIds: rawCore?.toSet(),
         selectedAddonSetIds: rawAddon?.toSet() ?? const {},
         ownedMarkerCodes: rawOwned?.toSet() ?? const {},
@@ -308,56 +346,99 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
         chosenSeriesIds: rawSeries?.toSet() ?? const {},
       );
     }
-    final rawFavorites = await _store.getStringList(keyFavorites);
     final legacyFavorites = rawFavorites == null
         ? await _store.getStringList(keyLegacyFavorites)
         : null;
 
+    _draft = OnboardingDraft.decode(draft);
+    if (_draft == null && draft != null && draft.trim().isNotEmpty) {
+      await _store.preservePreference(keyOnboardingDraft, draft);
+    }
+    final scope = await _decodeOption(
+      keyScope,
+      rawScope,
+      BrandScope.values,
+      BrandScope.singleBrand,
+    );
+    final nameDisplayMode = await _decodeOption(
+      keyNameDisplayMode,
+      rawNameMode,
+      NameDisplayMode.values,
+      NameDisplayMode.newOnly,
+    );
+    final theme = await _decodeOption(
+      keyThemeMode,
+      rawTheme,
+      AppThemeMode.values,
+      AppThemeMode.system,
+    );
+    final language = AppLanguage.fromJson(rawLanguage);
+    if (rawLanguage != null &&
+        language == AppLanguage.system &&
+        rawLanguage.trim().toLowerCase() != 'system') {
+      await _store.preservePreference(keyLanguage, rawLanguage);
+    }
+    if (rawBrand != null && !MarkerBrand.byId.containsKey(rawBrand.trim())) {
+      await _store.preservePreference(keyBrand, rawBrand);
+    }
     _state = AppSettingsState(
-      brand: MarkerBrand.fromAvailableId(await _store.getString(keyBrand)),
-      scope: _decode(
-        BrandScope.values,
-        await _store.getString(keyScope),
-        BrandScope.singleBrand,
-      ),
+      brand: MarkerBrand.fromAvailableId(rawBrand),
+      scope: scope,
       settings: collection,
       favorites: scopedColorIds(rawFavorites ?? legacyFavorites ?? const []),
-      nameDisplayMode: _decode(
-        NameDisplayMode.values,
-        await _store.getString(keyNameDisplayMode),
-        NameDisplayMode.newOnly,
-      ),
+      nameDisplayMode: nameDisplayMode,
       // Users of older versions who had set up a collection are not asked
       // for the first-run setup again.
-      onboardingCompleted:
-          (await _store.getBool(keyOnboardingCompleted) ?? false) ||
-          legacyConfigured,
-      themeMode: _decode(
-        AppThemeMode.values,
-        await _store.getString(keyThemeMode),
-        AppThemeMode.system,
-      ),
-      language: AppLanguage.fromJson(await _store.getString(keyLanguage)),
-      matchSuggestUnowned: await _store.getBool(keyMatchSuggestUnowned) ?? true,
-      useOwnColors: await _store.getBool(keyUseOwnColors) ?? true,
-      railExpanded: await _store.getBool(keyRailExpanded) ?? false,
-      pageTryEntryHidden: await _store.getBool(keyPageTryEntryHidden) ?? false,
-      lastBackupAtEpochMs: await _store.getInt(keyLastBackupAt),
+      onboardingCompleted: (onboarded ?? false) || legacyConfigured,
+      themeMode: theme,
+      language: language,
+      matchSuggestUnowned: matchUnowned ?? true,
+      useOwnColors: useOwnColors ?? true,
+      railExpanded: railExpanded ?? false,
+      pageTryEntryHidden: pageTryHidden ?? false,
+      lastBackupAtEpochMs: await backupTime,
     );
-    if (migrate) {
-      await _store.setStringList(
-        keyOwnedSetIds,
-        sortedStrings(collection.ownedSetIds),
-      );
-      await _store.setStringList(
-        keyExtraMarkerIds,
-        sortedStrings(collection.extraMarkerIds),
-      );
-      if (legacyConfigured) await _store.setBool(keyOnboardingCompleted, true);
+    if (migrate &&
+        ![
+          keyChosenSeriesIds,
+          keySelectedCoreSetIds,
+          keySelectedAddonSetIds,
+          keyOwnedMarkerCodes,
+          keyPackSelectionMode,
+          keyOnboardingCompleted,
+          keyOnboardingDraft,
+        ].any(_store.preferenceDamaged)) {
+      await _store.afterStartupReads(() async {
+        await _store.setStringList(
+          keyOwnedSetIds,
+          sortedStrings(collection.ownedSetIds),
+        );
+        await _store.setStringList(
+          keyExtraMarkerIds,
+          sortedStrings(collection.extraMarkerIds),
+        );
+        if (legacyConfigured) {
+          await _store.setBool(keyOnboardingCompleted, true);
+        }
+      });
     }
-    _draft = OnboardingDraft.decode(await _store.getString(keyOnboardingDraft));
-    await _loadReviewState();
+    await _store.afterStartupReads(_loadReviewState);
     _controller.add(_state);
+  }
+
+  Future<T> _decodeOption<T extends Enum>(
+    String key,
+    String? raw,
+    List<T> values,
+    T fallback,
+  ) async {
+    if (raw != null &&
+        !values.any(
+          (value) => value.name.toLowerCase() == raw.trim().toLowerCase(),
+        )) {
+      await _store.preservePreference(key, raw);
+    }
+    return _decode(values, raw, fallback);
   }
 
   /// Reads the review history, migrating the old keys once. Review tracking
@@ -396,7 +477,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
       return;
     }
     try {
-      await setReviewState(migrated);
+      await _writeReviewState(migrated);
     } catch (_) {
       // Not written: the old keys stay and the migration runs again next time.
       _reviewState = migrated;
@@ -411,20 +492,23 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   }
 
   @override
-  Future<void> setBrand(MarkerBrand brand) =>
-      _apply(_state.copyWith(brand: brand), keys: {keyBrand: brand.id});
+  Future<void> setBrand(MarkerBrand brand) => _enqueue(
+    () => _apply(_state.copyWith(brand: brand), keys: {keyBrand: brand.id}),
+  );
 
   @override
-  Future<void> setScope(BrandScope scope) =>
-      _apply(_state.copyWith(scope: scope), keys: {keyScope: scope.toJson()});
+  Future<void> setScope(BrandScope scope) => _enqueue(
+    () =>
+        _apply(_state.copyWith(scope: scope), keys: {keyScope: scope.toJson()}),
+  );
 
   @override
   Future<void> setOwnedSetIds(Set<String> ids) =>
-      _mutate((AppSettings settings) => settings.copyWith(ownedSetIds: ids));
+      updateCollection((settings) => settings.copyWith(ownedSetIds: ids));
 
   @override
   Future<void> setExtraMarkerIds(Set<String> ids) =>
-      _mutate((AppSettings settings) => settings.copyWith(extraMarkerIds: ids));
+      updateCollection((settings) => settings.copyWith(extraMarkerIds: ids));
 
   @override
   Future<Set<String>> addExtraMarkerIds(Set<String> ids) {
@@ -487,15 +571,19 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   }
 
   @override
-  Future<void> setMatchSuggestUnowned(bool value) => _apply(
-    _state.copyWith(matchSuggestUnowned: value),
-    boolKeys: {keyMatchSuggestUnowned: value},
+  Future<void> setMatchSuggestUnowned(bool value) => _enqueue(
+    () => _apply(
+      _state.copyWith(matchSuggestUnowned: value),
+      boolKeys: {keyMatchSuggestUnowned: value},
+    ),
   );
 
   @override
-  Future<void> setUseOwnColors(bool value) => _apply(
-    _state.copyWith(useOwnColors: value),
-    boolKeys: {keyUseOwnColors: value},
+  Future<void> setUseOwnColors(bool value) => _enqueue(
+    () => _apply(
+      _state.copyWith(useOwnColors: value),
+      boolKeys: {keyUseOwnColors: value},
+    ),
   );
 
   @override
@@ -528,66 +616,81 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   }
 
   @override
-  Future<void> setNameDisplayMode(NameDisplayMode mode) => _apply(
-    _state.copyWith(nameDisplayMode: mode),
-    keys: {keyNameDisplayMode: mode.toJson()},
+  Future<void> setNameDisplayMode(NameDisplayMode mode) => _enqueue(
+    () => _apply(
+      _state.copyWith(nameDisplayMode: mode),
+      keys: {keyNameDisplayMode: mode.toJson()},
+    ),
   );
 
   @override
-  Future<void> setOnboardingCompleted(bool value) => _apply(
-    _state.copyWith(onboardingCompleted: value),
-    boolKeys: {keyOnboardingCompleted: value},
+  Future<void> setOnboardingCompleted(bool value) => _enqueue(
+    () => _apply(
+      _state.copyWith(onboardingCompleted: value),
+      boolKeys: {keyOnboardingCompleted: value},
+    ),
   );
 
   @override
-  Future<void> setOnboardingDraft(OnboardingDraft? draft) async {
+  Future<void> setOnboardingDraft(OnboardingDraft? draft) => _enqueue(() async {
     if (draft == null) {
       await _store.remove(keyOnboardingDraft);
     } else {
       await _store.setString(keyOnboardingDraft, draft.encode());
     }
     _draft = draft;
-  }
+  });
 
   @override
-  Future<void> setReviewState(ReviewState state) async {
+  Future<void> setReviewState(ReviewState state) =>
+      _enqueue(() => _writeReviewState(state));
+
+  Future<void> _writeReviewState(ReviewState state) async {
     if (_reviewStateUnreadable) return;
     await _store.setString(keyReviewState, jsonEncode(state.toJson()));
     _reviewState = state;
   }
 
   @override
-  Future<void> setThemeMode(AppThemeMode mode) => _apply(
-    _state.copyWith(themeMode: mode),
-    keys: {keyThemeMode: mode.toJson()},
+  Future<void> setThemeMode(AppThemeMode mode) => _enqueue(
+    () => _apply(
+      _state.copyWith(themeMode: mode),
+      keys: {keyThemeMode: mode.toJson()},
+    ),
   );
 
   @override
-  Future<void> setRailExpanded(bool value) => _apply(
-    _state.copyWith(railExpanded: value),
-    boolKeys: {keyRailExpanded: value},
+  Future<void> setRailExpanded(bool value) => _enqueue(
+    () => _apply(
+      _state.copyWith(railExpanded: value),
+      boolKeys: {keyRailExpanded: value},
+    ),
   );
 
   @override
-  Future<void> setPageTryEntryHidden(bool value) => _apply(
-    _state.copyWith(pageTryEntryHidden: value),
-    boolKeys: {keyPageTryEntryHidden: value},
+  Future<void> setPageTryEntryHidden(bool value) => _enqueue(
+    () => _apply(
+      _state.copyWith(pageTryEntryHidden: value),
+      boolKeys: {keyPageTryEntryHidden: value},
+    ),
   );
 
   @override
-  Future<void> setLanguage(AppLanguage language) => _apply(
-    _state.copyWith(language: language),
-    keys: {keyLanguage: language.toJson()},
+  Future<void> setLanguage(AppLanguage language) => _enqueue(
+    () => _apply(
+      _state.copyWith(language: language),
+      keys: {keyLanguage: language.toJson()},
+    ),
   );
 
   @override
-  Future<void> setLastBackupAt(DateTime time) {
+  Future<void> setLastBackupAt(DateTime time) => _enqueue(() {
     final int millis = time.millisecondsSinceEpoch;
     return _apply(
       _state.copyWith(lastBackupAtEpochMs: millis),
       intKeys: {keyLastBackupAt: millis},
     );
-  }
+  });
 
   @override
   Future<void> restore(AppSettingsState state) =>
@@ -639,7 +742,7 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
     });
   }
 
-  /// The writes of the collection, one after the other.
+  /// The settings writes, one after the other.
   ///
   /// Two changes that overlap (the user ticks two markers before the first
   /// write lands) must not read the same state: the second one would write
@@ -647,22 +750,16 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
   /// would be lost.
   Future<void> _writes = Future<void>.value();
 
-  /// Enqueue primitive shared by every writer of collection state: each job
-  /// waits for the previous one to finish, then runs. A failed job is swallowed
-  /// for the chain (the error still reaches its own caller) so the next job
-  /// still runs from the stored state.
+  /// Each settings job waits for the previous one to finish. A failure goes
+  /// back to its caller, and the next job still runs from the stored state.
   Future<T> _enqueue<T>(Future<T> Function() action) {
     final Future<T> run = _writes.then((_) => action());
     _writes = run.then<void>((_) {}, onError: (Object _, StackTrace stack) {});
     return run;
   }
 
-  /// Applies [change] to the collection the repository holds when the write
-  /// runs, not when it was asked for.
-  ///
-  /// The writes are serialised: each one starts when the previous one has
-  /// landed, so the merge is always made on the latest collection.
-  Future<void> _mutate(AppSettings Function(AppSettings) change) =>
+  @override
+  Future<void> updateCollection(AppSettings Function(AppSettings) change) =>
       _enqueue(() => _writeCollection(change(_state.settings)));
 
   Future<void> _apply(
@@ -672,6 +769,14 @@ final class StoredAppSettingsRepository implements AppSettingsRepository {
     Map<String, int> intKeys = const {},
     Map<String, List<String>> stringListKeys = const {},
   }) async {
+    if (_store case final RecoveringKeyValueStore store) {
+      store.checkWritable([
+        ...keys.keys,
+        ...boolKeys.keys,
+        ...intKeys.keys,
+        ...stringListKeys.keys,
+      ]);
+    }
     for (final entry in stringListKeys.entries) {
       await _store.setStringList(entry.key, entry.value);
     }

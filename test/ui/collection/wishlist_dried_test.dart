@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,14 +9,22 @@ import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/color_utils.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/purchase_advisor.dart';
+import 'package:ink_lab/core/set_advisor.dart';
 import 'package:ink_lab/core/shopping_list.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/icons/ink_icons.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
+import 'package:ink_lab/ui/pages/collection/dried_card.dart';
+import 'package:ink_lab/ui/pages/collection/marker_status_row.dart';
+import 'package:ink_lab/ui/pages/collection/wishlist_card.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/match/match_result_tile.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 import 'package:ink_lab/ui/widgets/color_swatch_tile.dart';
+import 'package:ink_lab/ui/widgets/ink_button.dart';
+import 'package:ink_lab/ui/widgets/ink_disclosure.dart';
 
 import '../../support/l10n.dart';
 import '../match/match_test_support.dart';
@@ -58,6 +68,35 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _waitForPurchases(WidgetTester tester) async {
+  final pending = _key('buy-next-pending');
+  await tester.pumpAndSettle();
+  // The card keeps the previous suggestions while a ranking runs, so wait
+  // for the ranking itself and not only for the pending slot.
+  var running = 0;
+  for (final FutureBuilder<List<VerifiedPurchaseSuggestion>> builder
+      in tester.widgetList<FutureBuilder<List<VerifiedPurchaseSuggestion>>>(
+        find.byType(
+          FutureBuilder<List<VerifiedPurchaseSuggestion>>,
+          skipOffstage: false,
+        ),
+      )) {
+    final future = builder.future;
+    if (future == null) continue;
+    running++;
+    unawaited(future.whenComplete(() => running--));
+  }
+  await tester.pump();
+  bool busy() => running > 0 || pending.evaluate().isNotEmpty;
+  for (var i = 0; i < 500 && busy(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pumpAndSettle();
+  }
+  expect(pending, findsNothing);
+}
+
 /// Opens the detail sheet of [code] in Swatches.
 Future<void> _openDetail(WidgetTester tester, String code) async {
   await tester.enterText(find.byType(TextField), code);
@@ -93,7 +132,331 @@ Future<void> _tapMenu(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+MarkerColor _marker(String code, String hex) => MarkerColor(
+  brandId: MarkerBrand.ohuhuOahu.id,
+  newCode: code,
+  newName: 'Name $code',
+  oldCode: code,
+  oldName: 'Name $code',
+  hex: hex,
+  sets: const <String>[],
+);
+
+class _CountingCatalogue extends ListBase<MarkerColor> {
+  _CountingCatalogue(this._colors);
+
+  final List<MarkerColor> _colors;
+  int reads = 0;
+
+  @override
+  int get length => _colors.length;
+
+  @override
+  set length(int value) => throw UnsupportedError('read-only catalogue');
+
+  @override
+  MarkerColor operator [](int index) {
+    reads++;
+    return _colors[index];
+  }
+
+  @override
+  void operator []=(int index, MarkerColor value) =>
+      throw UnsupportedError('read-only catalogue');
+}
+
 void main() {
+  testWidgets(
+    'collapsed WishlistCard does not build its body, rows or copy list',
+    (WidgetTester tester) async {
+      final List<MarkerColor> catalog = <MarkerColor>[
+        _marker('B2', '2060c0'),
+        _marker('B10', '2161c1'),
+        _marker('R5', 'cc2222'),
+        _marker('G3', '22aa44'),
+      ];
+      final AppScope scope = AppScope.inMemory(
+        markers: _markers(),
+        settingsState: AppSettingsState(
+          onboardingCompleted: true,
+          settings: AppSettings(
+            extraMarkerIds: const <String>{'ohuhu_oahu:B2', 'ohuhu_oahu:R5'},
+          ),
+        ),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WishlistCard(
+                brand: MarkerBrand.ohuhuOahu,
+                catalog: catalog,
+                nameDisplayMode: NameDisplayMode.newOnly,
+              ),
+            ),
+          ),
+        ),
+      );
+      await scope.wishlist.add('ohuhu_oahu:B10');
+      await scope.wishlist.add('ohuhu_oahu:G3');
+      await scope.markerExtras.setLevel('ohuhu_oahu:R5', InkLevel.runningOut);
+
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.wishlistCount(2)), findsOneWidget);
+      expect(find.text(l10n.wishlistRunningOutCount(1)), findsOneWidget);
+
+      final InkDisclosure disclosure = tester.widget<InkDisclosure>(
+        find.byKey(const ValueKey<String>('wishlist-disclosure')),
+      );
+      expect(disclosure.expanded, isFalse);
+      // Collapsed: must pass an empty placeholder rather than eagerly building
+      // the full body, duplicate notes and copy list.
+      expect(disclosure.child, isA<SizedBox>());
+    },
+  );
+
+  testWidgets('collapsed DriedCard does not build its body or rows', (
+    WidgetTester tester,
+  ) async {
+    final List<MarkerColor> catalog = <MarkerColor>[
+      _marker('B2', '2060c0'),
+      _marker('B10', '2161c1'),
+    ];
+    final AppScope scope = AppScope.inMemory(
+      markers: _markers(),
+      settingsState: AppSettingsState(onboardingCompleted: true),
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DriedCard(
+              brand: MarkerBrand.ohuhuOahu,
+              catalog: catalog,
+              nameDisplayMode: NameDisplayMode.newOnly,
+            ),
+          ),
+        ),
+      ),
+    );
+    await scope.dried.add('ohuhu_oahu:B10');
+    await scope.dried.add('ohuhu_oahu:B2');
+
+    await tester.pumpWidget(scope);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.driedCount(2)), findsOneWidget);
+    expect(find.text(l10n.driedHint), findsOneWidget);
+
+    final InkDisclosure disclosure = tester.widget<InkDisclosure>(
+      find.byKey(const ValueKey<String>('dried-disclosure')),
+    );
+    expect(disclosure.expanded, isFalse);
+    expect(disclosure.child, isA<SizedBox>());
+  });
+
+  testWidgets(
+    'expanded WishlistCard renders sorted rows, duplicate notes, running out and copies shopping list',
+    (WidgetTester tester) async {
+      String? copiedText;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (MethodCall call) async {
+          if (call.method == 'Clipboard.setData') {
+            copiedText =
+                (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
+      final _CountingCatalogue catalog = _CountingCatalogue(<MarkerColor>[
+        _marker('B2', '2060c0'),
+        _marker('B10', '2161c1'), // near-duplicate of owned B2
+        _marker('B3', 'cc2222'), // far from owned B2
+        _marker('R5', '884422'), // owned, running out
+      ]);
+      final AppScope scope = AppScope.inMemory(
+        markers: _markers(),
+        settingsState: AppSettingsState(
+          onboardingCompleted: true,
+          settings: AppSettings(
+            extraMarkerIds: const <String>{'ohuhu_oahu:B2', 'ohuhu_oahu:R5'},
+          ),
+        ),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WishlistCard(
+                brand: MarkerBrand.ohuhuOahu,
+                catalog: catalog,
+                nameDisplayMode: NameDisplayMode.newOnly,
+              ),
+            ),
+          ),
+        ),
+      );
+      await scope.wishlist.add('ohuhu_oahu:B10');
+      await scope.wishlist.add('ohuhu_oahu:B3');
+      await scope.markerExtras.setLevel('ohuhu_oahu:R5', InkLevel.runningOut);
+
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('wishlist-disclosure')),
+      );
+      await tester.pumpAndSettle();
+
+      // Natural sort order: B3 before B10.
+      final double b3Top = tester
+          .getTopLeft(
+            find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B3')),
+          )
+          .dy;
+      final double b10Top = tester
+          .getTopLeft(
+            find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B10')),
+          )
+          .dy;
+      expect(b3Top, lessThan(b10Top));
+
+      // Near-duplicate note on B10, none on B3.
+      expect(
+        tester
+            .widget<MarkerStatusRow>(
+              find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B10')),
+            )
+            .notes,
+        <String>[l10n.wishlistDuplicateNote('B2')],
+      );
+      expect(
+        tester
+            .widget<MarkerStatusRow>(
+              find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B3')),
+            )
+            .notes,
+        isEmpty,
+      );
+
+      // Running-out group lists R5.
+      expect(
+        find.byKey(const ValueKey<String>('running-out-row-ohuhu_oahu:R5')),
+        findsOneWidget,
+      );
+
+      // Copy produces the exact shopping list text.
+      await tester.tap(find.byKey(const ValueKey<String>('wishlist-copy')));
+      await tester.pumpAndSettle();
+      expect(
+        copiedText,
+        shoppingListText(<MarkerColor>[
+          catalog[2],
+          catalog[1],
+        ], mode: NameDisplayMode.newOnly),
+      );
+
+      // Removing B3 leaves B10 with its duplicate note intact and reuses the
+      // catalogue and owned markers already prepared for the expanded list.
+      final int reads = catalog.reads;
+      await tester.tap(
+        find.byKey(const ValueKey<String>('wishlist-remove-ohuhu_oahu:B3')),
+      );
+      await tester.pumpAndSettle();
+      expect(catalog.reads, reads);
+      expect(
+        find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B3')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<MarkerStatusRow>(
+              find.byKey(const ValueKey<String>('wishlist-row-ohuhu_oahu:B10')),
+            )
+            .notes,
+        <String>[l10n.wishlistDuplicateNote('B2')],
+      );
+    },
+  );
+
+  testWidgets('expanded DriedCard renders sorted rows and unmarks markers', (
+    WidgetTester tester,
+  ) async {
+    final List<MarkerColor> catalog = <MarkerColor>[
+      _marker('B2', '2060c0'),
+      _marker('B10', '2161c1'),
+    ];
+    final AppScope scope = AppScope.inMemory(
+      markers: _markers(),
+      settingsState: AppSettingsState(onboardingCompleted: true),
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DriedCard(
+              brand: MarkerBrand.ohuhuOahu,
+              catalog: catalog,
+              nameDisplayMode: NameDisplayMode.newOnly,
+            ),
+          ),
+        ),
+      ),
+    );
+    await scope.dried.add('ohuhu_oahu:B10');
+    await scope.dried.add('ohuhu_oahu:B2');
+
+    await tester.pumpWidget(scope);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('dried-disclosure')));
+    await tester.pumpAndSettle();
+
+    final double b2Top = tester
+        .getTopLeft(
+          find.byKey(const ValueKey<String>('dried-row-ohuhu_oahu:B2')),
+        )
+        .dy;
+    final double b10Top = tester
+        .getTopLeft(
+          find.byKey(const ValueKey<String>('dried-row-ohuhu_oahu:B10')),
+        )
+        .dy;
+    expect(b2Top, lessThan(b10Top));
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('dried-unmark-ohuhu_oahu:B2')),
+    );
+    await tester.pumpAndSettle();
+    expect(scope.dried.contains('ohuhu_oahu:B2'), isFalse);
+    expect(
+      find.byKey(const ValueKey<String>('dried-row-ohuhu_oahu:B2')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('dried-row-ohuhu_oahu:B10')),
+      findsOneWidget,
+    );
+  });
+
   setUpAll(loadAppFonts);
 
   group('wishlist in the swatch detail', () {
@@ -104,24 +467,53 @@ void main() {
       // BV04 is not in the default collection (Classic 160).
       await _openDetail(tester, 'BV04');
 
+      // A marker the user does not have offers the wishlist first.
+      final Finder primary = _key('swatch-primary');
+      Finder label(String text) =>
+          find.descendant(of: primary, matching: find.text(text));
+      expect(label(l10n.wishlistAdd), findsOneWidget);
       await _openMenu(tester);
-      expect(_key('swatch-menu-wishlist'), findsOneWidget);
-      expect(find.text(l10n.wishlistAdd), findsOneWidget);
+      expect(_key('swatch-menu-wishlist'), findsNothing);
       // Not owned, so it cannot be marked as dried out.
       expect(_key('swatch-menu-dried'), findsNothing);
 
-      await tester.tap(_key('swatch-menu-wishlist'));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await tester.tap(primary);
       await tester.pumpAndSettle();
       expect(scope.wishlist.contains('BV04'), isTrue);
       // The status line of the header says it.
       expect(find.text(l10n.swatchesStatusWished), findsOneWidget);
 
-      await _openMenu(tester);
-      expect(find.text(l10n.wishlistRemove), findsOneWidget);
-      await tester.tap(_key('swatch-menu-wishlist'));
+      expect(label(l10n.wishlistRemove), findsOneWidget);
+      expect(
+        tester.widget<InkButton>(primary).variant,
+        InkButtonVariant.secondary,
+      );
+      await tester.tap(primary);
       await tester.pumpAndSettle();
       expect(scope.wishlist.contains('BV04'), isFalse);
       expect(find.text(l10n.swatchesStatusWished), findsNothing);
+    });
+
+    testWidgets('an owned blender shows the palette action off and keeps the '
+        'wishlist in the menu', (WidgetTester tester) async {
+      final AppScope scope = await pumpSwatches(tester);
+      await scope.settings.addExtraMarkerIds(<String>{'ohuhu_oahu:0'});
+      await tester.pumpAndSettle();
+      await _openDetail(tester, '0');
+
+      final InkButton primary = tester.widget<InkButton>(
+        _key('swatch-primary'),
+      );
+      expect(primary.label, l10n.swatchesAddToPalette);
+      expect(primary.icon, InkIcons.columns);
+      expect(primary.onPressed, isNull);
+      // Its own brand: nothing about brands to explain.
+      expect(_key('swatch-other-brand-note'), findsNothing);
+      await _openMenu(tester);
+      expect(_key('swatch-menu-wishlist'), findsOneWidget);
     });
 
     testWidgets('the wishlist is per brand', (WidgetTester tester) async {
@@ -228,6 +620,53 @@ void main() {
   });
 
   group('My collection', () {
+    testWidgets(
+      'confirmed set removal updates the wishlist and keeps refills',
+      (tester) async {
+        final scope = await _pumpCollection(tester);
+        const refill = 'ohuhu_oahu:B08';
+        const otherBrand = 'decotime:01';
+        final settings = AppSettings(
+          ownedSetIds: const {'classic_120'},
+          extraMarkerIds: const {refill},
+        );
+        await scope.settings.setCollection(settings);
+        await scope.dried.add(refill);
+        final advice = adviseSets(
+          colors: _catalogue(),
+          brand: MarkerBrand.ohuhuOahu,
+          ownedSetIds: settings.ownedSetIds,
+          ownedMarkerCodes: settings.ownedMarkerCodes,
+          driedColorIds: scope.dried.ids,
+        );
+        final set = advice.ranked.firstWhere(
+          (entry) => entry.set == OhuhuSet.pastel48,
+        );
+        await scope.wishlist.update(
+          add: [
+            for (final marker in set.freshMarkers) marker.colorId,
+            refill,
+            otherBrand,
+          ],
+        );
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, _key('collection-set-advisor'));
+        await _tapVisible(tester, _key('set-advisor-row-pastel_48'));
+        await _tapVisible(tester, _key('set-advisor-remove'));
+        await _tapVisible(tester, find.text(l10n.collectionRemoveConfirm));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expect(scope.wishlist.ids, {refill, otherBrand});
+        expect(find.text(l10n.wishlistCount(1)), findsOneWidget);
+        await _tapVisible(tester, _key('wishlist-disclosure'));
+        expect(_key('wishlist-row-$refill'), findsOneWidget);
+        expect(_key('wishlist-row-$otherBrand'), findsNothing);
+      },
+    );
+
     testWidgets('the wishlist lists the markers and removes them', (
       WidgetTester tester,
     ) async {
@@ -340,15 +779,28 @@ void main() {
             w.key is ValueKey<String> &&
             (w.key! as ValueKey<String>).value.startsWith(prefix),
       );
+      await _waitForPurchases(tester);
       // Three suggestions inline...
       expect(rows('buy-next-ohuhu'), findsNWidgets(3));
-      expect(find.textContaining('Improves'), findsWidgets);
+      expect(
+        find.text('Used in at least 1 default scene palette, Blonde Hair'),
+        findsOneWidget,
+      );
       expect(_key('buy-next-empty'), findsNothing);
 
       // ...and "See all" opens the full ranking.
       await _tapVisible(tester, _key('collection-buy-next-see-all'));
       final Finder allRows = rows('buy-all-ohuhu');
       expect(allRows, findsNWidgets(10));
+      expect(
+        find.descendant(
+          of: _key('buy-all-ohuhu_oahu:Y03'),
+          matching: find.text(
+            'Used in at least 1 default scene palette, Blonde Hair',
+          ),
+        ),
+        findsOneWidget,
+      );
 
       final List<MarkerColor> catalogue = _catalogue();
       final Set<String> owned = <String>{
@@ -370,6 +822,49 @@ void main() {
       expect(scope.wishlist.contains(firstId), isTrue);
       await _tapVisible(tester, _key('buy-all-wish-$firstId'));
       expect(scope.wishlist.contains(firstId), isFalse);
+    });
+
+    testWidgets('a newer collection replaces a pending purchase ranking', (
+      tester,
+    ) async {
+      final scope = await _pumpCollection(tester);
+      await _waitForPurchases(tester);
+      await scope.settings.setCollection(
+        AppSettings(ownedSetIds: {'classic_40'}),
+      );
+      await tester.pumpAndSettle();
+      // The previous suggestions stay while the new ranking runs.
+      expect(_key('buy-next-pending'), findsNothing);
+      expect(find.textContaining('default scene palette'), findsWidgets);
+
+      await scope.settings.setCollection(
+        AppSettings(ownedSetIds: {'classic_120'}),
+      );
+      await _waitForPurchases(tester);
+      expect(
+        find.text(
+          'Used in at least 9 default scene palettes, including Starry Night, Golden Fur',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('14 default scene palettes'), findsNothing);
+    });
+
+    testWidgets('an own-colour revision refreshes the purchase ranking', (
+      tester,
+    ) async {
+      final scope = await _pumpCollection(tester);
+      final original = await _allSuggestedIds(tester);
+      expect(original.first, 'ohuhu_oahu:Y03');
+
+      await scope.ownColors.set('ohuhu_oahu:Y03', '000000');
+      await _waitForPurchases(tester);
+      expect(
+        find.text('Used in at least 1 default scene palette, Blonde Hair'),
+        findsNothing,
+      );
+      final revised = await _allSuggestedIds(tester);
+      expect(revised, isNot(contains('ohuhu_oahu:Y03')));
     });
 
     testWidgets('"What to buy next" asks for a collection first', (
@@ -397,7 +892,7 @@ void main() {
       )) {
         await scope.dried.add(c.colorId);
       }
-      await tester.pumpAndSettle();
+      await _waitForPurchases(tester);
       expect((await _allSuggestedIds(tester)).join(','), isNot(before));
     });
 
@@ -449,7 +944,7 @@ void main() {
       await tester.tap(_key('match-canvas'));
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.matchSubtitle(8)), findsOneWidget);
+      expect(find.textContaining(l10n.matchSubtitle(8)), findsOneWidget);
       Finder bestHas(String code) => find.descendant(
         of: find.byType(BestMatchTile),
         matching: find.text(code),
@@ -458,12 +953,12 @@ void main() {
 
       await scope.dried.add(classic.first.colorId);
       await tester.pumpAndSettle();
-      expect(find.text(l10n.matchSubtitle(7)), findsOneWidget);
+      expect(find.textContaining(l10n.matchSubtitle(7)), findsOneWidget);
       expect(bestHas(classic.first.newCode), findsNothing);
 
       await scope.dried.remove(classic.first.colorId);
       await tester.pumpAndSettle();
-      expect(find.text(l10n.matchSubtitle(8)), findsOneWidget);
+      expect(find.textContaining(l10n.matchSubtitle(8)), findsOneWidget);
       expect(bestHas(classic.first.newCode), findsOneWidget);
     });
 
@@ -530,6 +1025,7 @@ void main() {
 
 /// The full "What to buy next" ranking, read from its "See all" selector.
 Future<List<String>> _allSuggestedIds(WidgetTester tester) async {
+  await _waitForPurchases(tester);
   await _tapVisible(tester, _key('collection-buy-next-see-all'));
   final List<String> ids = <String>[
     for (final Element e

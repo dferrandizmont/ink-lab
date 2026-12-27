@@ -34,7 +34,7 @@ class ChartTapDock extends StatelessWidget {
   final ChartTapSession session;
   final CustomCatalog catalog;
   final VoidCallback? onSkip;
-  final VoidCallback onChoose;
+  final VoidCallback? onChoose;
   final VoidCallback? onUndo;
 
   /// The two lines of "Next": the code in `code`, the name in `secondary`.

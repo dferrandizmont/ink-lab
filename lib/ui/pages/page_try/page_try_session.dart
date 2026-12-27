@@ -183,6 +183,8 @@ final class PageTrySession extends ChangeNotifier {
   final PageTryCornerDetector? _findCorners;
   final PageTryDraftStore? _draftStore;
   Timer? _draftTimer;
+  Timer? _draftDeadline;
+  bool _draftWriteQueued = false;
   bool _draftDirty = false;
   int _draftRevision = 0;
   String? _entryId;
@@ -355,6 +357,7 @@ final class PageTrySession extends ChangeNotifier {
   int _tileLoad = 0;
   bool _suspending = false;
   bool _suspended = false;
+  int _pendingSuspensions = 0;
   PageTryDraft? _snapshot;
   int _appliedRevision = 0;
   int _paintRevision = 0;
@@ -898,7 +901,7 @@ final class PageTrySession extends ChangeNotifier {
     final all = coordinates.toList();
     final ready = <TileCoordinates, ui.Image>{};
     final available = <TileCoordinates, RgbaTile>{
-      if (highlight == null)
+      if (highlight == null && view.simulation == null)
         for (final RgbaTile tile in normalTiles) tile.coordinates: tile,
     };
     try {
@@ -912,10 +915,14 @@ final class PageTrySession extends ChangeNotifier {
           for (final TileCoordinates tile in batch)
             if (available[tile] case final RgbaTile rendered) rendered,
           if (missing.isNotEmpty)
-            ...await engine.tiles(missing, highlightedZones: highlight),
+            ...await engine.tiles(
+              missing,
+              highlightedZones: highlight,
+              simulation: view.simulation,
+            ),
         ];
         if (!current()) return;
-        final List<ui.Image> images = await _uploadTiles(rgba, view);
+        final List<ui.Image> images = await _uploadTiles(rgba);
         for (var j = 0; j < rgba.length; j++) {
           ready[rgba[j].coordinates] = images[j];
         }
@@ -934,18 +941,11 @@ final class PageTrySession extends ChangeNotifier {
     }
   }
 
-  Future<List<ui.Image>> _uploadTiles(
-    List<RgbaTile> tiles,
-    PageTryView view,
-  ) async {
+  Future<List<ui.Image>> _uploadTiles(List<RgbaTile> tiles) async {
     Future<List<ui.Image>> upload() => Future.wait(<Future<ui.Image>>[
       for (final RgbaTile tile in tiles)
         Future<ui.Image>.sync(
-          () => _uploadTile(
-            applyPageTryView(tile.rgba, view),
-            tile.width,
-            tile.height,
-          ),
+          () => _uploadTile(tile.rgba, tile.width, tile.height),
         ),
     ], cleanUp: (ui.Image image) => image.dispose());
     try {
@@ -1418,13 +1418,21 @@ final class PageTrySession extends ChangeNotifier {
     if (_picking && !leaving) return Future<void>.value();
     _photoRequest++;
     _picking = false;
-    return _chain(_suspend);
+    // A draft write may hold the lifecycle queue while it waits for paint.
+    // Invalidate exports as soon as suspension is requested.
+    _pendingSuspensions++;
+    return _chain(() async {
+      try {
+        await _suspend();
+      } finally {
+        _pendingSuspensions--;
+      }
+    });
   }
 
   Future<void> _suspend() async {
     if (_disposed) return;
     if (_suspended) {
-      _draftTimer?.cancel();
       await _writeDraft();
       return;
     }
@@ -1447,7 +1455,7 @@ final class PageTrySession extends ChangeNotifier {
         _stage = PageTryStage.capture;
       } finally {
         _suspending = false;
-        _draftTimer?.cancel();
+        _cancelDraftTimers();
       }
       _generation++;
       _busy = false;
@@ -1457,9 +1465,8 @@ final class PageTrySession extends ChangeNotifier {
       _disposeTiles();
       _pendingTiles.clear();
       notifyListeners();
-      await engine.dispose();
-      if (_disposed) return;
       await _writeDraft();
+      await engine.dispose();
     } else if (_stage == PageTryStage.crop || _stage == PageTryStage.preview) {
       await _dropPage();
       _notice = PageTryNotice.photoDiscarded;
@@ -1639,6 +1646,54 @@ final class PageTrySession extends ChangeNotifier {
     }
   }
 
+  /// Captures the live page identity for an export and its UI handoff.
+  bool Function() pageExportGuard() {
+    final engine = _engine;
+    final generation = _generation;
+    return () =>
+        !_disposed &&
+        _pendingSuspensions == 0 &&
+        !_suspended &&
+        _stage == PageTryStage.paint &&
+        generation == _generation &&
+        engine?.page != null &&
+        identical(engine, _engine);
+  }
+
+  /// Renders the running page and optionally captures its editable draft.
+  /// The paint queue keeps marker-only changes ordered with the pixel state.
+  Future<({Uint8List png, PageTryDraft? draft})?> exportPage({
+    required bool includeSnapshot,
+    bool requirePaint = false,
+    bool Function()? wanted,
+  }) async {
+    final engine = _engine;
+    final pageIsCurrent = pageExportGuard();
+    bool current() => pageIsCurrent() && (wanted?.call() ?? true);
+    if (engine == null || engine.isClosed || !pageIsCurrent()) return null;
+    return _queuePaint(() async {
+      if (engine.isClosed || !current() || (requirePaint && !hasPaint)) {
+        return null;
+      }
+      try {
+        final result = await engine.exportPng(includeSnapshot: includeSnapshot);
+        if (engine.isClosed || !current()) return null;
+        if (result.revision != _paintRevision) {
+          throw const LineArtEngineException(
+            'The export revision is out of sync.',
+          );
+        }
+        return (
+          png: result.png,
+          draft: includeSnapshot ? _draftFor(result.snapshot!) : null,
+        );
+      } on LineArtEngineException {
+        if (!current()) return null;
+        rethrow;
+      }
+    });
+  }
+
   /// Captures the engine's paint and the corresponding marker identities.
   Future<PageTryDraft?> capturePage() async {
     final LineArtEngine? engine = _engine;
@@ -1648,24 +1703,26 @@ final class PageTrySession extends ChangeNotifier {
         if (generation != _generation) return null;
         final LineArtSnapshot snapshot = await engine.snapshot();
         if (generation != _generation) return null;
-        return PageTryDraft(
-          snapshot,
-          markers: _zoneMarkers,
-          undoMarkers: _undoMarkers,
-          redoMarkers: _redoMarkers,
-          hiddenRedo: _hiddenRedo,
-          entryId: _entryId,
-          basePaintedPhoto: _basePaintedPhoto,
-          hasUnsavedChanges: _unsavedPage,
-          prefillDecision: _prefillDecision,
-          prefilledZones: _prefilledZones,
-          baseline: _baseline,
-          baselineColors: _baselineColors,
-        );
+        return _draftFor(snapshot);
       });
     }
     return _snapshot;
   }
+
+  PageTryDraft _draftFor(LineArtSnapshot snapshot) => PageTryDraft(
+    snapshot,
+    markers: _zoneMarkers,
+    undoMarkers: _undoMarkers,
+    redoMarkers: _redoMarkers,
+    hiddenRedo: _hiddenRedo,
+    entryId: _entryId,
+    basePaintedPhoto: _basePaintedPhoto,
+    hasUnsavedChanges: _unsavedPage,
+    prefillDecision: _prefillDecision,
+    prefilledZones: _prefilledZones,
+    baseline: _baseline,
+    baselineColors: _baselineColors,
+  );
 
   Future<PageTryDraft?> readDraft() =>
       _chain(() async => canOfferDraft ? _draftStore!.read() : null);
@@ -1675,15 +1732,34 @@ final class PageTrySession extends ChangeNotifier {
     if (_draftStore == null) return;
     _draftDirty = true;
     _draftRevision++;
+    if (_draftWriteQueued) return;
+    _draftDeadline ??= Timer(const Duration(seconds: 8), _queueDraftWrite);
     _draftTimer?.cancel();
-    _draftTimer = Timer(const Duration(seconds: 3), () {
-      unawaited(_chain(_writeDraft));
-    });
+    _draftTimer = Timer(const Duration(milliseconds: 1500), _queueDraftWrite);
+  }
+
+  void _cancelDraftTimers() {
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    _draftDeadline?.cancel();
+    _draftDeadline = null;
+  }
+
+  void _queueDraftWrite() {
+    _cancelDraftTimers();
+    _draftWriteQueued = true;
+    unawaited(
+      _chain(() {
+        _draftWriteQueued = false;
+        return _writeDraft();
+      }),
+    );
   }
 
   Future<void> _writeDraft() async {
+    _cancelDraftTimers();
     final PageTryDraftStore? store = _draftStore;
-    if (store == null || !_draftDirty) return;
+    if (_disposed || store == null || !_draftDirty) return;
     final int revision = _draftRevision;
     try {
       final PageTryDraft? draft = await capturePage();
@@ -1745,7 +1821,7 @@ final class PageTrySession extends ChangeNotifier {
       } else {
         await _retryPendingDeletes(retryPendingDeletes);
       }
-      _draftTimer?.cancel();
+      _cancelDraftTimers();
       _draftDirty = false;
     } catch (_) {
       // Link the retained copy to the saved revision as a clean draft.
@@ -1827,7 +1903,7 @@ final class PageTrySession extends ChangeNotifier {
   }
 
   Future<void> _dropPage({bool loadingPhoto = false}) async {
-    _draftTimer?.cancel();
+    _cancelDraftTimers();
     _draftDirty = false;
     _storedDraft = false;
     _entryId = null;
@@ -2001,7 +2077,7 @@ final class PageTrySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _draftTimer?.cancel();
+    _cancelDraftTimers();
     _photoRequest++;
     _generation++;
     _highlightedMarkerId = null;

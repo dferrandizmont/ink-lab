@@ -30,7 +30,7 @@ class DiaryMarkerPickerSheet extends StatefulWidget {
   /// Writes the brand under each name, for a list that mixes brands.
   final bool showBrand;
 
-  /// The markers that can be picked (the collection of the current brand).
+  /// The markers that can be picked in the current scope.
   final List<MarkerColor> markers;
 
   /// The `brandId:CODE` ids picked so far.
@@ -113,12 +113,15 @@ class _DiaryMarkerPickerSheetState extends State<DiaryMarkerPickerSheet> {
                       button: true,
                       selected: on,
                       excludeSemantics: true,
+                      onTap: () => _toggle(marker),
                       label: widget.showBrand
                           ? '${marker.newCode}, ${marker.newName}, '
                                 '${brandLabel(context.l10n, MarkerBrand.fromId(marker.brandId))}'
                           : '${marker.newCode}, ${marker.newName}',
                       child: InkWell(
-                        key: ValueKey<String>('diary-marker-${marker.newCode}'),
+                        key: ValueKey<String>(
+                          'diary-marker-${widget.showBrand ? marker.colorId : marker.newCode}',
+                        ),
                         onTap: () => _toggle(marker),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(

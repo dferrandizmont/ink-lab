@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/color_utils.dart';
+import 'package:ink_lab/core/colourless_blender.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/shading_set.dart';
 import 'package:ink_lab/ui/pages/swatches/swatch_neighbours_section.dart';
@@ -46,14 +47,16 @@ bool _blue(MarkerColor c) {
 /// the other rows, so that every kind of state can be built from it.
 MarkerColor _baseWithWarm(List<MarkerColor> all) => all.firstWhere(
   (MarkerColor c) {
-    if (_blue(c)) return false;
+    if (_blue(c) || isColourlessBlender(c)) return false;
     final ShadingSet set = findShadingSet(c, all);
     return set.warm.isNotEmpty &&
         set.warm.length < ShadingRules.maxOptions &&
         set.neutral.length + set.cool.length >= 2;
   },
   orElse: () => all.firstWhere((MarkerColor c) {
-    return !_blue(c) && findShadingSet(c, all).warm.isNotEmpty;
+    return !_blue(c) &&
+        !isColourlessBlender(c) &&
+        findShadingSet(c, all).warm.isNotEmpty;
   }),
 );
 
@@ -182,6 +185,26 @@ void main() {
   });
 
   group('states', () {
+    testWidgets('a pending collection does not show shadows from the old one', (
+      WidgetTester tester,
+    ) async {
+      await _pump(
+        tester,
+        env: _phone,
+        marker: base,
+        owned: Future<List<MarkerColor>>.value(oahu),
+      );
+      final Finder warm = _key('swatch-shading-warm-0');
+      expect(warm, findsOneWidget);
+
+      final pending = Completer<List<MarkerColor>>();
+      await _pump(tester, env: _phone, marker: base, owned: pending.future);
+      expect(warm, findsNothing);
+      pending.complete(<MarkerColor>[]);
+      await tester.pumpAndSettle();
+      expect(warm, findsNothing);
+    });
+
     testWidgets('one row each, light to dark, with free places marked', (
       WidgetTester tester,
     ) async {
@@ -272,6 +295,30 @@ void main() {
         );
         expect(tester.widget<Visibility>(rows.first).visible, isFalse);
       }
+    });
+
+    testWidgets('empty temperature rows allow for a simple shadow', (
+      WidgetTester tester,
+    ) async {
+      final List<MarkerColor> copic = await _load(MarkerBrand.copic);
+      final MarkerColor rose = copic.firstWhere((c) => c.newCode == 'R01');
+      final MarkerColor shade = copic.firstWhere((c) => c.newCode == 'RV14');
+      await _pump(
+        tester,
+        env: _phone,
+        marker: rose,
+        owned: Future<List<MarkerColor>>.value(<MarkerColor>[shade]),
+      );
+      expect(
+        find.descendant(
+          of: _key('swatch-shadow'),
+          matching: find.text(shade.newCode),
+        ),
+        findsOneWidget,
+      );
+      expect(_key('swatch-shading-none'), findsOneWidget);
+      expect(_inRows('No shadow fits this colour.'), findsNothing);
+      expect(_inRows(l10n.swatchShadingNone), findsOneWidget);
     });
 
     testWidgets('an unreadable collection is an empty one', (
@@ -402,7 +449,8 @@ void main() {
         brand: MarkerBrand.ohuhuOahu,
         ownedSetIds: const <String>{'classic_160'},
       );
-      return (marker: _baseWithWarm(owned), owned: owned);
+      final pigments = owned.where((color) => !isColourlessBlender(color));
+      return (marker: _baseWithWarm(pigments.toList()), owned: owned);
     }
 
     for (final (String name, Size size) in <(String, Size)>[

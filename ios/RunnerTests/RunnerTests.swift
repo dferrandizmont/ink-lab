@@ -28,4 +28,15 @@ class RunnerTests: XCTestCase {
       try callerDirectory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
   }
 
+  func testWindowControlsAddOnlyTheMissingTopInset() {
+    XCTAssertEqual(WindowControlsViewController.extraTopInset(plain: 32, clearOfControls: 32), 0)
+    XCTAssertEqual(WindowControlsViewController.extraTopInset(plain: 0, clearOfControls: 44), 44)
+    XCTAssertEqual(WindowControlsViewController.extraTopInset(plain: 32, clearOfControls: 0), 0)
+  }
+
+  func testMainStoryboardStartsWithTheWindowControlsController() {
+    let storyboard = UIStoryboard(name: "Main", bundle: Bundle(for: AppDelegate.self))
+    XCTAssertTrue(storyboard.instantiateInitialViewController() is WindowControlsViewController)
+  }
+
 }

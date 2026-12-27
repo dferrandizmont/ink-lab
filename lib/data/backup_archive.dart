@@ -131,7 +131,8 @@ final class BackupArchiveService {
       for (final entry in entries) ?entry.paintedPhoto,
     }) {
       if (!isSafePhotoName(name)) continue;
-      final Uint8List? bytes = await backup.artworkDiary.editablePageStore.read(
+      final Uint8List? bytes = await readAttachmentOrThrow(
+        backup.artworkDiary.editablePageStore,
         name,
       );
       if (bytes == null) continue;
@@ -188,7 +189,7 @@ final class BackupArchiveService {
     final foundPhotos = <String>{};
     int omittedPhotos = 0;
     for (final String name in photoNames.where(isSafePhotoName)) {
-      final Uint8List? bytes = await photos.read(name);
+      final Uint8List? bytes = await readAttachmentOrThrow(photos, name);
       if (bytes == null) continue;
       final Uint8List? clean = await _cleanPhoto(bytes);
       if (clean == null) {
@@ -287,9 +288,12 @@ final class BackupArchiveService {
         // A backup made before custom markers keeps the swatch photos of
         // the device's custom markers: an incoming photo with one of their
         // names is staged under a new one.
-        final Map<String, String> renames = wanted.summary.legacy
-            ? await _renamesFor(wanted.photos ?? const <String>{}, contents)
-            : const <String, String>{};
+        final Map<String, String> renames = await _renamesFor(
+          wanted.photos ?? const <String>{},
+          contents,
+          legacy: wanted.summary.legacy,
+          preserveExisting: references.cleanupSuspended,
+        );
         String staged(String name) => renames[name] ?? name;
         final files = <_BackupFile>[];
         final foundPhotos = <String>{};
@@ -327,6 +331,7 @@ final class BackupArchiveService {
             ));
           }
         }
+        await backup.beginRestoreWrites();
         final written = await _writeFiles(files);
         final BackupSummary summary;
         try {
@@ -385,12 +390,22 @@ final class BackupArchiveService {
   /// photo the restore keeps ([BackupService.keptPhotoNames]).
   Future<Map<String, String>> _renamesFor(
     Set<String> wanted,
-    _ArchiveContents contents,
-  ) async {
-    final Set<String> kept = backup.keptPhotoNames;
+    _ArchiveContents contents, {
+    required bool legacy,
+    required bool preserveExisting,
+  }) async {
+    if (!legacy && !preserveExisting) return const {};
+    final Set<String> kept = legacy ? backup.keptPhotoNames : const {};
+    final pages = backup.artworkDiary.editablePageStore;
     final Map<String, String> renames = <String, String>{};
     for (final String name in contents.photos.keys) {
-      if (!wanted.contains(name) || !kept.contains(name)) continue;
+      if (!wanted.contains(name)) continue;
+      final hasPage = contents.pages.containsKey(name);
+      final exists =
+          preserveExisting &&
+          (await readAttachmentOrThrow(photos, name) != null ||
+              (hasPage && await readAttachmentOrThrow(pages, name) != null));
+      if (!kept.contains(name) && !exists) continue;
       final int dot = name.lastIndexOf('.');
       final String extension = dot > 0 ? name.substring(dot) : '';
       String stem = dot > 0 ? name.substring(0, dot) : name;
@@ -402,7 +417,9 @@ final class BackupArchiveService {
             !contents.photos.containsKey(candidate) &&
             !kept.contains(candidate) &&
             !renames.containsValue(candidate) &&
-            await photos.read(candidate) == null) {
+            await readAttachmentOrThrow(photos, candidate) == null &&
+            (!hasPage ||
+                await readAttachmentOrThrow(pages, candidate) == null)) {
           renames[name] = candidate;
           break;
         }
@@ -858,22 +875,16 @@ final class BackupArchiveService {
   }
 
   Future<void> _undoFiles(List<_PreviousFile> written) async {
-    final references = ArtworkPhotoReferences.of(
-      backup.artworkDiary.photoStore,
-    );
+    final keepNewFiles = backup.restoreRollbackIncomplete;
     for (final (:store, :name, :undo) in written.reversed) {
       try {
         if (undo == null) {
-          if (identical(store, photos)) {
-            await references.deleteUnused([name], from: store);
-          } else {
-            await references.deleteUnusedPages([name], store);
-          }
+          if (!keepNewFiles) await store.delete(name);
         } else {
           await undo();
         }
       } catch (_) {
-        // Nothing more can be done for this one; the others still can.
+        backup.restoreRollbackFailed();
       }
     }
   }

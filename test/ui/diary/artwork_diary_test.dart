@@ -1,19 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/ideas_engine.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_diary_view.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/diary/artwork_photo_viewer.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
+import 'package:ink_lab/ui/pages/page_try/page_try_page.dart';
+import 'package:ink_lab/ui/pages/page_try/page_try_session.dart';
 import 'package:ink_lab/ui/pages/palette/saved_palettes_sheet.dart';
 import 'package:ink_lab/ui/theme/app_typography.dart';
 import 'package:ink_lab/ui/widgets/ink_segmented.dart';
 
+import '../../support/editable_page.dart';
 import '../../support/l10n.dart';
+import '../../support/temporary_photo_read.dart';
+import '../page_try/page_try_test_support.dart' show settle;
 import 'diary_test_support.dart';
 
 /// The first [count] markers of the default collection, in code order.
@@ -64,6 +72,256 @@ Future<void> _openMenu(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'the unfinished filter follows live entries and keeps global statistics',
+    (tester) async {
+      final scope = await pumpDiary(
+        tester,
+        setup: (scope) async {
+          await scope.artworkDiary.save(
+            entry(
+              id: 'old',
+              status: ArtworkStatus.inProgress,
+              date: DateTime(2026, 10, 1),
+            ),
+          );
+          await scope.artworkDiary.save(
+            entry(id: 'middle', date: DateTime(2026, 10, 2)),
+          );
+          await scope.artworkDiary.save(
+            entry(
+              id: 'new',
+              status: ArtworkStatus.inProgress,
+              date: DateTime(2026, 10, 3),
+            ),
+          );
+        },
+      );
+      final Finder filter = key('diary-status-filter');
+      final Finder progress = find.descendant(
+        of: filter,
+        matching: find.text(l10n.diaryStatusInProgress),
+      );
+      final Finder all = find.descendant(
+        of: filter,
+        matching: find.text(l10n.ideasCategoryAll),
+      );
+      final Finder newest = key('diary-entry-new');
+      final Finder middle = key('diary-entry-middle');
+      final Finder oldest = key('diary-entry-old');
+      List<Key?> cardKeys() {
+        final cards =
+            [
+              for (final card in [newest, middle, oldest])
+                if (card.evaluate().isNotEmpty) card,
+            ]..sort((a, b) {
+              final first = tester.getTopLeft(a);
+              final second = tester.getTopLeft(b);
+              return first.dy == second.dy
+                  ? first.dx.compareTo(second.dx)
+                  : first.dy.compareTo(second.dy);
+            });
+        return cards.map((card) => tester.widget(card).key).toList();
+      }
+
+      expect(cardKeys(), [
+        const ValueKey('diary-entry-new'),
+        const ValueKey('diary-entry-middle'),
+        const ValueKey('diary-entry-old'),
+      ]);
+      expect(filter, findsOneWidget);
+      final bounds = tester.getRect(filter);
+      await tester.tap(progress);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(filter), bounds);
+      expect(middle, findsNothing);
+      expect(cardKeys(), [
+        const ValueKey('diary-entry-new'),
+        const ValueKey('diary-entry-old'),
+      ]);
+      expect(find.textContaining(l10n.diaryStatsArtworks(3)), findsOneWidget);
+
+      await _openEntry(tester, 'new');
+      await tester.tap(
+        find.descendant(
+          of: key('diary-status'),
+          matching: find.text(l10n.diaryStatusFinished),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'diary-save');
+      expect(newest, findsNothing);
+      await scope.artworkDiary.save(
+        entry(id: 'old', date: DateTime(2026, 10, 1)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.diaryNothingInProgress), findsOneWidget);
+      expect(find.text(l10n.diaryEmptyTitle), findsNothing);
+      expect(find.textContaining(l10n.diaryStatsArtworks(3)), findsOneWidget);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      expect(newest, findsOneWidget);
+      expect(middle, findsOneWidget);
+      expect(oldest, findsOneWidget);
+      for (final id in ['new', 'middle', 'old']) {
+        await scope.artworkDiary.delete(id);
+      }
+      await tester.pumpAndSettle();
+      expect(filter, findsNothing);
+      expect(find.text(l10n.diaryEmptyTitle), findsOneWidget);
+    },
+  );
+
+  testWidgets('continuation, photo and editor have separate actions', (
+    tester,
+  ) async {
+    final session = PageTrySession();
+    PageTrySession.shared = session;
+    addTearDown(() {
+      PageTrySession.shared = null;
+      session.dispose();
+    });
+    late String photo;
+    await pumpDiary(
+      tester,
+      setup: (scope) async {
+        photo = await scope.artworkDiary.addPhoto(tinyPng);
+        await scope.artworkDiary.save(
+          ArtworkEntry(
+            id: 'digital',
+            title: 'Digital',
+            date: DateTime(2026, 10, 4),
+            status: ArtworkStatus.inProgress,
+            photos: [photo],
+            paintedPhoto: photo,
+            createdAtEpochMs: 1,
+          ),
+        );
+        await scope.artworkDiary.save(
+          entry(id: 'paper', status: ArtworkStatus.inProgress),
+        );
+        await scope.artworkDiary.save(entry(id: 'finished'));
+      },
+    );
+
+    final Finder action = find.byTooltip(l10n.diaryContinuePainting);
+    expect(action, findsOneWidget);
+    expect(
+      find.descendant(of: key('diary-entry-digital'), matching: action),
+      findsOneWidget,
+    );
+    await _tapKey(tester, 'diary-thumb-$photo');
+    expect(find.byType(ArtworkPhotoViewer), findsOneWidget);
+    await tester.tap(find.byTooltip(l10n.commonClose));
+    await tester.pumpAndSettle();
+    await _openEntry(tester, 'digital');
+    expect(find.byType(ArtworkEntryPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.byType(PageTryPage), findsOneWidget);
+    expect(find.byType(ArtworkEntryPage), findsNothing);
+    expect(find.text(l10n.pageTryDiaryPageUnavailable), findsOneWidget);
+  });
+
+  testWidgets(
+    'continuing the right painting preserves unrelated work on cancel',
+    (tester) async {
+      final editable = (await tester.runAsync(
+        () => editablePageFixture().timeout(const Duration(seconds: 20)),
+      ))!;
+      final diary = newDiary().diary;
+      final session = PageTrySession();
+      PageTrySession.shared = session;
+      addTearDown(() {
+        PageTrySession.shared = null;
+        session.dispose();
+      });
+      bool prepared = false;
+      Object? preparationError;
+      unawaited(
+        session
+            .openDiaryPage('other', 'other.jpg', editable)
+            .then((_) async {
+              session.setTool(PageTryTool.erase);
+              await session.tapAt(16, 16);
+              final photo = await diary.addPhoto(tinyPng);
+              await diary.save(
+                ArtworkEntry(
+                  id: 'target',
+                  title: 'Target',
+                  date: DateTime(2026, 10, 4),
+                  status: ArtworkStatus.inProgress,
+                  photos: [photo],
+                  paintedPhoto: photo,
+                  createdAtEpochMs: 1,
+                ),
+                editablePage: editable,
+              );
+            })
+            .catchError((Object error) {
+              preparationError = error;
+            })
+            .whenComplete(() => prepared = true),
+      );
+      await settle(tester, () => prepared);
+      expect(preparationError, isNull);
+      expect(session.hasUnsavedPage, isTrue);
+      final revision = session.revision;
+
+      await pumpDiary(tester, diary: diary);
+
+      final action = find.byTooltip(l10n.diaryContinuePainting);
+      final prompt = find.text(l10n.pageTryNewTitle);
+      await tester.tap(action);
+      await settle(tester, () => prompt.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+      expect(session.entryId, 'other');
+      expect(session.revision, revision);
+      expect(session.hasUnsavedPage, isTrue);
+      expect(find.byType(PageTryPage), findsNothing);
+
+      await tester.tap(action);
+      await settle(tester, () => prompt.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.pageTryNewConfirm));
+      final page = find.byType(PageTryPage);
+      await settle(tester, () => page.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(session.entryId, 'target');
+      expect(session.hasPage, isTrue);
+    },
+  );
+
+  testWidgets(
+    'a failed diary photo read keeps the reference and blocks saving until retry',
+    (tester) async {
+      final photos = TemporaryPhotoRead()..photos.put('original.jpg', tinyPng);
+      final diary = StoredArtworkDiaryRepository(
+        InMemoryKeyValueStore(),
+        photos: photos,
+        storage: InMemoryArtworkDiaryStorage(),
+      );
+      final original = entry(photos: ['original.jpg']);
+      await diary.save(original);
+      await pumpDiary(tester, diary: diary);
+      await _openEntry(tester, original.id);
+      expect(_canSave(tester), isFalse);
+      expect(diary.entries.single.photos, ['original.jpg']);
+      await tester.tap(find.text(l10n.commonTryAgain));
+      await tester.pumpAndSettle();
+      expect(key('diary-photo-0'), findsOneWidget);
+      expect(_canSave(tester), isTrue);
+      await _tapKey(tester, 'diary-save');
+      expect(diary.entries.single.photos, ['original.jpg']);
+      expect(await photos.read('original.jpg'), tinyPng);
+    },
+  );
+
   group('the Diary segment of the Ideas tab', () {
     testWidgets('sits next to Ideas and shows the empty state', (
       WidgetTester tester,

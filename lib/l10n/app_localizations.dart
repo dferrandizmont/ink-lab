@@ -106,6 +106,78 @@ abstract class AppLocalizations {
     Locale('pt'),
   ];
 
+  /// No description provided for @commonTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get commonTryAgain;
+
+  /// No description provided for @startupReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink Lab couldn’t read your data.'**
+  String get startupReadFailed;
+
+  /// No description provided for @startupDataDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read {data}. A copy was kept. Restore a backup to recover your data.'**
+  String startupDataDamaged(String data);
+
+  /// No description provided for @startupDataDamagedCopiesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read {data}. Some copies couldn’t be made. Restore a backup to recover your data.'**
+  String startupDataDamagedCopiesFailed(String data);
+
+  /// No description provided for @startupRestoreInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The last restore didn’t finish. Choose the backup again or continue with the data on this device.'**
+  String get startupRestoreInterrupted;
+
+  /// No description provided for @settingsBackupDamagedData.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is incomplete. Some data couldn’t be read.'**
+  String get settingsBackupDamagedData;
+
+  /// No description provided for @recoveryMatchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Match history'**
+  String get recoveryMatchHistory;
+
+  /// No description provided for @recoveryOwnColors.
+  ///
+  /// In en, this message translates to:
+  /// **'My colours'**
+  String get recoveryOwnColors;
+
+  /// No description provided for @recoveryPrintedCharts.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed charts'**
+  String get recoveryPrintedCharts;
+
+  /// No description provided for @importCodesReused.
+  ///
+  /// In en, this message translates to:
+  /// **'Some codes were used in older work. Importing them can change the colours in that work.'**
+  String get importCodesReused;
+
+  /// No description provided for @importUsageUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t check where these codes are used. Try again.'**
+  String get importUsageUnchecked;
+
+  /// No description provided for @importAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Import anyway'**
+  String get importAnyway;
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
@@ -529,7 +601,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAiExplainColourTheory.
   ///
   /// In en, this message translates to:
-  /// **'Palettes come from the built-in colour-theory engine. No AI, nothing leaves your device.'**
+  /// **'Palettes come from the built-in colour-theory engine. No AI is used, and they stay on your device.'**
   String get settingsAiExplainColourTheory;
 
   /// No description provided for @settingsAiExplainOnDevice.
@@ -1456,6 +1528,12 @@ abstract class AppLocalizations {
   /// **'Save palette'**
   String get paletteSaveButton;
 
+  /// No description provided for @paletteSaveLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette limit reached. Delete one for this brand first.'**
+  String get paletteSaveLimit;
+
   /// No description provided for @paletteSavedButton.
   ///
   /// In en, this message translates to:
@@ -1690,12 +1768,6 @@ abstract class AppLocalizations {
   /// **'Go to My collection'**
   String get missingMarkersAction;
 
-  /// No description provided for @paletteCustomModeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom palette mode is manual: load a saved palette or apply one from Ideas.'**
-  String get paletteCustomModeHint;
-
   /// No description provided for @paletteNoSuggestions.
   ///
   /// In en, this message translates to:
@@ -1873,8 +1945,20 @@ abstract class AppLocalizations {
   /// No description provided for @swatchesAddToPalette.
   ///
   /// In en, this message translates to:
-  /// **'Add to palette'**
+  /// **'Use as palette base'**
   String get swatchesAddToPalette;
+
+  /// Menu entry of the swatch detail: add this marker to the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'I own this'**
+  String get swatchesOwnMarker;
+
+  /// Menu entry of the swatch detail: take this loose marker out of the collection.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from collection'**
+  String get swatchesRemoveOwnedMarker;
 
   /// No description provided for @swatchesLayoutGrid.
   ///
@@ -1917,24 +2001,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Labels'**
   String get swatchesLabelMode;
-
-  /// No description provided for @swatchesToggleLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch between the grid and the list'**
-  String get swatchesToggleLayout;
-
-  /// No description provided for @swatchesGridLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Grid'**
-  String get swatchesGridLayout;
-
-  /// No description provided for @swatchesListLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'List'**
-  String get swatchesListLayout;
 
   /// No description provided for @swatchesNewCode.
   ///
@@ -8941,7 +9007,7 @@ abstract class AppLocalizations {
   /// No description provided for @matchClearDialogBody.
   ///
   /// In en, this message translates to:
-  /// **'Every saved pick is removed. This cannot be undone.'**
+  /// **'This removes the picks shown here.'**
   String get matchClearDialogBody;
 
   /// No description provided for @matchCancelButton.
@@ -9456,12 +9522,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Classic {label}'**
   String swatchesClassicPack(String label);
-
-  /// No description provided for @ideasPaletteSent.
-  ///
-  /// In en, this message translates to:
-  /// **'The “{title}” palette is ready in Palette.'**
-  String ideasPaletteSent(String title);
 
   /// No description provided for @matchSubtitle.
   ///
@@ -12490,7 +12550,7 @@ abstract class AppLocalizations {
   /// No description provided for @buyNextReasonScenes.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Improves 1 scene: {scenes}} other{Improves {count} scenes: {scenes}}}'**
+  /// **'{count, plural, =1{Used in at least 1 default scene palette, {scenes}} other{Used in at least {count} default scene palettes, including {scenes}}}'**
   String buyNextReasonScenes(int count, String scenes);
 
   /// No description provided for @buyNextReasonGap.
@@ -12510,6 +12570,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing to suggest: your markers already cover every scene well.'**
   String get buyNextComplete;
+
+  /// No description provided for @buyNextFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The suggestions could not be prepared.'**
+  String get buyNextFailed;
 
   /// No description provided for @buyNextRefill.
   ///
@@ -12720,6 +12786,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing different to add'**
   String get setAdvisorNothingToAdd;
+
+  /// Title of the confirmation before removing wishlist entries of a set.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 from your wishlist?} other{Remove {count} from your wishlist?}}'**
+  String setAdvisorRemoveCount(int count);
+
+  /// Body of that confirmation: the wishes may not all come from this set.
+  ///
+  /// In en, this message translates to:
+  /// **'This includes colours you added separately or from another set.'**
+  String get setAdvisorRemoveOverlap;
 
   /// The open set is now part of the collection.
   ///
@@ -13032,6 +13110,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Finished'**
   String get diaryStatusFinished;
+
+  /// Diary filtered to unfinished artworks, with none of them.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in progress.'**
+  String get diaryNothingInProgress;
 
   /// No description provided for @diaryNewTitle.
   ///
@@ -13828,7 +13912,7 @@ abstract class AppLocalizations {
   /// In place of the three rows when all are empty. Keep it short, and true whatever the cause.
   ///
   /// In en, this message translates to:
-  /// **'No shadow fits this colour.'**
+  /// **'No warm, neutral or cool shadow fits.'**
   String get swatchShadingNone;
 
   /// Screen reader label of one shadow swatch.
@@ -13882,7 +13966,7 @@ abstract class AppLocalizations {
   /// No description provided for @swatchBlendNothingBetween.
   ///
   /// In en, this message translates to:
-  /// **'These two are close enough to blend straight into each other.'**
+  /// **'Try blending these two directly.'**
   String get swatchBlendNothingBetween;
 
   /// No description provided for @swatchBlendNoneBetween.
@@ -14173,12 +14257,6 @@ abstract class AppLocalizations {
   /// **'Screens change colours. To see them as they are, set the brightness to the maximum and turn off True Tone, Night Shift or reading mode.'**
   String get pageTryBrightness;
 
-  /// No description provided for @pageTryCropTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn and crop'**
-  String get pageTryCropTitle;
-
   /// No description provided for @pageTryCropSemantics.
   ///
   /// In en, this message translates to:
@@ -14262,12 +14340,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move down'**
   String get pageTryCropMoveDown;
-
-  /// No description provided for @pageTryStraighten.
-  ///
-  /// In en, this message translates to:
-  /// **'Straighten'**
-  String get pageTryStraighten;
 
   /// No description provided for @pageTryContinue.
   ///
@@ -15472,7 +15544,7 @@ abstract class AppLocalizations {
   /// No description provided for @customSetAllColoured.
   ///
   /// In en, this message translates to:
-  /// **'Every marker has a colour.'**
+  /// **'No markers need a colour.'**
   String get customSetAllColoured;
 
   /// No description provided for @importNewer.

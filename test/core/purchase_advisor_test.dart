@@ -30,6 +30,93 @@ String _hex(double hue, [double s = 1, double v = 1]) =>
     rgbToHex(hsvToRgb(hue, s, v));
 
 void main() {
+  group('verified scene purchases', () {
+    late List<MarkerColor> range;
+    late List<Scene> scenes;
+
+    setUpAll(() async {
+      final repo = MarkerRepository(
+        loadAsset: (path) => File(path).readAsStringSync(),
+      );
+      range = brandRangeColors(
+        colors: await repo.loadColors(MarkerBrand.ohuhuOahu),
+        brand: MarkerBrand.ohuhuOahu,
+      );
+      scenes = (await repo.loadScenes()).scenes;
+    });
+
+    for (final (set, expectations) in const [
+      (
+        'classic_40',
+        [
+          ('E415', 23, 14, ['Golden Fur', 'Gold']),
+          ('E22', 17, 9, ['Olive Skin', 'Gold']),
+        ],
+      ),
+      (
+        'classic_120',
+        [
+          ('E22', 15, 9, ['Starry Night', 'Golden Fur']),
+          ('Y03', 13, 3, ['Gold', 'Blonde Hair']),
+          ('YG06', 8, 0, <String>[]),
+          ('YG66', 6, 0, <String>[]),
+        ],
+      ),
+      (
+        'classic_160',
+        [
+          ('Y03', 8, 1, ['Blonde Hair']),
+        ],
+      ),
+    ]) {
+      test('$set checks credited palettes in theoretical rank order', () {
+        final owned = ownedColors(
+          colors: range,
+          brand: MarkerBrand.ohuhuOahu,
+          ownedSetIds: {set},
+        );
+        final theoretical = suggestPurchases(
+          range: range,
+          owned: owned,
+          scenes: scenes,
+        );
+        final actual = suggestVerifiedPurchases(
+          range: range,
+          owned: owned,
+          scenes: scenes,
+        );
+        expect(
+          actual.map((s) => s.color.colorId),
+          theoretical.map((s) => s.color.colorId),
+        );
+        if (set == 'classic_160') expect(actual.first.color.newCode, 'Y03');
+        for (final (code, credited, verified, examples) in expectations) {
+          final result = actual.firstWhere((s) => s.color.newCode == code);
+          expect(result.ranked.improvedScenes, credited, reason: code);
+          expect(result.sceneCount, verified, reason: code);
+          expect(result.examples.map((s) => s.label), examples, reason: code);
+        }
+      });
+    }
+
+    test('a refill that becomes the scene base gets credit', () {
+      final scene = _scene('red', [
+        [0],
+      ]);
+      final red = color('R1', 'ff0000');
+      final blue = color('B1', '0000ff');
+      final blender = color('0', 'ff0000');
+      final result = suggestVerifiedPurchases(
+        range: [red, blue, blender],
+        owned: [blue, blender],
+        scenes: [scene],
+      ).single;
+      expect(result.color, red);
+      expect(result.sceneCount, 1);
+      expect(result.examples, [scene]);
+    });
+  });
+
   group('sceneRoleTargets', () {
     test('turns the seed by the hue offset and moves value and saturation', () {
       const Scene scene = Scene(

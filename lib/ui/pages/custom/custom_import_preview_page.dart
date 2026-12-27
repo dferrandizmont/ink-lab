@@ -50,6 +50,8 @@ class CustomImportPreviewPage extends StatefulWidget {
       _CustomImportPreviewPageState();
 }
 
+enum _ReuseChoice { apply, prefix }
+
 class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
   late final TextEditingController _name = TextEditingController(
     text: cutToScalars(
@@ -62,6 +64,7 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
   bool _ownNew = true;
   bool _useShared = false;
   bool _busy = false;
+  bool _confirmingReuse = false;
   String? _error;
 
   @override
@@ -117,20 +120,77 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
       scope.customRepository.snapshot,
     );
     if (preview.addCount == 0 && (_isNew || _updateCount(preview) == 0)) return;
+    final revision = scope.customRepository.revision;
+    final options = (_name.text, _prefix.text, _ownNew, _useShared);
+    final route = ModalRoute.of(context);
+    bool previewIsCurrent() =>
+        mounted &&
+        (route?.isCurrent ?? true) &&
+        scope.customRepository.revision == revision &&
+        options == (_name.text, _prefix.text, _ownNew, _useShared);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      final codes = <String>{
+        for (final row in preview.rows)
+          if (row.included && row.status == CustomImportStatus.newMarker)
+            row.code!,
+      };
+      if (codes.isNotEmpty) {
+        final usage = await scope.customService.usageOf(codes);
+        if (!mounted || !previewIsCurrent()) return;
+        if (!usage.complete) {
+          setState(() => _error = l10n.importUsageUnchecked);
+          return;
+        }
+        if (usage.inHistory) {
+          setState(() => _confirmingReuse = true);
+          final choice = await showDialog<_ReuseChoice>(
+            context: context,
+            builder: (context) => AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: InkSpacing.gutter,
+                vertical: InkSpacing.section,
+              ),
+              scrollable: true,
+              title: Text(l10n.importPreviewTitle),
+              content: Text(l10n.importCodesReused),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(l10n.settingsCancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, _ReuseChoice.apply),
+                  child: Text(l10n.importAnyway),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, _ReuseChoice.prefix),
+                  child: Text(l10n.importPrefix),
+                ),
+              ],
+            ),
+          );
+          if (!previewIsCurrent()) return;
+          if (choice == _ReuseChoice.prefix) {
+            setState(() => _prefixOpen = true);
+          }
+          if (choice != _ReuseChoice.apply) return;
+        }
+      }
       // The brand first: a change to the settings after the import would
       // end its Undo (spec §4.12), and a new set is about the custom brand.
       if (_isNew && scope.settings.brand != MarkerBrand.custom) {
         await scope.settings.setBrand(MarkerBrand.custom);
       }
+      if (!previewIsCurrent()) return;
       final CustomImportApplied applied = await scope.customService.applyImport(
         preview,
-        useSharedColors: _useShared,
+        useSharedColors: options.$4,
       );
+      if (!mounted || !(route?.isCurrent ?? true)) return;
       // Back to where the paste began; a new set opens on its own page. The
       // notice comes last: it belongs to the page that stays on top, and
       // opening a page closes the notice of the one before.
@@ -164,11 +224,14 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
       );
       await opened;
     } on CustomMarkerOperationException {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l10n.customOperationFailed;
-      });
+      if (mounted) setState(() => _error = l10n.customOperationFailed);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _confirmingReuse = false;
+        });
+      }
     }
   }
 
@@ -346,7 +409,7 @@ class _CustomImportPreviewPageState extends State<CustomImportPreviewPage> {
             expand: true,
             // "Add 200, update 150" may take two lines on a narrow phone.
             maxLines: 2,
-            loading: _busy,
+            loading: _busy && !_confirmingReuse,
             onPressed: canApply ? _apply : null,
           ),
         ],

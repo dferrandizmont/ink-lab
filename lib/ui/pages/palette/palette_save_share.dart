@@ -4,40 +4,60 @@ part of 'palette_page.dart';
 extension _PaletteSaveShare on _PalettePageState {
   Future<void> _save() async {
     final scope = _scope;
-    final base = _stripBase;
-    if (scope == null || base == null || _suggestions.isEmpty) return;
-    // The base as the field names it: with its brand when the code alone
-    // would not say which marker it is ("DecoTime 91 Recommended").
-    final String baseLabel = _baseValue(base);
+    if (scope == null || _savingPalette || _suggestions.isEmpty) return;
+    final colors = _displayedColors();
+    final brand = _brand;
+    final mode = _mode;
+    final scene = _photoMode
+        ? PhotoScene.savedName
+        : _useScenario
+        ? _scenario.id
+        : null;
+    final baseIndex = _shownChain?.baseIndex ?? 0;
+    final base = colors[baseIndex];
+    final codes = _storedCodes(colors, brand);
+    final snapshot = _PaletteSnapshot.of(this);
     final NoticeTarget target = NoticeTarget(context);
-    final name = await _askName(
-      _photoMode
-          ? '$baseLabel ${context.l10n.paletteFromPhotoTitle}'
-          : _useScenario
-          ? '$baseLabel ${context.l10n.scenarioLabel(_scenario)}'
-          : '$baseLabel ${context.l10n.modeLabel(_mode)}',
-    );
-    if (name == null || name.isEmpty) return;
-    final now = DateTime.now();
-    await scope.savedPalettes.save(
-      SavedPalette(
-        id: now.microsecondsSinceEpoch.toString(),
-        brandId: _brand.id,
-        name: name,
-        baseCode: _storedCodes(<MarkerColor>[base]).single,
-        baseName: base.newName,
-        mode: _mode,
-        paletteSize: (_suggestions.length + 1).clamp(3, 5),
-        createdAtEpochMs: now.millisecondsSinceEpoch,
-        colorCodes: _currentCodes(base),
-        isCustom: _mode == PaletteMode.customPalette,
-        scenarioName: _photoMode
-            ? PhotoScene.savedName
-            : _useScenario
-            ? _scenario.id
-            : null,
-      ),
-    );
+    final suggestion = _stripBase == null && _shownChain == null
+        ? _draftTitle ?? _shareTitle
+        : '${_baseValue(base)} $_shareTitle';
+    final String name;
+    _savingPalette = true;
+    try {
+      final entered = await _askName(suggestion);
+      if (entered == null || entered.isEmpty) return;
+      name = entered;
+      final now = DateTime.now();
+      await scope.savedPalettes.save(
+        SavedPalette(
+          id: now.microsecondsSinceEpoch.toString(),
+          brandId: brand.id,
+          name: name,
+          baseCode: codes[baseIndex],
+          baseName: base.newName,
+          mode: mode,
+          paletteSize: colors.length,
+          createdAtEpochMs: now.millisecondsSinceEpoch,
+          colorCodes: codes,
+          isCustom: mode == PaletteMode.customPalette,
+          scenarioName: scene,
+        ),
+      );
+    } catch (error) {
+      if (mounted && target.isCurrent) {
+        ++_snackGeneration;
+        final l10n = context.l10n;
+        showMessage(
+          context,
+          error is SavedPaletteLimitException
+              ? l10n.paletteSaveLimit
+              : l10n.blendChartSaveFailed,
+        );
+      }
+      return;
+    } finally {
+      _savingPalette = false;
+    }
     unawaited(scope.reviewPrompt?.onSuccess());
     if (!mounted) return;
     // The confirmation is where the finger is: the Save button turns into
@@ -58,42 +78,34 @@ extension _PaletteSaveShare on _PalettePageState {
           ),
         );
     }
-    _setState(() {
-      _workedPalette = true;
-      _paletteEdited = false;
-    });
+    if (!snapshot.differsFrom(this)) {
+      _setState(() {
+        _workedPalette = true;
+        _paletteEdited = false;
+      });
+    }
   }
 
   /// The markers of the palette on screen in saved order: a chain in painting
-  /// order, light to dark, base in place; otherwise the base plus the
-  /// companions.
-  List<MarkerColor> _currentColors(MarkerColor base) => <MarkerColor>[
-    if (_shownChain != null)
-      ..._shownChain!.colors
-    else ...<MarkerColor>[
-      base,
-      for (final PaletteSuggestion suggestion in _suggestions) suggestion.color,
-    ],
-  ];
+  /// order, or the optional base followed by the companions.
+  List<MarkerColor> _displayedColors() =>
+      _shownChain?.colors ??
+      <MarkerColor>[
+        ?_stripBase,
+        for (final PaletteSuggestion suggestion in _suggestions)
+          suggestion.color,
+      ];
 
   /// [colors] as a saved palette stores them. A palette of the active brand
   /// alone is stored as it always was, by bare codes that belong to the
   /// palette's `brandId`; as soon as the palette on screen holds a marker of
   /// another brand, every marker is stored with its brand (`decotime:91`).
-  List<String> _storedCodes(List<MarkerColor> colors) {
-    final MarkerColor? base = _stripBase;
-    final bool branded = <MarkerColor>[
-      ...?(base == null ? null : _currentColors(base)),
-      ...colors,
-    ].any((MarkerColor c) => c.brandId != _brand.id);
+  List<String> _storedCodes(List<MarkerColor> colors, MarkerBrand brand) {
+    final bool branded = colors.any((c) => c.brandId != brand.id);
     return <String>[
       for (final MarkerColor c in colors) branded ? c.colorId : c.newCode,
     ];
   }
-
-  /// The codes saved for the palette on screen.
-  List<String> _currentCodes(MarkerColor base) =>
-      _storedCodes(_currentColors(base));
 
   /// Whether the palette on screen is already among the saved ones (the same
   /// markers in the same order), under any brand: a palette that mixes
@@ -102,15 +114,15 @@ extension _PaletteSaveShare on _PalettePageState {
   /// saveable again; changing the palette does too.
   bool get _isSaved {
     final AppScope? scope = _scope;
-    final MarkerColor? base = _stripBase;
-    if (scope == null || base == null || _suggestions.isEmpty) return false;
+    if (scope == null || _suggestions.isEmpty) return false;
     final List<String> codes = <String>[
-      for (final MarkerColor c in _currentColors(base)) c.colorId.toUpperCase(),
+      for (final MarkerColor c in _displayedColors()) c.colorId.toUpperCase(),
     ];
     return scope.savedPalettes.all.any((SavedPalette saved) {
       if (saved.colorCodes.length != codes.length) return false;
+      final savedIds = saved.colorIds;
       for (int i = 0; i < codes.length; i++) {
-        if (saved.colorIds[i].toUpperCase() != codes[i]) return false;
+        if (savedIds[i].toUpperCase() != codes[i]) return false;
       }
       return true;
     });
@@ -126,8 +138,7 @@ extension _PaletteSaveShare on _PalettePageState {
   /// Renders the palette on screen (AI and scene palettes included) as an
   /// image and opens the share sheet.
   Future<void> _sharePalette() async {
-    final MarkerColor? base = _stripBase;
-    if (_sharing || base == null || _suggestions.isEmpty) return;
+    if (_sharing || _suggestions.isEmpty) return;
     final PaletteCardData data = paletteCardData(
       title: _shareTitle,
       brand: _brand,
@@ -143,26 +154,18 @@ extension _PaletteSaveShare on _PalettePageState {
   List<SharedPaletteColor> _sharedColors() {
     final MarkerColor? base = _stripBase;
     final BlendingChain? chain = _shownChain;
-    if (chain != null) {
-      final List<String> chainRoles = blendingChainRoles(chain);
-      return <SharedPaletteColor>[
-        for (int i = 0; i < chain.colors.length; i++)
-          (color: chain.colors[i], role: context.l10n.roleLabel(chainRoles[i])),
-      ];
-    }
+    final colors = _displayedColors();
+    final l10n = context.l10n;
+    final roles = chain != null
+        ? blendingChainRoles(chain).map(l10n.roleLabel).toList()
+        : <String>[
+            if (base != null)
+              _photoMode ? _photoRole(base) : l10n.roleLabel(PaletteRoles.base),
+            for (final suggestion in _suggestions)
+              l10n.roleLabel(_roleFor(suggestion)),
+          ];
     return <SharedPaletteColor>[
-      if (base != null)
-        (
-          color: base,
-          role: _photoMode
-              ? _photoRole(base)
-              : context.l10n.roleLabel(PaletteRoles.base),
-        ),
-      for (final PaletteSuggestion suggestion in _suggestions)
-        (
-          color: suggestion.color,
-          role: context.l10n.roleLabel(_roleFor(suggestion)),
-        ),
+      for (final (i, color) in colors.indexed) (color: color, role: roles[i]),
     ];
   }
 
@@ -242,47 +245,62 @@ extension _PaletteSaveShare on _PalettePageState {
     // question must not open under it and be closed in its place.
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return false;
-    if (!approved &&
-        (await _approveReplacement(dropsLocks: true) == _Approval.refused ||
-            !mounted)) {
+    final int catalogVersion = _catalogVersion;
+    final List<MarkerColor> catalog = await _withBrands(_catalog, <String>{
+      ...palette.brandIds,
+      palette.brandOf(palette.baseCode).id,
+    });
+    if (!mounted || catalogVersion != _catalogVersion) return false;
+    final byId = <String, MarkerColor>{
+      for (final color in catalog)
+        if (!isColourlessBlender(color)) color.colorId.toUpperCase(): color,
+    };
+    final List<String> storedIds = palette.colorIds;
+    final List<MarkerColor> colors = [
+      for (final id in storedIds)
+        if (byId[id.toUpperCase()] case final MarkerColor color) color,
+    ];
+    final String baseId = palette.baseColorId.toUpperCase();
+    final MarkerColor? storedBase = byId[baseId];
+    // Older saves can hold the companions only. If the original base
+    // cannot be used, let the first surviving pigment head a Custom result.
+    final MarkerColor? base = storedBase ?? colors.firstOrNull;
+    final List<PaletteSuggestion> suggestions = [
+      for (final color in colors)
+        if (color.colorId != base?.colorId)
+          PaletteSuggestion(color: color, reason: PaletteReasons.loaded),
+    ];
+    final bool onlyBase =
+        storedBase != null &&
+        palette.mode == PaletteMode.customPalette &&
+        storedIds.length == 1 &&
+        storedIds.single.toUpperCase() == baseId;
+    if (base == null || (suggestions.isEmpty && !onlyBase)) {
+      if (!approved) showMessage(context, context.l10n.errNoAvailableColors);
       return false;
     }
-    final List<MarkerColor> catalog = await _withBrands(
-      _catalog,
-      palette.brandIds,
-    );
-    if (!mounted) return false;
+    if (onlyBase) {
+      suggestions.add(
+        PaletteSuggestion(color: base, reason: PaletteReasons.loaded),
+      );
+    }
+    if (!approved &&
+        (await _approveReplacement(dropsLocks: true) == _Approval.refused ||
+            !mounted ||
+            catalogVersion != _catalogVersion)) {
+      return false;
+    }
     final _PaletteSnapshot? previous = _snapshot();
-    final byCode = <String, MarkerColor>{
-      for (final color in catalog) color.colorId.toUpperCase(): color,
-    };
-    final suggestions = <PaletteSuggestion>[];
-    final String baseCode = palette.baseColorId.toUpperCase();
-    // A saved blending chain holds every step in painting order, base in place.
-    BlendingChain? chain;
-    final MarkerColor? chainBase = byCode[baseCode];
-    if (palette.mode == PaletteMode.blendingChain && chainBase != null) {
-      final List<MarkerColor> steps = <MarkerColor>[
-        for (final String code in palette.colorIds)
-          if (byCode[code.toUpperCase()] != null) byCode[code.toUpperCase()]!,
-      ];
-      if (steps.length >= 2 &&
-          steps.any((c) => c.colorId == chainBase.colorId)) {
-        chain = BlendingChain(colors: steps, base: chainBase);
-      }
-    }
-    for (final code in palette.colorIds) {
-      // The base is the first band of the strip, not a companion row. Older
-      // saved palettes hold the companions only.
-      if (code.toUpperCase() == baseCode) continue;
-      final color = byCode[code.toUpperCase()];
-      if (color != null) {
-        suggestions.add(
-          PaletteSuggestion(color: color, reason: PaletteReasons.loaded),
-        );
-      }
-    }
-    final MarkerColor? base = byCode[baseCode];
+    final PaletteMode mode = storedBase == null
+        ? PaletteMode.customPalette
+        : palette.mode;
+    // Saved chains include their base in painting order.
+    final BlendingChain? chain =
+        mode == PaletteMode.blendingChain &&
+            colors.length >= 2 &&
+            colors.any((c) => c.colorId == base.colorId)
+        ? BlendingChain(colors: colors, base: base)
+        : null;
     // The base field names the brand when the palette (or the collection)
     // holds more than the active one.
     final bool branded =
@@ -290,14 +308,14 @@ extension _PaletteSaveShare on _PalettePageState {
     _cancelAi();
     _setState(() {
       _catalog = catalog;
-      _baseInput = base == null
-          ? palette.baseCode
+      _baseInput = onlyBase
+          ? ''
           : markerCodeLabel(
               base,
-              mixed: branded,
+              mixed: branded || base.brandId != _brand.id,
               brandLabel: (brand) => brandLabel(context.l10n, brand),
             );
-      _mode = palette.mode;
+      _mode = mode;
       _paletteSize = (suggestions.length + 1).clamp(3, 5);
       _useScenario = false;
       _dropPhoto();
@@ -317,10 +335,34 @@ extension _PaletteSaveShare on _PalettePageState {
       // fresh result.
       _workedPalette = palette.id != _importedPaletteId;
       _paletteEdited = false;
+      _draftTitle = null;
       _notice = _PaletteNotice(_PaletteNoticeKind.loaded, name: palette.name);
     });
     if (previous != null && previous.differsFrom(this)) _offerUndo(previous);
     return true;
+  }
+
+  /// Records the displayed markers in order in a new diary entry.
+  Future<void> _addResultToDiary() async {
+    if (!mounted || _openingDiary || _suggestions.isEmpty) return;
+    final markerIds = <String>{
+      for (final item in _sharedColors()) item.color.colorId,
+    }.toList();
+    _openingDiary = true;
+    try {
+      final bool saved = await ArtworkEntryPage.open(
+        context,
+        initialMarkerIds: markerIds,
+        picker: widget.picker,
+      );
+      if (saved && mounted) {
+        _setState(
+          () => _notice = const _PaletteNotice(_PaletteNoticeKind.diary),
+        );
+      }
+    } finally {
+      _openingDiary = false;
+    }
   }
 
   /// Starts a diary entry linked to [palette], with its markers.

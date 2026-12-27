@@ -220,6 +220,7 @@ class _BlendChartPageState extends State<BlendChartPage> {
     final String title = context.l10n.blendChartTitle;
     final PaletteDraft draft = PaletteDraft(
       title: title,
+      useTitleForSave: false,
       suggestions: <PaletteSuggestion>[
         for (final (int i, String role) in const <String>[
           'Light',

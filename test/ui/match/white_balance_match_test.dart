@@ -102,6 +102,25 @@ void main() {
     expect(_sampledHex(tester), '#FFFFFF');
   });
 
+  testWidgets('shaded paper becomes neutral in samples and the preview', (
+    tester,
+  ) async {
+    const shaded = [143, 140, 136];
+    final image = imageFromRgb(8, 8, List.filled(64, shaded));
+    await _pump(tester, image);
+    await _pickPhoto(tester);
+    await _startWhite(tester);
+    await _tapHalf(tester, paper: true);
+
+    expect(find.text(l10n.matchWhiteBalanceOn), findsOneWidget);
+    await _tapHalf(tester, paper: true);
+    expect(_sampledHex(tester), '#FDFDFD');
+    final canvas = tester.widget<PhotoSampleCanvas>(
+      find.byType(PhotoSampleCanvas),
+    );
+    expect(canvas.balance!.apply(_int(shaded)), 0xFFFDFDFD);
+  });
+
   testWidgets('the photo preview is corrected only while the fix is on', (
     tester,
   ) async {

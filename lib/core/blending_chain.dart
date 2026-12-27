@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'models.dart';
+
+export 'colourless_blender.dart' show isColourlessBlender;
 
 /// Blending chains: three to five markers of one colour family that go from
 /// light to dark in steps small enough to blend with alcohol ink.
@@ -267,16 +270,25 @@ BlendingChainResult buildBlendingChains(
     baseNode,
     pool,
     lighter: true,
+    maxDepth: wanted - 1,
   );
-  final List<List<BlendingNode>> darkerPaths = _paths(
+  final List<List<List<BlendingNode>>> darkerByLength =
+      List<List<List<BlendingNode>>>.generate(
+        wanted,
+        (_) => <List<BlendingNode>>[],
+      );
+  for (final List<BlendingNode> path in _paths(
     baseNode,
     pool,
     lighter: false,
-  );
+    maxDepth: wanted - 1,
+  )) {
+    darkerByLength[path.length].add(path);
+  }
 
   List<BlendingChain> chains = const <BlendingChain>[];
   for (int n = wanted; n >= BlendingRules.minLength; n--) {
-    chains = _chainsOfLength(baseNode, n, lighterPaths, darkerPaths);
+    chains = _chainsOfLength(baseNode, n, lighterPaths, darkerByLength);
     if (chains.isNotEmpty) break;
   }
   // A marker at the very end of the lightness scale (black) cannot be asked
@@ -307,19 +319,6 @@ BlendingChainResult buildBlendingChains(
     darkerAvailable: darkerAvailable,
   );
 }
-
-/// Whether [color] is the colourless blender (it has no colour of its own and
-/// never belongs in a chain).
-///
-/// A marker that says it explicitly ([MarkerColor.blender], custom markers)
-/// is believed: a coloured custom `0` is a colour, and a custom blender with
-/// any code is a blender. The bundled brands leave it `null` and are
-/// recognised by the code `0` or a name with "blender".
-bool isColourlessBlender(MarkerColor color) =>
-    color.blender ??
-    (color.newCode == '0' ||
-        color.newName.toLowerCase().contains('blender') ||
-        color.oldName.toLowerCase().contains('blender'));
 
 /// The first marker of [colors] that is a real colour, never the colourless
 /// blender (an example of a marker code must be one a person would look for),
@@ -410,16 +409,17 @@ bool blendingCanFollow(BlendingNode light, BlendingNode dark) {
 /// is closest to the ideal go first.
 const int _branching = 6;
 
-/// Every path of up to four markers going away from [from] ([lighter] or
+/// Every path of up to [maxDepth] markers going away from [from] ([lighter] or
 /// darker), including the empty one.
 List<List<BlendingNode>> _paths(
   BlendingNode from,
   List<BlendingNode> pool, {
   required bool lighter,
+  required int maxDepth,
 }) {
   final List<List<BlendingNode>> out = <List<BlendingNode>>[<BlendingNode>[]];
   void walk(List<BlendingNode> path, BlendingNode last) {
-    if (path.length >= BlendingRules.maxLength - 1) return;
+    if (path.length >= maxDepth) return;
     final List<BlendingNode> next = <BlendingNode>[
       for (final BlendingNode n in pool)
         if (!path.contains(n) &&
@@ -448,15 +448,14 @@ List<BlendingChain> _chainsOfLength(
   BlendingNode base,
   int n,
   List<List<BlendingNode>> lighterPaths,
-  List<List<BlendingNode>> darkerPaths,
+  List<List<List<BlendingNode>>> darkerByLength,
 ) {
   final List<({List<BlendingNode> nodes, double cost})> found =
       <({List<BlendingNode> nodes, double cost})>[];
   for (final List<BlendingNode> up in lighterPaths) {
     final int need = n - 1 - up.length;
     if (need < 0) continue;
-    for (final List<BlendingNode> down in darkerPaths) {
-      if (down.length != need) continue;
+    for (final List<BlendingNode> down in darkerByLength[need]) {
       // Lightest first: the far end of the lighter path down to the darkest.
       final List<BlendingNode> nodes = <BlendingNode>[
         ...up.reversed,

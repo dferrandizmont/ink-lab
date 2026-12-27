@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SliverConstraints;
 
 import '../../../app_scope.dart';
 import '../../../core/collection_selection.dart';
@@ -80,6 +81,10 @@ class _IdeasPageState extends State<IdeasPage> {
   int _catalogVersion = 0;
 
   List<MarkerColor> _available = const <MarkerColor>[];
+
+  /// The swatch pool of [_available]: every plan of the page reads it, so the
+  /// collection is turned into CIELAB once, not once per idea.
+  IdeaSwatchPool _pool = IdeasEngine.swatchPool(const <MarkerColor>[]);
 
   /// The markers the user owns, the dried-out ones included: they are in the
   /// collection, they just cannot be used to build anything.
@@ -213,6 +218,7 @@ class _IdeasPageState extends State<IdeasPage> {
         ownedMarkerCodes: settings.ownedMarkerCodes,
         driedColorIds: scope.dried.ids,
       );
+      _pool = IdeasEngine.swatchPool(_available);
       _plans.clear();
       _loading = false;
     });
@@ -239,7 +245,12 @@ class _IdeasPageState extends State<IdeasPage> {
 
   IdeaPlan _planFor(IdeaPreset preset) => _plans.putIfAbsent(
     preset.id,
-    () => IdeasEngine.generatePlan(preset, _available, seed: _seedFor(preset)),
+    () => IdeasEngine.generatePlan(
+      preset,
+      _available,
+      seed: _seedFor(preset),
+      pool: _pool,
+    ),
   );
 
   List<IdeaPreset> get _filteredPresets {
@@ -304,9 +315,8 @@ class _IdeasPageState extends State<IdeasPage> {
     _applyToPalette(applied);
   }
 
-  /// Opens a new diary entry titled [title] (the idea's name) and confirms
-  /// it with a snackbar once it is saved.
-  Future<void> _addToDiary(String title) async {
+  /// Opens a prefilled diary entry and confirms once it is saved.
+  Future<void> _addToDiary(String title, List<String> markerIds) async {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
@@ -314,6 +324,7 @@ class _IdeasPageState extends State<IdeasPage> {
     final bool saved = await ArtworkEntryPage.open(
       context,
       title: title,
+      initialMarkerIds: markerIds,
       picker: widget.picker,
     );
     if (!saved) return;
@@ -327,24 +338,12 @@ class _IdeasPageState extends State<IdeasPage> {
       );
   }
 
-  /// Hands the palette (roles and reasons included) to the Palette page,
-  /// opens that tab and confirms it with a snackbar.
+  /// Hands the palette (roles and reasons included) to the Palette page.
   void _applyToPalette(IdeaPlan plan) {
     if (plan.palette.isEmpty) return;
     final String title = context.l10n.ideaTitle(plan.preset);
     paletteDraft.value = PaletteDraft(suggestions: plan.palette, title: title);
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-      context,
-    );
-    final String sent = context.l10n.ideasPaletteSent(title);
     _openPaletteTab();
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(
-        key: const ValueKey<String>('ideas-palette-sent'),
-        content: Text(sent),
-      ),
-    );
   }
 
   void _openPaletteTab() => widget.onOpenPalette?.call();
@@ -388,6 +387,53 @@ class _IdeasPageState extends State<IdeasPage> {
         : const <IdeaPreset>[];
     final DateTime today = widget.today ?? DateTime.now();
     final IdeaPreset featured = IdeasEngine.featuredFor(today);
+    final List<_Line> lines = <_Line>[
+      if (browsing)
+        _FixedLine(
+          () => _inset(
+            _FeaturedCard(
+              key: ValueKey<String>('ideas-featured-${featured.id}'),
+              preset: featured,
+              plan: _planFor(featured),
+              favorite: _favorites.contains(featured.id),
+              onToggleFavorite: () => _toggleFavorite(featured),
+              onOpen: () => _open(featured),
+            ),
+          ),
+        ),
+      if (recent.isNotEmpty)
+        _FixedLine(
+          () => _RecentSection(
+            presets: recent,
+            planFor: _planFor,
+            onOpen: _open,
+          ),
+        ),
+      if (filtered.isEmpty && _favoritesOnly && _query.trim().isEmpty)
+        _FixedLine(
+          () => EmptyState(
+            key: const ValueKey<String>('ideas-favorites-empty'),
+            icon: InkIcons.heart,
+            title: context.l10n.ideasFavoritesEmptyTitle,
+            message: context.l10n.ideasFavoritesEmptyMessage,
+          ),
+        )
+      else if (filtered.isEmpty)
+        _FixedLine(
+          () => EmptyState(
+            title: context.l10n.ideasEmptyTitle,
+            message: context.l10n.ideasEmptySearch,
+            actionLabel: context.l10n.ideasClearFilters,
+            onAction: _clearFilters,
+          ),
+        )
+      else if (sectioned && _category == null)
+        ..._overviewLines(today)
+      else if (sectioned)
+        ..._categoryLines(_category!, filtered, today)
+      else
+        _RowsLine(filtered, showCategory: _category == null),
+    ];
 
     // One width for both segments, so switching never moves the header: the
     // ideas and the diary entries go in columns on a wide page.
@@ -483,76 +529,68 @@ class _IdeasPageState extends State<IdeasPage> {
                 top: InkSpacing.block,
                 bottom: InkSpacing.pageBottomOf(context),
               ),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate(<Widget>[
-                  if (browsing)
-                    _inset(
-                      _FeaturedCard(
-                        key: ValueKey<String>('ideas-featured-${featured.id}'),
-                        preset: featured,
-                        plan: _planFor(featured),
-                        favorite: _favorites.contains(featured.id),
-                        onToggleFavorite: () => _toggleFavorite(featured),
-                        onOpen: () => _open(featured),
-                      ),
-                    ),
-                  if (recent.isNotEmpty)
-                    _RecentSection(
-                      presets: recent,
-                      planFor: _planFor,
-                      onOpen: _open,
-                    ),
-                  if (filtered.isEmpty &&
-                      _favoritesOnly &&
-                      _query.trim().isEmpty)
-                    EmptyState(
-                      key: const ValueKey<String>('ideas-favorites-empty'),
-                      icon: InkIcons.heart,
-                      title: context.l10n.ideasFavoritesEmptyTitle,
-                      message: context.l10n.ideasFavoritesEmptyMessage,
-                    )
-                  else if (filtered.isEmpty)
-                    EmptyState(
-                      title: context.l10n.ideasEmptyTitle,
-                      message: context.l10n.ideasEmptySearch,
-                      actionLabel: context.l10n.ideasClearFilters,
-                      onAction: _clearFilters,
-                    )
-                  else if (sectioned && _category == null)
-                    ..._overviewSections(today)
-                  else if (sectioned)
-                    ..._categorySections(_category!, filtered, today)
-                  else
-                    _inset(_rows(filtered, showCategory: _category == null)),
-                ]),
-              ),
+              sliver: _ideasSliver(lines),
             ),
         ],
       ),
     );
   }
 
-  /// The ideas as hairline rows, in as many columns as the width allows.
-  Widget _rows(
-    List<IdeaPreset> presets, {
-    required bool showCategory,
-    bool showDifficulty = true,
-  }) => InkCardColumns(
-    spacing: InkSpacing.xl,
-    children: <Widget>[
-      for (final IdeaPreset preset in presets)
-        _IdeaRow(
-          key: ValueKey<String>('ideas-preset-${preset.id}'),
-          preset: preset,
-          plan: _planFor(preset),
-          showCategory: showCategory,
-          showDifficulty: showDifficulty,
-          favorite: _favorites.contains(preset.id),
-          onToggleFavorite: () => _toggleFavorite(preset),
-          onTap: () => _open(preset),
+  /// The list of ideas: one line per child of the sliver, built when the list
+  /// is about to show it, so a plan is picked only for the rows on screen.
+  Widget _ideasSliver(List<_Line> lines) => SliverLayoutBuilder(
+    builder: (BuildContext context, SliverConstraints constraints) {
+      // The same columns [InkCardColumns] picks for the rows of the page
+      // (the width inside the gutter), so the rows stay where they were; a
+      // run of ideas is then cut in rows of that many columns.
+      final int columns = InkLayout.columns(
+        constraints.crossAxisExtent - 2 * InkSpacing.gutter,
+        minExtent: InkLayout.cardColumnMinWidth,
+        spacing: _rowSpacing,
+        max: _rowMaxColumns,
+      );
+      final List<_Line> children = <_Line>[
+        for (final _Line line in lines)
+          if (line is _RowsLine)
+            for (int start = 0; start < line.presets.length; start += columns)
+              line.row(start, columns)
+          else
+            line,
+      ];
+      return SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (BuildContext context, int index) => _buildLine(children[index]),
+          childCount: children.length,
         ),
-    ],
+      );
+    },
   );
+
+  /// One line of the list.
+  Widget _buildLine(_Line line) {
+    if (line is _FixedLine) return line.build();
+    final _RowsLine rows = line as _RowsLine;
+    return _inset(
+      InkColumns(
+        columns: rows.columns,
+        spacing: _rowSpacing,
+        children: <Widget>[
+          for (final IdeaPreset preset in rows.presets)
+            _IdeaRow(
+              key: ValueKey<String>('ideas-preset-${preset.id}'),
+              preset: preset,
+              // Picked now: the line is about to be shown.
+              plan: _planFor(preset),
+              showCategory: rows.showCategory,
+              showDifficulty: rows.showDifficulty,
+              favorite: _favorites.contains(preset.id),
+              onToggleFavorite: () => _toggleFavorite(preset),
+              onTap: () => _open(preset),
+            ),
+        ],
+      ),
+    );
+  }
 
   String _sectionTitle(IdeaSection section) {
     final AppLocalizations l10n = context.l10n;
@@ -565,7 +603,7 @@ class _IdeasPageState extends State<IdeasPage> {
 
   /// A category's tab: its ideas under Easy / Medium / Hard headings, or under
   /// the seasons (the current one first) and "Any time".
-  List<Widget> _categorySections(
+  List<_Line> _categoryLines(
     IdeaCategory category,
     List<IdeaPreset> presets,
     DateTime today,
@@ -575,22 +613,22 @@ class _IdeasPageState extends State<IdeasPage> {
       presets,
       today: today,
     );
-    return <Widget>[
-      for (int i = 0; i < sections.length; i++) ...<Widget>[
-        Padding(
-          padding: EdgeInsets.only(top: i == 0 ? 0 : InkSpacing.block),
-          child: _SectionHead(
-            key: ValueKey<String>('ideas-section-${sections[i].id}'),
-            title: _sectionTitle(sections[i]),
+    return <_Line>[
+      for (int i = 0; i < sections.length; i++) ...<_Line>[
+        _FixedLine(
+          () => Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : InkSpacing.block),
+            child: _SectionHead(
+              key: ValueKey<String>('ideas-section-${sections[i].id}'),
+              title: _sectionTitle(sections[i]),
+            ),
           ),
         ),
-        _inset(
-          _rows(
-            sections[i].presets,
-            showCategory: false,
-            // The heading says it already.
-            showDifficulty: sections[i].difficulty == null,
-          ),
+        _RowsLine(
+          sections[i].presets,
+          showCategory: false,
+          // The heading says it already.
+          showDifficulty: sections[i].difficulty == null,
         ),
       ],
     ];
@@ -598,12 +636,12 @@ class _IdeasPageState extends State<IdeasPage> {
 
   /// The overview ("All"): each category with its first [_overviewShown]
   /// ideas and a "See all" row that opens the category.
-  List<Widget> _overviewSections(DateTime today) => <Widget>[
+  List<_Line> _overviewLines(DateTime today) => <_Line>[
     for (final IdeaCategory category in IdeaCategory.values)
-      ..._overviewSection(category, today),
+      ..._overviewLine(category, today),
   ];
 
-  List<Widget> _overviewSection(IdeaCategory category, DateTime today) {
+  List<_Line> _overviewLine(IdeaCategory category, DateTime today) {
     final List<IdeaPreset> all = <IdeaPreset>[
       for (final IdeaPreset p in IdeasEngine.presets)
         if (p.category == category) p,
@@ -614,21 +652,25 @@ class _IdeasPageState extends State<IdeasPage> {
         ...s.presets,
     ];
     final String label = context.l10n.ideaCategoryLabel(category);
-    return <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(top: InkSpacing.section),
-        child: _SectionHead(
-          key: ValueKey<String>('ideas-section-category-${category.name}'),
-          title: label,
-          prominent: true,
+    return <_Line>[
+      _FixedLine(
+        () => Padding(
+          padding: const EdgeInsets.only(top: InkSpacing.section),
+          child: _SectionHead(
+            key: ValueKey<String>('ideas-section-category-${category.name}'),
+            title: label,
+            prominent: true,
+          ),
         ),
       ),
-      _inset(_rows(ordered.take(_overviewShown).toList(), showCategory: false)),
-      _SeeAllRow(
-        key: ValueKey<String>('ideas-see-all-${category.name}'),
-        label: context.l10n.commonSeeAll(all.length),
-        semanticLabel: context.l10n.ideasSeeAllSemantic(all.length, label),
-        onTap: () => _selectCategory(category, reveal: true),
+      _RowsLine(ordered.take(_overviewShown).toList(), showCategory: false),
+      _FixedLine(
+        () => _SeeAllRow(
+          key: ValueKey<String>('ideas-see-all-${category.name}'),
+          label: context.l10n.commonSeeAll(all.length),
+          semanticLabel: context.l10n.ideasSeeAllSemantic(all.length, label),
+          onTap: () => _selectCategory(category, reveal: true),
+        ),
       ),
     ];
   }
@@ -756,6 +798,57 @@ class _IdeasPageState extends State<IdeasPage> {
 const double ideaSheetHeight = 0.6;
 
 const int _overviewShown = 3;
+
+/// The gap between the columns of idea rows, and the most columns however
+/// wide the page: what [InkCardColumns] laid the rows out with.
+const double _rowSpacing = InkSpacing.xl;
+const int _rowMaxColumns = 3;
+
+/// One line of the ideas list: what one child of the sliver shows.
+///
+/// A line is built when the list is about to show it, so the markers of an
+/// idea are picked only for the rows on screen (and kept in the page's cache
+/// once picked).
+sealed class _Line {
+  const _Line();
+}
+
+/// A line that is always the same widget (a heading, the idea of the day, a
+/// "See all" row); [build] runs when the list shows it.
+final class _FixedLine extends _Line {
+  const _FixedLine(this.build);
+
+  final Widget Function() build;
+}
+
+/// A run of ideas, laid out in rows of [columns] hairline rows.
+final class _RowsLine extends _Line {
+  const _RowsLine(
+    this.presets, {
+    required this.showCategory,
+    this.showDifficulty = true,
+    this.columns = 1,
+  });
+
+  final List<IdeaPreset> presets;
+  final bool showCategory;
+  final bool showDifficulty;
+
+  /// How many rows sit side by side; set when the run is cut in rows.
+  final int columns;
+
+  /// The row of ideas that starts at [start], [count] wide at most (the last
+  /// row of a run is shorter, and keeps its columns).
+  _RowsLine row(int start, int count) => _RowsLine(
+    presets.sublist(
+      start,
+      start + count > presets.length ? presets.length : start + count,
+    ),
+    showCategory: showCategory,
+    showDifficulty: showDifficulty,
+    columns: count,
+  );
+}
 
 /// A caps heading above a run of ideas (a difficulty, a season, a category).
 ///
@@ -1162,26 +1255,30 @@ class _RecentSectionState extends State<_RecentSection> {
         expanded: _open,
         onToggle: () => setState(() => _open = !_open),
         padding: const EdgeInsets.symmetric(horizontal: InkSpacing.gutter),
-        child: Padding(
-          padding: const EdgeInsets.only(top: InkSpacing.group),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: InkSpacing.gutter),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                for (int i = 0; i < widget.presets.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(width: InkSpacing.s8),
-                  _RecentCard(
-                    key: ValueKey<String>(
-                      'ideas-recent-${widget.presets[i].id}',
+        // Built when the block is opened: the markers of a card are picked
+        // then, not while the row is folded away.
+        child: Builder(
+          builder: (BuildContext context) => Padding(
+            padding: const EdgeInsets.only(top: InkSpacing.group),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: InkSpacing.gutter),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (int i = 0; i < widget.presets.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: InkSpacing.s8),
+                    _RecentCard(
+                      key: ValueKey<String>(
+                        'ideas-recent-${widget.presets[i].id}',
+                      ),
+                      preset: widget.presets[i],
+                      plan: widget.planFor(widget.presets[i]),
+                      onTap: () => widget.onOpen(widget.presets[i]),
                     ),
-                    preset: widget.presets[i],
-                    plan: widget.planFor(widget.presets[i]),
-                    onTap: () => widget.onOpen(widget.presets[i]),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

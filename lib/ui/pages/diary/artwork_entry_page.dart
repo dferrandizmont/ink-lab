@@ -16,6 +16,7 @@ import '../../share/share_actions.dart';
 import '../../share/share_sink.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/brand_label.dart';
 import '../../widgets/ink_adaptive.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/ink_button.dart';
@@ -173,12 +174,14 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   _DraftPhoto? _initialPaintedPhoto;
   PageTryDraft? _editablePage;
   bool _continuing = false;
+  bool _choosingMarkers = false;
 
   AppScope? _scope;
   StreamSubscription<void>? _catalogChanges;
   late bool _photosReady = (widget.entry?.photos ?? const <String>[]).isEmpty;
   bool _picking = false;
   bool _saving = false;
+  bool _photoReadFailed = false;
   bool _sharing = false;
   String? _error;
 
@@ -313,9 +316,14 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   Future<void> _loadPhotos(AppScope scope) async {
     final List<String> names = widget.entry?.photos ?? const <String>[];
     final List<_DraftPhoto> loaded = <_DraftPhoto>[];
-    for (final String name in names) {
-      final Uint8List? bytes = await scope.artworkDiary.photoBytes(name);
-      if (bytes != null) loaded.add(_DraftPhoto(name: name, bytes: bytes));
+    try {
+      for (final String name in names) {
+        final bytes = await scope.artworkDiary.photoBytes(name, strict: true);
+        if (bytes != null) loaded.add(_DraftPhoto(name: name, bytes: bytes));
+      }
+    } on Exception {
+      if (mounted) setState(() => _photoReadFailed = true);
+      return;
     }
     if (!mounted) return;
     setState(() {
@@ -422,41 +430,78 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   Future<void> _chooseMarkers() async {
-    if (_saving) return;
+    if (_saving || _choosingMarkers) return;
+    _choosingMarkers = true;
     final AppScope scope = AppScope.of(context);
-    final MarkerBrand brand = scope.settings.brand;
-    List<MarkerColor> catalog;
     try {
-      catalog = await scope.markers.loadColors(brand);
-    } catch (_) {
-      catalog = const <MarkerColor>[];
+      var state = scope.settings.state;
+      List<MarkerColor> catalog;
+      while (true) {
+        final revision = scope.markers.colorRevision;
+        catalog = await scope.markers.loadCollectionCatalog(
+          brand: state.brand,
+          settings: state.settings,
+          scope: state.scope,
+        );
+        if (!mounted ||
+            _saving ||
+            !identical(scope, _scope) ||
+            ModalRoute.of(context)?.isCurrent == false) {
+          return;
+        }
+        final latest = scope.settings.state;
+        if (state.brand == latest.brand &&
+            state.scope == latest.scope &&
+            identical(state.settings, latest.settings) &&
+            revision == scope.markers.colorRevision) {
+          break;
+        }
+        state = latest;
+      }
+
+      final settings = state.settings;
+      final sets = settings.effectiveSetIds();
+      final extras = settings.ownedMarkerCodes;
+      final usableBrands = state.scope == BrandScope.mixedBrands
+          ? usableOwnedBrands(
+              colors: catalog,
+              activeSetIds: sets,
+              ownedMarkerCodes: extras,
+              driedColorIds: scope.dried.ids,
+            )
+          : const <MarkerBrand>[];
+      final bool mixed = usableBrands.length > 1;
+      final brands = mixed ? usableBrands : [state.brand];
+      final markers = [
+        for (final brand in brands)
+          ...ownedColors(
+            colors: catalog,
+            brand: brand,
+            ownedSetIds: sets,
+            ownedMarkerCodes: extras,
+          ),
+      ];
+      await showInkSheet<void>(
+        context: context,
+        builder: (BuildContext context) => DiaryMarkerPickerSheet(
+          markers: markers.isEmpty
+              ? brandRangeColors(colors: catalog, brand: state.brand)
+              : markers,
+          showBrand: mixed,
+          selected: _markerIds.toSet(),
+          onChanged: (Set<String> picked) => setState(() {
+            _markerIds = <String>[
+              for (final String id in _markerIds)
+                if (picked.contains(id)) id,
+              for (final String id in picked)
+                if (!_markerIds.contains(id)) id,
+            ];
+          }),
+        ),
+      );
+    } finally {
+      _choosingMarkers = false;
     }
-    if (!mounted || _saving) return;
-    final AppSettings settings = scope.settings.settings;
-    List<MarkerColor> markers = ownedColors(
-      colors: catalog,
-      brand: brand,
-      ownedSetIds: settings.effectiveSetIds(),
-      ownedMarkerCodes: settings.ownedMarkerCodes,
-    );
-    if (markers.isEmpty) {
-      markers = brandRangeColors(colors: catalog, brand: brand);
-    }
-    await showInkSheet<void>(
-      context: context,
-      builder: (BuildContext context) => DiaryMarkerPickerSheet(
-        markers: markers,
-        selected: _markerIds.toSet(),
-        onChanged: (Set<String> picked) => setState(() {
-          _markerIds = <String>[
-            for (final String id in _markerIds)
-              if (picked.contains(id)) id,
-            for (final String id in picked)
-              if (!_markerIds.contains(id)) id,
-          ];
-        }),
-      ),
-    );
   }
 
   Future<void> _choosePalette() async {
@@ -588,9 +633,8 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         editablePage: editablePage,
       );
     } catch (_) {
-      await ArtworkPhotoReferences.of(
-        scope.artworkDiary.photoStore,
-      ).deleteUnused(added);
+      await ArtworkPhotoReferences.of(scope.artworkDiary.photoStore)
+          .deleteUnused(added);
       if (mounted) {
         setState(() => _saving = false);
         showMessage(context, context.l10n.diarySaveFailed);
@@ -610,7 +654,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
 
   Future<void> _delete() async {
     final ArtworkEntry? entry = widget.entry;
-    if (entry == null || _saving) return;
+    if (entry == null || _saving || !_photosReady) return;
     final AppScope scope = AppScope.of(context);
     final NavigatorState navigator = Navigator.of(context);
     final bool confirmed = await confirmAction(
@@ -643,9 +687,8 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
-    final String date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(_date);
+    final String date = MaterialLocalizations.of(context)
+        .formatMediumDate(_date);
     final String status = _status == ArtworkStatus.inProgress
         ? l10n.diaryStatusInProgress
         : l10n.diaryStatusFinished;
@@ -764,7 +807,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   label: l10n.diaryDelete,
                   icon: InkIcons.trash2,
                   destructive: true,
-                  enabled: !_saving,
+                  enabled: !_saving && _photosReady,
                   onSelected: _delete,
                 ),
             ],
@@ -807,6 +850,20 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   l10n.diaryPhotosHelp(ArtworkEntry.maxPhotos),
                   style: AppTypography.secondary.copyWith(color: ink.fg2),
                 ),
+                if (_photoReadFailed) ...[
+                  const SizedBox(height: InkSpacing.group),
+                  Text(
+                    l10n.matchPickFailed,
+                    style: AppTypography.secondary.copyWith(color: ink.error),
+                  ),
+                  InkButton.text(
+                    label: l10n.commonTryAgain,
+                    onPressed: () {
+                      setState(() => _photoReadFailed = false);
+                      _loadPhotos(scope);
+                    },
+                  ),
+                ],
                 if (_photos.isNotEmpty) ...<Widget>[
                   const SizedBox(height: InkSpacing.block),
                   Wrap(
@@ -952,9 +1009,8 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                             InkListRow(
                               key: const ValueKey<String>('diary-date'),
                               label: l10n.diaryDateLabel,
-                              value: MaterialLocalizations.of(
-                                context,
-                              ).formatMediumDate(_date),
+                              value: MaterialLocalizations.of(context)
+                                  .formatMediumDate(_date),
                               chevron: true,
                               onTap: _pickDate,
                             ),
@@ -1041,21 +1097,35 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   );
 
   Widget _buildMarkerChips() {
+    final activeBrand = AppScope.of(context).settings.brand;
+    final brands = {
+      for (final id in _markerIds) MarkerBrand.fromId(id.split(':').first),
+    };
     return MarkerLookup(
       ids: _markerIds,
       builder: (BuildContext context, Map<String, MarkerColor> colors) {
+        Widget chip(String id) {
+          final marker = colors[id];
+          final int colon = id.indexOf(':');
+          final String code = marker?.newCode ?? id.substring(colon + 1);
+          final brand = MarkerBrand.fromId(
+            marker?.brandId ?? id.split(':').first,
+          );
+          final bool showBrand = brands.length > 1 || brand != activeBrand;
+          final l10n = context.l10n;
+          return _MarkerChip(
+            key: ValueKey<String>('diary-marker-chip-$id'),
+            code: showBrand ? '${brandShortLabel(l10n, brand)} $code' : code,
+            spokenCode: showBrand ? '${brandLabel(l10n, brand)} $code' : code,
+            hex: marker?.hex,
+            onRemove: () => setState(() => _markerIds.remove(id)),
+          );
+        }
+
         return Wrap(
           spacing: InkSpacing.chipGap,
           runSpacing: InkSpacing.s4,
-          children: <Widget>[
-            for (final String id in _markerIds)
-              _MarkerChip(
-                key: ValueKey<String>('diary-marker-chip-$id'),
-                code: colors[id]?.newCode ?? id.substring(id.indexOf(':') + 1),
-                hex: colors[id]?.hex,
-                onRemove: () => setState(() => _markerIds.remove(id)),
-              ),
-          ],
+          children: _markerIds.map(chip).toList(),
         );
       },
     );
@@ -1105,11 +1175,13 @@ class _MarkerChip extends StatelessWidget {
   const _MarkerChip({
     super.key,
     required this.code,
+    required this.spokenCode,
     required this.hex,
     required this.onRemove,
   });
 
   final String code;
+  final String spokenCode;
 
   /// The colour, or `null` when the catalogue does not know the marker.
   final String? hex;
@@ -1120,7 +1192,8 @@ class _MarkerChip extends StatelessWidget {
     final InkColors ink = InkColors.of(context);
     return Semantics(
       button: true,
-      label: context.l10n.diaryMarkerRemove(code),
+      label: context.l10n.diaryMarkerRemove(spokenCode),
+      onTap: onRemove,
       excludeSemantics: true,
       child: InkWell(
         onTap: onRemove,
@@ -1135,8 +1208,13 @@ class _MarkerChip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: InkGeometry.chipHeight,
-              padding: const EdgeInsets.symmetric(horizontal: InkSpacing.s10),
+              constraints: const BoxConstraints(
+                minHeight: InkGeometry.chipHeight,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: InkSpacing.s10,
+                vertical: InkSpacing.s4,
+              ),
               decoration: ShapeDecoration(
                 color: ink.surface,
                 shape: RoundedRectangleBorder(
@@ -1155,7 +1233,12 @@ class _MarkerChip extends StatelessWidget {
                     ),
                     const SizedBox(width: InkSpacing.s6),
                   ],
-                  Text(code, style: AppTypography.data.copyWith(color: ink.fg)),
+                  Flexible(
+                    child: Text(
+                      code,
+                      style: AppTypography.data.copyWith(color: ink.fg),
+                    ),
+                  ),
                   const SizedBox(width: InkSpacing.s6),
                   InkIcon(
                     InkIcons.x,

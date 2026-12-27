@@ -60,10 +60,11 @@ Iterable<StabilityEnv> stabilityEnvs() sync* {
 /// Registers [body] once per [stabilityEnvs] combination, as `testWidgets`.
 void stabilityTest(
   String description,
-  Future<void> Function(WidgetTester tester, StabilityEnv env) body,
-) {
+  Future<void> Function(WidgetTester tester, StabilityEnv env) body, {
+  bool loadFonts = true,
+}) {
   group(description, () {
-    setUpAll(loadAppFonts);
+    if (loadFonts) setUpAll(loadAppFonts);
     for (final StabilityEnv env in stabilityEnvs()) {
       testWidgets(env.tag, (WidgetTester tester) => body(tester, env));
     }
@@ -123,32 +124,40 @@ typedef StabilityRecord = Map<String, Map<String, (double, double)>>;
 /// The anchors named in [topOnly] (first content elements, whose own height
 /// legitimately depends on the segment) are compared by top only.
 ///
-/// An anchor that is not on screen in a segment is skipped for that segment
-/// (use it for the "first content element" that only some segments have); but
-/// each anchor must be found in at least two segments, so a typo cannot make
-/// the check vacuous. Returns what was recorded.
+/// Anchors named in [optionalAnchors] may be absent from some segments.
+/// Every anchor must appear in at least two segments. Returns what was recorded.
 Future<StabilityRecord> expectStableAcrossSegments(
   WidgetTester tester, {
   required StabilityEnv env,
   required Map<String, Finder> anchors,
   required List<StabilitySegment> segments,
   Set<String> topOnly = const <String>{},
+  Set<String> optionalAnchors = const <String>{},
   String? where,
 }) async {
   final StabilityRecord record = <String, Map<String, (double, double)>>{
     for (final String name in anchors.keys) name: <String, (double, double)>{},
   };
+  final String prefix = '${env.tag}${where == null ? '' : ' [$where]'}';
   for (final StabilitySegment segment in segments) {
     await segment.activate();
     await tester.pumpAndSettle();
     for (final MapEntry<String, Finder> anchor in anchors.entries) {
       final Finder found = anchor.value;
-      if (found.evaluate().isEmpty) continue;
+      final bool present = found.evaluate().isNotEmpty;
+      if (!optionalAnchors.contains(anchor.key)) {
+        expect(
+          present,
+          isTrue,
+          reason:
+              '$prefix anchor "${anchor.key}" missing in segment "${segment.name}"',
+        );
+      }
+      if (!present) continue;
       final Rect rect = tester.getRect(found.first);
       record[anchor.key]![segment.name] = (rect.top, rect.height);
     }
   }
-  final String prefix = '${env.tag}${where == null ? '' : ' [$where]'}';
   for (final MapEntry<String, Map<String, (double, double)>> entry
       in record.entries) {
     final Map<String, (double, double)> seen = entry.value;

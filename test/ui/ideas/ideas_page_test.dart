@@ -4,6 +4,7 @@ import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/ideas_engine.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/collection/collection_page.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/ideas/idea_detail_sheet.dart';
 import 'package:ink_lab/ui/pages/palette/palette_draft.dart';
@@ -34,6 +35,118 @@ List<String> _markerSteps(IdeaPreset preset) => <String>[
 ];
 
 void main() {
+  for (final (String, Set<String>?, bool) scenario in [
+    ('original', null, false),
+    ('regenerated', null, true),
+    (
+      'partial with same-code brands',
+      {'ohuhu_oahu:120', 'decotime:120'},
+      false,
+    ),
+    ('empty', <String>{}, false),
+  ]) {
+    final (name, owned, regenerate) = scenario;
+    testWidgets('Add to diary carries the $name combination', (tester) async {
+      final scope = await pumpIdeas(
+        tester,
+        brand: owned?.isEmpty == true
+            ? MarkerBrand.decoTime
+            : MarkerBrand.ohuhuOahu,
+        ownedMarkerCodes: owned,
+        setup: (scope) async {
+          if (owned?.length == 2) {
+            await scope.settings.setCollection(
+              AppSettings(extraMarkerIds: owned!),
+            );
+            await scope.settings.setScope(BrandScope.mixedBrands);
+            await scope.ownColors.set('ohuhu_oahu:120', 'e8574e');
+            await scope.ownColors.set('decotime:120', '9e2422');
+          }
+        },
+      );
+      final Finder idea = _key('ideas-preset-three_marker_blend');
+      Future<void> openIdea() async {
+        await tester.tap(idea);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openMenu() async {
+        await tester.tap(find.byTooltip(l10n.commonMoreActions));
+        await tester.pumpAndSettle();
+      }
+
+      List<String> ids(IdeaPlan plan) =>
+          plan.palette.map((suggestion) => suggestion.color.colorId).toList();
+
+      await openIdea();
+      final sheet = tester.widget<IdeaDetailSheet>(
+        find.byType(IdeaDetailSheet),
+      );
+      List<String> expected = ids(sheet.initial);
+      if (regenerate) {
+        final original = expected;
+        int seed = sheet.initial.seed;
+        for (
+          int attempt = 0;
+          attempt < 4 && expected.join() == original.join();
+          attempt++
+        ) {
+          await openMenu();
+          await tester.tap(_key('ideas-other-three_marker_blend'));
+          await tester.pumpAndSettle();
+          expected = ids(
+            IdeasEngine.generatePlan(
+              sheet.initial.preset,
+              sheet.candidates,
+              seed: ++seed,
+            ),
+          );
+        }
+        expect(expected, isNot(original));
+      }
+      if (owned?.isEmpty == true) {
+        expect(expected, isEmpty);
+      } else if (owned?.length == 2) {
+        expect(expected, unorderedEquals(owned!));
+      } else {
+        expect(expected, hasLength(3));
+      }
+
+      await openMenu();
+      await tester.tap(find.text(l10n.diaryAdd));
+      await tester.pumpAndSettle();
+
+      final entry = tester.widget<ArtworkEntryPage>(
+        find.byType(ArtworkEntryPage),
+      );
+      expect(entry.initialMarkerIds, expected);
+      expect(
+        tester.widget<TextField>(_key('diary-title')).controller!.text,
+        l10n.ideaTitle(sheet.initial.preset),
+      );
+      if (regenerate) {
+        await tester.tap(_key('diary-marker-chip-${expected.first}'));
+        await tester.ensureVisible(_key('diary-save'));
+        await tester.tap(_key('diary-save'));
+        await tester.pumpAndSettle();
+        expect(
+          scope.artworkDiary.entries.single.markerIds,
+          expected.skip(1).toList(),
+        );
+        expect(find.text(l10n.diaryAddedNotice), findsOneWidget);
+        await tester.tap(find.text(l10n.ideasDiarySegment).hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.textContaining(l10n.diaryStatsArtworks(1)), findsOneWidget);
+      } else {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.diaryDiscardTitle), findsNothing);
+        expect(find.byType(ArtworkEntryPage), findsNothing);
+        expect(scope.artworkDiary.entries, isEmpty);
+      }
+    });
+  }
+
   testWidgets(
     'mixed Ideas use markers from both brands and label their codes',
     (tester) async {
@@ -236,7 +349,7 @@ void main() {
     },
   );
 
-  testWidgets('"Use in Palette" hands over roles, opens Palette and confirms', (
+  testWidgets('"Use in Palette" hands over roles and opens Palette', (
     WidgetTester tester,
   ) async {
     addTearDown(() => paletteDraft.value = null);
@@ -263,10 +376,6 @@ void main() {
     );
     expect(opened, 1);
     expect(_key('ideas-detail-three_marker_blend'), findsNothing);
-    expect(
-      find.text(l10n.ideasPaletteSent('Three-marker blend')),
-      findsOneWidget,
-    );
   });
 
   testWidgets('an exercise without a palette says so, with no apply button', (

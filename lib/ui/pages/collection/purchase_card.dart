@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/collection_selection.dart';
+import '../../../core/colourless_blender.dart';
 import '../../../core/models.dart';
 import '../../../core/purchase_advisor.dart';
 import '../../../core/scene_catalog.dart';
@@ -13,6 +15,19 @@ import '../../widgets/ink_button.dart';
 import '../../widgets/ink_sheet.dart';
 import '../../widgets/page_header.dart';
 import 'marker_status_row.dart';
+
+typedef _PurchaseSnapshot = ({
+  List<MarkerColor> range,
+  List<MarkerColor> owned,
+  List<Scene> scenes,
+});
+
+List<VerifiedPurchaseSuggestion> _rankPurchases(_PurchaseSnapshot snapshot) =>
+    suggestVerifiedPurchases(
+      range: snapshot.range,
+      owned: snapshot.owned,
+      scenes: snapshot.scenes,
+    );
 
 /// "What to buy next" in My collection: the loose markers of the active
 /// brand that would bring the user's colours closest to the most drawing
@@ -51,8 +66,13 @@ class _PurchaseCardState extends State<PurchaseCard> {
   Future<SceneCatalog>? _scenes;
 
   String? _signature;
-  List<PurchaseSuggestion> _suggestions = const <PurchaseSuggestion>[];
-  bool _hasCollection = false;
+  SceneCatalog? _sceneCatalog;
+  Future<List<VerifiedPurchaseSuggestion>>? _ranking;
+
+  /// The last ranking that finished, and its brand: it stays on screen while
+  /// the next one runs.
+  List<VerifiedPurchaseSuggestion>? _shown;
+  MarkerBrand? _shownBrand;
 
   /// How many suggestions are shown inline before "See all".
   static const int _inline = 3;
@@ -72,37 +92,42 @@ class _PurchaseCardState extends State<PurchaseCard> {
 
   /// Recomputes the ranking when the collection, the catalogue colours or the
   /// dried-out markers changed since the last build.
-  void _refresh(AppScope scope, SceneCatalog scenes) {
+  Future<List<VerifiedPurchaseSuggestion>>? _refresh(
+    AppScope scope,
+    SceneCatalog scenes,
+  ) {
+    final colors = scope.markers.peekColors(widget.brand) ?? widget.catalog;
     final List<String> sets = widget.settings.ownedSetIds.toList()..sort();
     final List<String> extras = widget.settings.extraMarkerIds.toList()..sort();
     final String signature =
         '${widget.brand.id}|${sets.join(',')}|${extras.join(',')}|'
         '${scope.dried.revision}|${scope.markers.colorRevision}|'
-        '${widget.catalog.length}';
-    if (signature == _signature) return;
+        '${colors.length}';
+    if (signature == _signature && identical(scenes, _sceneCatalog)) {
+      return _ranking;
+    }
     _signature = signature;
+    _sceneCatalog = scenes;
     final Set<String> dried = scope.dried.ids;
     final List<MarkerColor> range = brandRangeColors(
-      colors: widget.catalog,
+      colors: colors,
       brand: widget.brand,
     );
-    final List<MarkerColor> owned = ownedColors(
-      colors: widget.catalog,
+    final Iterable<MarkerColor> owned = ownedColors(
+      colors: colors,
       brand: widget.brand,
       ownedSetIds: widget.settings.ownedSetIds,
       ownedMarkerCodes: widget.settings.extraMarkerIds,
-    );
-    _hasCollection = owned.isNotEmpty;
-    _suggestions = _hasCollection
-        ? suggestPurchases(
-            range: range,
-            owned: <MarkerColor>[
-              for (final MarkerColor c in owned)
-                if (!dried.contains(c.colorId)) c,
-            ],
-            scenes: scenes.scenes,
-          )
-        : const <PurchaseSuggestion>[];
+    ).where((MarkerColor c) => !isColourlessBlender(c));
+    return _ranking = owned.isEmpty
+        ? null
+        : compute(_rankPurchases, (
+            range: List<MarkerColor>.unmodifiable(range),
+            owned: List<MarkerColor>.unmodifiable(
+              owned.where((c) => !dried.contains(c.colorId)),
+            ),
+            scenes: List<Scene>.unmodifiable(scenes.scenes),
+          ), debugLabel: 'purchase-advisor');
   }
 
   @override
@@ -113,20 +138,62 @@ class _PurchaseCardState extends State<PurchaseCard> {
       future: _scenes,
       builder: (BuildContext context, AsyncSnapshot<SceneCatalog> scenes) {
         final SceneCatalog? catalog = scenes.data;
+        if (scenes.connectionState != ConnectionState.done) {
+          // The catalogue is a bundled asset: a moment.
+          return _pending(context, ink, const []);
+        }
         if (catalog == null) {
-          // The catalogue is a bundled asset: a moment, or never (error).
-          return const SizedBox(height: InkGeometry.target);
+          return _content(
+            context,
+            scope,
+            ink,
+            const [],
+            hasCollection: true,
+            failed: true,
+          );
         }
         return StreamBuilder<Set<String>>(
           stream: _driedChanges,
           initialData: scope.dried.ids,
           builder: (BuildContext context, AsyncSnapshot<Set<String>> _) {
-            _refresh(scope, catalog);
-            return StreamBuilder<Set<String>>(
-              stream: _wishChanges,
-              initialData: scope.wishlist.ids,
-              builder: (BuildContext context, AsyncSnapshot<Set<String>> _) =>
-                  _content(context, scope, ink),
+            final ranking = _refresh(scope, catalog);
+            return FutureBuilder<List<VerifiedPurchaseSuggestion>>(
+              future: ranking,
+              builder: (context, result) {
+                final bool done =
+                    result.connectionState == ConnectionState.done;
+                if (ranking == null) {
+                  _shown = null;
+                } else if (done && result.hasData) {
+                  _shown = result.data;
+                  _shownBrand = widget.brand;
+                }
+                final failed = ranking != null && done && result.hasError;
+                final previous = _shownBrand == widget.brand ? _shown : null;
+                // Only a first load has nothing to show meanwhile.
+                if (ranking != null && !done && previous == null) {
+                  return _pending(
+                    context,
+                    ink,
+                    catalog.scenes,
+                    key: const ValueKey<String>('buy-next-pending'),
+                  );
+                }
+                final suggestions =
+                    previous ?? const <VerifiedPurchaseSuggestion>[];
+                return StreamBuilder<Set<String>>(
+                  stream: _wishChanges,
+                  initialData: scope.wishlist.ids,
+                  builder: (context, _) => _content(
+                    context,
+                    scope,
+                    ink,
+                    suggestions,
+                    hasCollection: ranking != null,
+                    failed: failed,
+                  ),
+                );
+              },
             );
           },
         );
@@ -134,24 +201,104 @@ class _PurchaseCardState extends State<PurchaseCard> {
     );
   }
 
-  Widget _content(BuildContext context, AppScope scope, InkColors ink) {
+  /// Room for the first ranking: the same rows, unseen, so the cards below
+  /// stay where they are when the suggestions arrive.
+  Widget _pending(
+    BuildContext context,
+    InkColors ink,
+    List<Scene> scenes, {
+    Key? key,
+  }) {
     final AppLocalizations l10n = context.l10n;
     final String language = Localizations.localeOf(context).languageCode;
-    final List<Widget> children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          InkSpacing.cardH,
-          InkSpacing.cardV,
-          InkSpacing.cardH,
-          0,
+    final String names = scenes
+        .take(2)
+        .map((Scene scene) => scene.nameFor(language))
+        .join(', ');
+    final List<Widget> rows = <Widget>[
+      for (final MarkerColor color in widget.catalog.take(_inline))
+        MarkerStatusRow(
+          colorId: color.colorId,
+          color: color,
+          nameDisplayMode: widget.nameDisplayMode,
+          notes: <String>[l10n.buyNextReasonScenes(10, names)],
+          trailing: const SizedBox.square(dimension: InkGeometry.target),
         ),
-        child: Text(
-          l10n.buyNextIntro,
-          style: AppTypography.secondary.copyWith(color: ink.fg2),
-        ),
-      ),
     ];
-    if (!_hasCollection) {
+    return Visibility(
+      key: key,
+      visible: false,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: _layout(l10n, ink, <Widget>[
+        ..._listed(ink, rows),
+        _seeAll(l10n.commonSeeAll(10), null),
+      ]),
+    );
+  }
+
+  Widget _layout(AppLocalizations l10n, InkColors ink, List<Widget> body) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              InkSpacing.cardH,
+              InkSpacing.cardV,
+              InkSpacing.cardH,
+              0,
+            ),
+            child: Text(
+              l10n.buyNextIntro,
+              style: AppTypography.secondary.copyWith(color: ink.fg2),
+            ),
+          ),
+          ...body,
+        ],
+      );
+
+  List<Widget> _listed(InkColors ink, List<Widget> rows) => <Widget>[
+    for (final Widget row in rows) ...<Widget>[
+      Divider(
+        height: InkGeometry.border,
+        thickness: InkGeometry.border,
+        color: ink.line,
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: InkSpacing.cardH),
+        child: row,
+      ),
+    ],
+  ];
+
+  Widget _seeAll(String label, VoidCallback? onPressed, {Key? key}) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      InkSpacing.cardH,
+      InkSpacing.group,
+      InkSpacing.cardH,
+      InkSpacing.cardV,
+    ),
+    child: InkButton.text(
+      key: key,
+      label: label,
+      expand: true,
+      onPressed: onPressed,
+    ),
+  );
+
+  Widget _content(
+    BuildContext context,
+    AppScope scope,
+    InkColors ink,
+    List<VerifiedPurchaseSuggestion> suggestions, {
+    required bool hasCollection,
+    bool failed = false,
+  }) {
+    final AppLocalizations l10n = context.l10n;
+    final String language = Localizations.localeOf(context).languageCode;
+    final List<Widget> children = <Widget>[];
+    if (!hasCollection) {
       children.add(
         _line(
           l10n.buyNextNoCollection,
@@ -159,7 +306,37 @@ class _PurchaseCardState extends State<PurchaseCard> {
           key: const ValueKey<String>('buy-next-empty'),
         ),
       );
-    } else if (_suggestions.isEmpty) {
+    } else if (failed) {
+      children
+        ..add(
+          _line(
+            l10n.buyNextFailed,
+            ink,
+            key: const ValueKey<String>('buy-next-failed'),
+          ),
+        )
+        ..add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              InkSpacing.cardH,
+              0,
+              InkSpacing.cardH,
+              InkSpacing.cardV,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InkButton.text(
+                key: const ValueKey<String>('buy-next-retry'),
+                label: l10n.commonTryAgain,
+                onPressed: () => setState(() {
+                  _scenes = scope.markers.loadScenes();
+                  _signature = null;
+                }),
+              ),
+            ),
+          ),
+        );
+    } else if (suggestions.isEmpty) {
       children.add(
         _line(
           l10n.buyNextComplete,
@@ -168,45 +345,23 @@ class _PurchaseCardState extends State<PurchaseCard> {
         ),
       );
     } else {
-      for (final PurchaseSuggestion s in _suggestions.take(_inline)) {
-        children
-          ..add(
-            Divider(
-              height: InkGeometry.border,
-              thickness: InkGeometry.border,
-              color: ink.line,
-            ),
-          )
-          ..add(
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: InkSpacing.cardH),
-              child: _row(context, scope, s, l10n, language),
-            ),
-          );
-      }
-      if (_suggestions.length > _inline) {
+      children.addAll(
+        _listed(ink, <Widget>[
+          for (final VerifiedPurchaseSuggestion s in suggestions.take(_inline))
+            _row(context, scope, s, l10n, language),
+        ]),
+      );
+      if (suggestions.length > _inline) {
         children.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              InkSpacing.cardH,
-              InkSpacing.group,
-              InkSpacing.cardH,
-              InkSpacing.cardV,
-            ),
-            child: InkButton.text(
-              key: const ValueKey<String>('collection-buy-next-see-all'),
-              label: l10n.commonSeeAll(_suggestions.length),
-              expand: true,
-              onPressed: () => _showAll(context, scope),
-            ),
+          _seeAll(
+            l10n.commonSeeAll(suggestions.length),
+            () => _showAll(context, scope, suggestions),
+            key: const ValueKey<String>('collection-buy-next-see-all'),
           ),
         );
       }
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    );
+    return _layout(l10n, ink, children);
   }
 
   Widget _line(String text, InkColors ink, {required Key key}) => Padding(
@@ -226,7 +381,7 @@ class _PurchaseCardState extends State<PurchaseCard> {
   Widget _row(
     BuildContext context,
     AppScope scope,
-    PurchaseSuggestion s,
+    VerifiedPurchaseSuggestion s,
     AppLocalizations l10n,
     String language,
   ) {
@@ -251,7 +406,11 @@ class _PurchaseCardState extends State<PurchaseCard> {
     );
   }
 
-  Future<void> _showAll(BuildContext context, AppScope scope) {
+  Future<void> _showAll(
+    BuildContext context,
+    AppScope scope,
+    List<VerifiedPurchaseSuggestion> suggestions,
+  ) {
     final String language = Localizations.localeOf(context).languageCode;
     return showInkDraggableSheet<void>(
       context: context,
@@ -260,7 +419,7 @@ class _PurchaseCardState extends State<PurchaseCard> {
       builder: (BuildContext context, ScrollController scroll) =>
           _AllSuggestionsSheet(
             scope: scope,
-            suggestions: _suggestions,
+            suggestions: suggestions,
             nameDisplayMode: widget.nameDisplayMode,
             language: language,
             scrollController: scroll,
@@ -280,7 +439,7 @@ class _AllSuggestionsSheet extends StatelessWidget {
   });
 
   final AppScope scope;
-  final List<PurchaseSuggestion> suggestions;
+  final List<VerifiedPurchaseSuggestion> suggestions;
   final NameDisplayMode nameDisplayMode;
   final String language;
   final ScrollController scrollController;
@@ -307,7 +466,7 @@ class _AllSuggestionsSheet extends StatelessWidget {
             children: <Widget>[
               InkSectionHeading(l10n.buyNextTitle),
               const SizedBox(height: InkSpacing.group),
-              for (final PurchaseSuggestion s in suggestions)
+              for (final VerifiedPurchaseSuggestion s in suggestions)
                 MarkerStatusRow(
                   key: ValueKey<String>('buy-all-${s.color.colorId}'),
                   colorId: s.color.colorId,
@@ -337,12 +496,10 @@ class _AllSuggestionsSheet extends StatelessWidget {
 
 String _reasonText(
   AppLocalizations l10n,
-  PurchaseSuggestion s,
+  VerifiedPurchaseSuggestion s,
   String language,
 ) {
-  if (s.improvedScenes == 0) return l10n.buyNextReasonGap;
-  final String names =
-      s.topScenes.take(2).map((scene) => scene.nameFor(language)).join(', ') +
-      (s.improvedScenes > 2 ? '…' : '');
-  return l10n.buyNextReasonScenes(s.improvedScenes, names);
+  if (s.sceneCount == 0) return l10n.buyNextReasonGap;
+  final names = s.examples.map((scene) => scene.nameFor(language)).join(', ');
+  return l10n.buyNextReasonScenes(s.sceneCount, names);
 }

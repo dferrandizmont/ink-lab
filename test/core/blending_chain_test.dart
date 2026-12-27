@@ -597,6 +597,222 @@ void main() {
       expect(result.best, isNull);
       expect(result.gap, BlendingGap.lighter);
     });
+
+    test(
+      'matches the uncapped ungrouped search identically across all real catalogues',
+      () {
+        // Exact reference copy of the original uncapped, ungrouped search.
+        List<List<BlendingNode>> oldPaths(
+          BlendingNode from,
+          List<BlendingNode> pool, {
+          required bool lighter,
+        }) {
+          final List<List<BlendingNode>> out = <List<BlendingNode>>[
+            <BlendingNode>[],
+          ];
+          void walk(List<BlendingNode> path, BlendingNode last) {
+            if (path.length >= BlendingRules.maxLength - 1) return;
+            final List<BlendingNode> next = <BlendingNode>[
+              for (final BlendingNode n in pool)
+                if (!path.contains(n) &&
+                    (lighter
+                        ? blendingCanFollow(n, last)
+                        : blendingCanFollow(last, n)))
+                  n,
+            ];
+            next.sort((BlendingNode a, BlendingNode b) {
+              final double da =
+                  ((a.l - last.l).abs() - BlendingRules.idealStep).abs();
+              final double db =
+                  ((b.l - last.l).abs() - BlendingRules.idealStep).abs();
+              final int byStep = da.compareTo(db);
+              return byStep != 0
+                  ? byStep
+                  : a.color.colorId.compareTo(b.color.colorId);
+            });
+            for (final BlendingNode n in next.take(6)) {
+              final List<BlendingNode> extended = <BlendingNode>[...path, n];
+              out.add(extended);
+              walk(extended, n);
+            }
+          }
+
+          walk(<BlendingNode>[], from);
+          return out;
+        }
+
+        BlendingChainResult oldBuildBlendingChains(
+          MarkerColor base,
+          List<MarkerColor> candidates, {
+          int length = 4,
+        }) {
+          final int wanted = length.clamp(
+            BlendingRules.minLength,
+            BlendingRules.maxLength,
+          );
+          final BlendingNode baseNode = BlendingNode(base);
+          final List<BlendingNode> pool = <BlendingNode>[
+            for (final MarkerColor c in candidates)
+              if (c.colorId != base.colorId &&
+                  !isColourlessBlender(c) &&
+                  blendingInFamily(baseNode, BlendingNode(c)))
+                BlendingNode(c),
+          ];
+          final bool lighterAvailable = pool.any(
+            (BlendingNode n) =>
+                n.l > baseNode.l && blendingCanFollow(n, baseNode),
+          );
+          final bool darkerAvailable = pool.any(
+            (BlendingNode n) =>
+                n.l < baseNode.l && blendingCanFollow(baseNode, n),
+          );
+          final List<List<BlendingNode>> lighterPaths = oldPaths(
+            baseNode,
+            pool,
+            lighter: true,
+          );
+          final List<List<BlendingNode>> darkerPaths = oldPaths(
+            baseNode,
+            pool,
+            lighter: false,
+          );
+
+          List<BlendingChain> chainsOfLength(int n) {
+            final List<({List<BlendingNode> nodes, double cost})> found =
+                <({List<BlendingNode> nodes, double cost})>[];
+            for (final List<BlendingNode> up in lighterPaths) {
+              final int need = n - 1 - up.length;
+              if (need < 0) continue;
+              for (final List<BlendingNode> down in darkerPaths) {
+                if (down.length != need) continue;
+                final List<BlendingNode> nodes = <BlendingNode>[
+                  ...up.reversed,
+                  baseNode,
+                  ...down,
+                ];
+                final double? cost = blendingChainCost(
+                  nodes,
+                  up.length,
+                  baseNode,
+                );
+                if (cost != null && cost <= BlendingRules.maxCost) {
+                  found.add((nodes: nodes, cost: cost));
+                }
+              }
+            }
+            if (found.isEmpty) return const <BlendingChain>[];
+            String signature(List<BlendingNode> nodes) =>
+                nodes.map((BlendingNode x) => x.color.colorId).join(' ');
+            found.sort((a, b) {
+              final int byCost = a.cost.compareTo(b.cost);
+              return byCost != 0
+                  ? byCost
+                  : signature(a.nodes).compareTo(signature(b.nodes));
+            });
+            final List<({List<BlendingNode> nodes, double cost})> picked =
+                <({List<BlendingNode> nodes, double cost})>[found.first];
+            final int differ = n >= 4 ? 2 : 1;
+            for (final item in found.skip(1)) {
+              if (picked.length > BlendingRules.maxAlternatives) break;
+              if (item.cost > found.first.cost + BlendingRules.alternativeSlack) {
+                break;
+              }
+              final bool distinct = picked.every((p) {
+                final Set<String> mine = <String>{
+                  for (final BlendingNode x in p.nodes) x.color.colorId,
+                };
+                final int fresh = item.nodes
+                    .where((BlendingNode x) => !mine.contains(x.color.colorId))
+                    .length;
+                return fresh >= differ;
+              });
+              if (distinct) picked.add(item);
+            }
+            return <BlendingChain>[
+              for (final item in picked)
+                BlendingChain(
+                  colors: <MarkerColor>[
+                    for (final BlendingNode x in item.nodes) x.color,
+                  ],
+                  base: baseNode.color,
+                  cost: item.cost,
+                ),
+            ];
+          }
+
+          List<BlendingChain> chains = const <BlendingChain>[];
+          for (int n = wanted; n >= BlendingRules.minLength; n--) {
+            chains = chainsOfLength(n);
+            if (chains.isNotEmpty) break;
+          }
+          final bool needLighter =
+              !lighterAvailable && baseNode.l < BlendingRules.lightestBase;
+          final bool needDarker =
+              !darkerAvailable && baseNode.l > BlendingRules.darkestBase;
+          final BlendingGap gap = chains.isNotEmpty
+              ? BlendingGap.none
+              : needLighter && needDarker
+              ? BlendingGap.both
+              : needLighter
+              ? BlendingGap.lighter
+              : needDarker
+              ? BlendingGap.darker
+              : baseNode.l <= BlendingRules.darkestBase
+              ? BlendingGap.lighter
+              : BlendingGap.darker;
+          return BlendingChainResult(
+            base: base,
+            requested: wanted,
+            chains: chains,
+            gap: gap,
+            lighterAvailable: lighterAvailable,
+            darkerAvailable: darkerAvailable,
+          );
+        }
+
+        for (final MarkerBrand brand in MarkerBrand.bundled) {
+          final List<MarkerColor> pool = brandRangeColors(
+            colors: parseColors(
+              File(brand.assetPath).readAsStringSync(),
+              brand: brand,
+            ),
+            brand: brand,
+          );
+          for (final MarkerColor base in pool) {
+            if (isColourlessBlender(base)) continue;
+            for (final int length in const <int>[3, 4, 5]) {
+              final BlendingChainResult actual = buildBlendingChains(
+                base,
+                pool,
+                length: length,
+              );
+              final BlendingChainResult expected = oldBuildBlendingChains(
+                base,
+                pool,
+                length: length,
+              );
+              expect(
+                actual.gap,
+                expected.gap,
+                reason: '${brand.id} ${base.newCode} len=$length',
+              );
+              expect(actual.lighterAvailable, expected.lighterAvailable);
+              expect(actual.darkerAvailable, expected.darkerAvailable);
+              expect(actual.requested, expected.requested);
+              expect(actual.chains.length, expected.chains.length);
+              for (int i = 0; i < expected.chains.length; i++) {
+                expect(
+                  _codes(actual.chains[i]),
+                  _codes(expected.chains[i]),
+                  reason: '${brand.id} ${base.newCode} len=$length chain=$i',
+                );
+                expect(actual.chains[i].cost, expected.chains[i].cost);
+              }
+            }
+          }
+        }
+      },
+    );
   });
 
   group('the palette engine', () {

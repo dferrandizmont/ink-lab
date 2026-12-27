@@ -42,6 +42,27 @@ abstract interface class StrictPhotoReader {
   Future<Uint8List?> readOrThrow(String name);
 }
 
+/// Optional access to a local photo without reading its contents into memory.
+abstract interface class ArtworkPhotoFileSource {
+  Future<PhotoFileReference?> photoFile(String name);
+}
+
+final class PhotoFileReference {
+  const PhotoFileReference({required this.file, required this.generation});
+
+  final File file;
+
+  /// Changes when the store replaces the contents at [file].
+  final Object generation;
+}
+
+Future<Uint8List?> readAttachmentOrThrow(
+  ArtworkPhotoStore store,
+  String name,
+) => store is StrictPhotoReader
+    ? (store as StrictPhotoReader).readOrThrow(name)
+    : store.read(name);
+
 enum ArtworkPhotoOwner { diary, recipes, swatches }
 
 /// All repositories that share a photo store register their live references.
@@ -75,6 +96,9 @@ final class ArtworkPhotoReferences {
   /// Whether a ZIP import is staging or publishing files.
   bool get importInProgress => _importing;
   bool _importing = false;
+
+  /// Ownership is incomplete for this session.
+  bool cleanupSuspended = false;
 
   /// Holds the same lock as deletion from staging through publication or
   /// rollback. Repository cleanup requested during import is deferred so the
@@ -158,6 +182,7 @@ final class ArtworkPhotoReferences {
   }) async {
     final candidates = names.toSet();
     if (candidates.isEmpty) return [];
+    if (cleanupSuspended) return candidates.toList();
     if (_attachmentLock != null) {
       if (deferIfBusy) {
         _deferredDeletes.add(() async {
@@ -268,7 +293,7 @@ String _newPhotoName(Uint8List bytes, Random random) {
 /// The app wires it to `artworks/` inside the private documents directory;
 /// tests give it a temporary folder. The folder is created on the first save.
 final class DirectoryArtworkPhotoStore
-    implements ArtworkPhotoStore, StrictPhotoReader {
+    implements ArtworkPhotoStore, StrictPhotoReader, ArtworkPhotoFileSource {
   DirectoryArtworkPhotoStore(this._directory, {Random? random})
     : _random = random ?? Random.secure(),
       _isPageStore = false;
@@ -281,6 +306,10 @@ final class DirectoryArtworkPhotoStore
   final FutureOr<Directory> Function() _directory;
   final Random _random;
   final bool _isPageStore;
+  final _initialGeneration = Object();
+  final _generations = <String, Object>{};
+  final _photoChanges = StreamController<String>.broadcast(sync: true);
+  int _photoRevision = 0;
 
   /// A separate namespace for editable pages keyed by their painted photo.
   DirectoryArtworkPhotoStore editablePages() =>
@@ -292,6 +321,77 @@ final class DirectoryArtworkPhotoStore
   Future<File> _file(String name) async =>
       File('${(await _directory()).path}${Platform.pathSeparator}$name');
 
+  String _photoKey(String name) =>
+      Platform.isWindows ? name.toLowerCase() : name;
+
+  /// Notifies mounted consumers after replacement, rollback or deletion.
+  Stream<String> photoChanges(String name) {
+    final key = _photoKey(name);
+    return _photoChanges.stream.where((changed) => changed == key);
+  }
+
+  void _photoChanged(String name, {required bool deleted}) {
+    if (_isPageStore) return;
+    final key = _photoKey(name);
+    if (deleted) {
+      _generations.remove(key);
+    } else {
+      _generations[key] = Object();
+    }
+    _photoRevision++;
+    _photoChanges.add(key);
+  }
+
+  bool _isPhotoName(String name) => !_isPageStore && isSafePhotoName(name);
+
+  Future<bool> _isPhotoFile(File file) async =>
+      await FileSystemEntity.type(file.path, followLinks: false) ==
+      FileSystemEntityType.file;
+
+  /// A metadata-only check for the stored-photo viewer's page order.
+  Future<bool> photoExists(String name) async {
+    if (!_isPhotoName(name)) return false;
+    try {
+      return await _isPhotoFile(await _file(name));
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  Future<bool> _canReadPhoto(File file) async {
+    try {
+      if (!await _isPhotoFile(file)) return false;
+      final handle = await file.open();
+      await handle.close();
+      return true;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  @override
+  Future<PhotoFileReference?> photoFile(String name) async {
+    if (!_isPhotoName(name)) return null;
+    try {
+      final file = await _file(name);
+      final key = _photoKey(name);
+      while (true) {
+        final revision = _photoRevision;
+        final generation = _generations[key] ?? _initialGeneration;
+        final readable = await _canReadPhoto(file);
+        // A write may have finished while checking the file. Pair the
+        // readability result with the generation that was actually checked.
+        if (revision == _photoRevision) {
+          return readable
+              ? PhotoFileReference(file: file, generation: generation)
+              : null;
+        }
+      }
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   @override
   Future<String> save(Uint8List bytes) async {
     final Uint8List clean = await stripPhotoMetadata(bytes);
@@ -300,6 +400,7 @@ final class DirectoryArtworkPhotoStore
     final String name = _newPhotoName(clean, _random);
     await File('${directory.path}${Platform.pathSeparator}$name')
         .writeAsBytes(clean, flush: true);
+    _photoChanged(name, deleted: false);
     return name;
   }
 
@@ -334,6 +435,7 @@ final class DirectoryArtworkPhotoStore
     } on PathNotFoundException {
       // The file is already gone.
     }
+    _photoChanged(name, deleted: true);
   }
 
   @override
@@ -358,6 +460,7 @@ final class DirectoryArtworkPhotoStore
     try {
       await temporary.writeAsBytes(bytes, flush: true);
       await temporary.rename(file.path);
+      _photoChanged(name, deleted: false);
     } finally {
       if (await temporary.exists()) await temporary.delete();
     }
@@ -371,7 +474,7 @@ Future<Future<void> Function()?> captureAttachmentRollback(
   String name,
 ) async {
   if (!isSafePhotoName(name)) throw ArgumentError('not a safe photo name');
-  final Uint8List? bytes = await store.read(name);
+  final Uint8List? bytes = await readAttachmentOrThrow(store, name);
   if (bytes == null) return null;
   return switch (store) {
     DirectoryArtworkPhotoStore() => () => store._replace(name, bytes),

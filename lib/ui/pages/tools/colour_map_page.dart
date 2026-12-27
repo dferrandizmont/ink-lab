@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/collection_wheel.dart';
+import '../../../core/colourless_blender.dart';
 import '../../../core/models.dart';
 import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
@@ -60,12 +61,13 @@ const double _mapHeight = 248;
 
 class _MapData {
   _MapData(this.snapshot)
-    : wheel = CollectionWheel.of(snapshot.usable),
+    : wheel = CollectionWheel.of(snapshot.usablePigments),
       rangeDots = <WheelDot>[
         for (final MarkerBrand brand in _rangeBrands(snapshot))
           for (final MarkerColor color in snapshot.rangeOf(brand))
-            if (WheelDot.of(color) case final WheelDot dot)
-              if (!dot.isGrey) dot,
+            if (!isColourlessBlender(color))
+              if (WheelDot.of(color) case final WheelDot dot)
+                if (!dot.isGrey) dot,
       ];
 
   /// The brands whose whole range is laid under the map: the ones the user
@@ -192,8 +194,15 @@ class _ColourMapPageState extends State<ColourMapPage> {
   Widget _empty(BuildContext context, _MapData data) {
     final AppLocalizations l10n = context.l10n;
     final InkColors ink = InkColors.of(context);
+    final CollectionSnapshot snapshot = data.snapshot;
     final bool allDried =
-        data.snapshot.owned.isNotEmpty && data.snapshot.usable.isEmpty;
+        snapshot.owned.any((MarkerColor c) => !isColourlessBlender(c)) &&
+        snapshot.usablePigments.isEmpty;
+    final String title = allDried
+        ? l10n.driedTitle
+        : snapshot.owned.isNotEmpty
+        ? l10n.errNoAvailableColors
+        : l10n.missingMarkersTitle(brandLabel(l10n, snapshot.activeBrand));
     return KeyedSubtree(
       key: ColourMapPage.pageKey,
       child: SingleChildScrollView(
@@ -209,11 +218,7 @@ class _ColourMapPageState extends State<ColourMapPage> {
             EmptyState(
               key: const ValueKey<String>('colour-map-empty'),
               icon: InkIcons.grid,
-              title: allDried
-                  ? l10n.driedTitle
-                  : l10n.missingMarkersTitle(
-                      brandLabel(l10n, data.snapshot.activeBrand),
-                    ),
+              title: title,
               message: allDried ? l10n.allMarkersDried : null,
               actions: <Widget>[
                 InkButton.secondary(

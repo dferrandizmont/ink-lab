@@ -286,7 +286,11 @@ class _ChartPrintPageState extends State<ChartPrintPage> {
             s.id,
         },
       );
-      await shareReadableChart(_sink, _spec(l10n, set, entries, manifest));
+      await shareReadableChart(
+        _sink,
+        _spec(l10n, set, entries, manifest),
+        wanted: () => target.isCurrent,
+      );
     } catch (_) {
       if (!target.isCurrent) return;
       messenger

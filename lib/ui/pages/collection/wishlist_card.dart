@@ -1,5 +1,6 @@
 import '../../widgets/brand_label.dart';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../settings/dialogs.dart';
@@ -57,6 +58,14 @@ class _WishlistCardState extends State<WishlistCard> {
   Stream<Set<String>>? _changes;
   Stream<int>? _extrasChanges;
   bool _open = false;
+  List<MarkerColor>? _catalog;
+  Map<String, MarkerColor>? _markersById;
+  MarkerBrand? _collectionBrand;
+  AppSettings? _collectionSettings;
+  List<MarkerColor> _collection = const <MarkerColor>[];
+  Set<String> _collectionIds = const <String>{};
+  NearDuplicateIndex? _nearDuplicates;
+  int? _indexedDriedRevision;
 
   @override
   void didChangeDependencies() {
@@ -64,6 +73,7 @@ class _WishlistCardState extends State<WishlistCard> {
     final AppScope scope = AppScope.of(context);
     if (!identical(scope, _scope)) {
       _scope = scope;
+      _nearDuplicates = null;
       _changes = scope.wishlist.changes;
       _extrasChanges = scope.markerExtras.changes;
     }
@@ -111,40 +121,63 @@ class _WishlistCardState extends State<WishlistCard> {
     );
   }
 
-  Widget _card(BuildContext context, AppScope scope) {
-    final InkColors ink = InkColors.of(context);
-    final List<String> ids = scope.wishlist.idsOf(widget.brand).toList()
-      ..sort(_byCode);
-    final List<MarkerColor> known = <MarkerColor>[
-      for (final String id in ids) ?findMarker(widget.catalog, id),
-    ];
-    // The collection of the brand: a marker that left it is not "running
-    // out" any more, whatever was stored.
-    final AppSettings settings = scope.settings.settings;
-    final List<MarkerColor> collection = ownedColors(
+  void _prepareCollection(AppSettings settings) {
+    if (!identical(_catalog, widget.catalog)) {
+      _catalog = widget.catalog;
+      _markersById = null;
+      _collectionSettings = null;
+    }
+    final AppSettings? previous = _collectionSettings;
+    if (_collectionBrand == widget.brand &&
+        previous != null &&
+        (identical(previous, settings) ||
+            (setEquals(previous.ownedSetIds, settings.ownedSetIds) &&
+                setEquals(previous.extraMarkerIds, settings.extraMarkerIds)))) {
+      return;
+    }
+    _collectionBrand = widget.brand;
+    _collectionSettings = settings;
+    _collection = ownedColors(
       colors: widget.catalog,
       brand: widget.brand,
       ownedSetIds: settings.ownedSetIds,
       ownedMarkerCodes: settings.extraMarkerIds,
     );
-    final Set<String> collectionIds = <String>{
-      for (final MarkerColor c in collection) c.colorId,
+    _collectionIds = <String>{
+      for (final MarkerColor color in _collection) color.colorId,
     };
-    final List<String> runningOut = <String>[
-      for (final String id in scope.markerExtras.runningOutIds)
-        if (collectionIds.contains(id)) id,
-    ]..sort(_byCode);
-    // Those already on the list are there to be bought; the group is for the
-    // ones the user still has to remember.
-    final List<String> toRemember = <String>[
-      for (final String id in runningOut)
-        if (!scope.wishlist.contains(id)) id,
-    ];
-    // The usable markers the user owns, to flag near-duplicates.
-    final List<MarkerColor> owned = <MarkerColor>[
-      for (final MarkerColor c in collection)
-        if (!scope.dried.contains(c.colorId)) c,
-    ];
+    _nearDuplicates = null;
+  }
+
+  Map<String, MarkerColor> _indexCatalog() {
+    final Map<String, MarkerColor> byId = <String, MarkerColor>{};
+    for (final MarkerColor color in widget.catalog) {
+      byId.putIfAbsent(color.colorId, () => color);
+    }
+    return byId;
+  }
+
+  NearDuplicateIndex _duplicateIndex(AppScope scope) {
+    final int revision = scope.dried.revision;
+    if (_nearDuplicates == null || revision != _indexedDriedRevision) {
+      _indexedDriedRevision = revision;
+      _nearDuplicates = NearDuplicateIndex(
+        _collection.where((color) => !scope.dried.contains(color.colorId)),
+      );
+    }
+    return _nearDuplicates!;
+  }
+
+  Widget _card(BuildContext context, AppScope scope) {
+    final Set<String> ids = scope.wishlist.idsOf(widget.brand);
+    final Set<String> levels = scope.markerExtras.runningOutIds;
+    if (levels.isNotEmpty || (_open && ids.isNotEmpty)) {
+      _prepareCollection(scope.settings.settings);
+    }
+    // A marker that left the collection is no longer counted as running out.
+    final List<String> runningOut = levels
+        .where(_collectionIds.contains)
+        .toList();
     return InkDisclosure(
       key: const ValueKey<String>('wishlist-disclosure'),
       title: context.l10n.wishlistCount(ids.length),
@@ -155,77 +188,99 @@ class _WishlistCardState extends State<WishlistCard> {
           : context.l10n.wishlistRunningOutCount(runningOut.length),
       expanded: _open,
       onToggle: () => setState(() => _open = !_open),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          InkSpacing.cardH,
-          0,
-          InkSpacing.cardH,
-          InkSpacing.cardV,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (ids.isEmpty)
-              Text(
-                context.l10n.wishlistEmpty,
-                style: AppTypography.secondary.copyWith(color: ink.fg2),
-              )
-            else ...<Widget>[
-              for (final String id in ids) ...<Widget>[
-                MarkerStatusRow(
-                  key: ValueKey<String>('wishlist-row-$id'),
-                  colorId: id,
-                  color: findMarker(widget.catalog, id),
-                  nameDisplayMode: widget.nameDisplayMode,
-                  notes: _duplicateNotes(context, id, owned),
-                  trailing: InkIconButton(
-                    key: ValueKey<String>('wishlist-remove-$id'),
-                    icon: InkIcons.x,
-                    tooltip: context.l10n.wishlistRemove,
-                    onPressed: () => scope.wishlist.remove(id),
-                  ),
-                ),
-                Divider(
-                  height: InkGeometry.border,
-                  thickness: InkGeometry.border,
-                  color: ink.line,
-                ),
-              ],
-              const SizedBox(height: InkSpacing.block),
-              InkButton.secondary(
-                key: const ValueKey<String>('wishlist-copy'),
-                label: context.l10n.wishlistCopy,
-                icon: InkIcons.copy,
-                expand: true,
-                onPressed: known.isEmpty ? null : () => _copy(known),
-              ),
-            ],
-            if (toRemember.isNotEmpty) ...<Widget>[
-              const SizedBox(height: InkSpacing.section),
-              _RunningOutGroup(
-                ids: toRemember,
-                catalog: widget.catalog,
+      child: _open
+          ? _body(context, scope, ids, runningOut)
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppScope scope,
+    Set<String> wishlist,
+    List<String> runningOut,
+  ) {
+    final InkColors ink = InkColors.of(context);
+    final List<String> ids = wishlist.toList()..sort(_byCode);
+    final List<String> toRemember =
+        runningOut.where((id) => !scope.wishlist.contains(id)).toList()
+          ..sort(_byCode);
+    final Map<String, MarkerColor> byId = ids.isEmpty && toRemember.isEmpty
+        ? const <String, MarkerColor>{}
+        : (_markersById ??= _indexCatalog());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        InkSpacing.cardH,
+        0,
+        InkSpacing.cardH,
+        InkSpacing.cardV,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (ids.isEmpty)
+            Text(
+              context.l10n.wishlistEmpty,
+              style: AppTypography.secondary.copyWith(color: ink.fg2),
+            )
+          else ...<Widget>[
+            for (final String id in ids) ...<Widget>[
+              MarkerStatusRow(
+                key: ValueKey<String>('wishlist-row-$id'),
+                colorId: id,
+                color: byId[id],
                 nameDisplayMode: widget.nameDisplayMode,
-                scope: scope,
+                notes: _duplicateNotes(context, byId[id], scope),
+                trailing: InkIconButton(
+                  key: ValueKey<String>('wishlist-remove-$id'),
+                  icon: InkIcons.x,
+                  tooltip: context.l10n.wishlistRemove,
+                  onPressed: () => scope.wishlist.remove(id),
+                ),
+              ),
+              Divider(
+                height: InkGeometry.border,
+                thickness: InkGeometry.border,
+                color: ink.line,
               ),
             ],
+            const SizedBox(height: InkSpacing.block),
+            InkButton.secondary(
+              key: const ValueKey<String>('wishlist-copy'),
+              label: context.l10n.wishlistCopy,
+              icon: InkIcons.copy,
+              expand: true,
+              onPressed: !ids.any(byId.containsKey)
+                  ? null
+                  : () => _copy(<MarkerColor>[
+                      for (final String id in ids) ?byId[id],
+                    ]),
+            ),
           ],
-        ),
+          if (toRemember.isNotEmpty) ...<Widget>[
+            const SizedBox(height: InkSpacing.section),
+            _RunningOutGroup(
+              ids: toRemember,
+              byId: byId,
+              nameDisplayMode: widget.nameDisplayMode,
+              scope: scope,
+            ),
+          ],
+        ],
       ),
     );
   }
 
   /// "Very close to B08, B09 in your collection" when the wishlist marker
-  /// [id] is almost the same colour as markers the user owns; no note
+  /// [marker] is almost the same colour as markers the user owns; no note
   /// otherwise.
   List<String> _duplicateNotes(
     BuildContext context,
-    String id,
-    List<MarkerColor> owned,
+    MarkerColor? marker,
+    AppScope scope,
   ) {
-    final MarkerColor? marker = findMarker(widget.catalog, id);
-    if (marker == null || owned.isEmpty) return const <String>[];
-    final List<NearDuplicate> found = findNearDuplicates(marker, owned);
+    if (marker == null) return const <String>[];
+    final List<NearDuplicate> found = _duplicateIndex(scope).find(marker);
     if (found.isEmpty) return const <String>[];
     final String codes = found
         .take(3)
@@ -241,13 +296,13 @@ class _WishlistCardState extends State<WishlistCard> {
 class _RunningOutGroup extends StatelessWidget {
   const _RunningOutGroup({
     required this.ids,
-    required this.catalog,
+    required this.byId,
     required this.nameDisplayMode,
     required this.scope,
   });
 
   final List<String> ids;
-  final List<MarkerColor> catalog;
+  final Map<String, MarkerColor> byId;
   final NameDisplayMode nameDisplayMode;
   final AppScope scope;
 
@@ -276,7 +331,7 @@ class _RunningOutGroup extends StatelessWidget {
           MarkerStatusRow(
             key: ValueKey<String>('running-out-row-$id'),
             colorId: id,
-            color: findMarker(catalog, id),
+            color: byId[id],
             nameDisplayMode: nameDisplayMode,
             notes: <String>[?scope.markerExtras.noteOf(id)],
             trailing: InkIconButton(

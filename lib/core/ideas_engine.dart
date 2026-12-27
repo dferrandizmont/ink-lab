@@ -189,8 +189,38 @@ final class IdeaPlan {
   }
 }
 
+/// The markers of one collection, with the CIELAB lightness, chroma and hue
+/// every recipe reads, turned once for the whole collection.
+///
+/// A plan only reads the pool, never changes it, so the same pool serves
+/// every recipe of a refresh (the home widget writes a hundred of them) or of
+/// a page: without it each recipe would convert the whole collection again.
+/// The markers it holds are the ones a recipe may pick (see [length]).
+final class IdeaSwatchPool {
+  IdeaSwatchPool._(this._swatches);
+
+  /// [candidates] without the colourless blenders, each with its CIELAB
+  /// lightness, chroma and hue.
+  factory IdeaSwatchPool.of(List<MarkerColor> candidates) => IdeaSwatchPool._(
+    List<_Swatch>.unmodifiable(<_Swatch>[
+      for (final MarkerColor color in candidates)
+        if (!isColourlessBlender(color)) _Swatch(color),
+    ]),
+  );
+
+  final List<_Swatch> _swatches;
+
+  /// How many markers a recipe may pick from.
+  int get length => _swatches.length;
+}
+
 abstract final class IdeasEngine {
   static final List<IdeaPreset> presets = List.unmodifiable(_ideaPresets);
+
+  /// The pool of [candidates], to share between the plans of that collection
+  /// (see [IdeaSwatchPool]); [generatePlan] builds one per call without it.
+  static IdeaSwatchPool swatchPool(List<MarkerColor> candidates) =>
+      IdeaSwatchPool.of(candidates);
 
   /// The preset with [id], if any.
   static IdeaPreset? byId(String id) {
@@ -214,16 +244,20 @@ abstract final class IdeasEngine {
   ///
   /// The same [seed] always gives the same markers; another seed gives other
   /// markers where the collection has alternatives ("Other markers").
+  ///
+  /// [pool] is the [IdeaSwatchPool] of [candidates], shared by every plan of
+  /// the same collection: the markers picked are the same with or without it.
   static IdeaPlan generatePlan(
     IdeaPreset preset,
     List<MarkerColor> candidates, {
     int seed = 0,
+    IdeaSwatchPool? pool,
   }) {
     final _Recipe? recipe = _recipes[preset.id];
     if (recipe == null) {
       return IdeaPlan(preset: preset, palette: const [], wanted: 0, seed: seed);
     }
-    final _Picker picker = _Picker(candidates, seed);
+    final _Picker picker = _Picker(pool ?? swatchPool(candidates), seed);
     final List<PaletteSuggestion> palette = _orderLadder(recipe.build(picker));
     return IdeaPlan(
       preset: preset,
@@ -1594,12 +1628,9 @@ List<double> _ladderTargets(int count) => switch (count) {
 
 /// Picks markers for one plan: never the same marker twice.
 final class _Picker {
-  _Picker(List<MarkerColor> candidates, this.seed)
+  _Picker(IdeaSwatchPool pool, this.seed)
     : _random = math.Random(seed),
-      _pool = <_Swatch>[
-        for (final MarkerColor color in candidates)
-          if (!isColourlessBlender(color)) _Swatch(color),
-      ];
+      _pool = pool._swatches;
 
   final int seed;
   final math.Random _random;

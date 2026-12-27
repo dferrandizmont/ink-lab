@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../color_vision.dart';
 import 'paint_state.dart';
+import 'tile_color_vision.dart';
 import 'zone_map.dart';
 
 /// Number of pixels along a full tile edge.
@@ -76,6 +78,7 @@ RgbaTile renderTile(
   int tileX,
   int tileY, {
   Set<int>? highlightedZones,
+  ColorVisionType? simulation,
 }) {
   if (gray.length != zones.labels.length) {
     throw ArgumentError(
@@ -119,6 +122,7 @@ RgbaTile renderTile(
       rgba[output + 3] = 255;
     }
   }
+  if (simulation != null) simulateTileRgba(rgba, simulation);
   return RgbaTile((x: tileX, y: tileY), width, height, rgba);
 }
 

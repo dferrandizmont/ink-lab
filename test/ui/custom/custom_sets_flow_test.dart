@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/model/custom_marker.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/custom/custom_paste_page.dart';
 import 'package:ink_lab/ui/pages/custom/custom_set_page.dart';
 import 'package:ink_lab/ui/pages/custom/custom_sets_sheet.dart';
+import 'package:ink_lab/ui/pages/custom/custom_widgets.dart';
 
 import '../../support/l10n.dart';
 import 'custom_ui_support.dart';
@@ -64,13 +66,103 @@ void main() {
       await _openSets(tester, catalog: _twoSets());
       expect(find.text('Ohuhu Amazon 80'), findsOneWidget);
       expect(find.text('Studio 48'), findsOneWidget);
-      expect(find.text(l10n.customSetMeta(3, 3)), findsOneWidget);
+      expect(find.text(l10n.customSetMeta(3, 2)), findsOneWidget);
       expect(find.text(l10n.customSetMeta(2, 1)), findsOneWidget);
       // Both footer buttons are there with sets, too.
       expect(
         find.byKey(const ValueKey<String>('custom-set-new')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the preview shows a pigment coded 0 and skips the blender', (
+      tester,
+    ) async {
+      await _openSets(
+        tester,
+        catalog: seedCatalog(
+          <CustomMarkerSet>[
+            seedSet('smixed001', 'Mixed', <String>['OH0', 'S1', '0']),
+            seedSet('stools001', 'Tools', <String>['OH0']),
+          ],
+          <CustomMarker>[
+            seedMarker('OH0', hex: 'ffffff', blender: true),
+            seedMarker('S1'),
+            seedMarker('0', hex: 'cc2222'),
+          ],
+        ),
+      );
+      final Finder strips = find.byType(CustomSetStrip);
+      expect(strips, findsNWidgets(2));
+      final Finder segments = find.descendant(
+        of: strips.first,
+        matching: find.byType(ColoredBox),
+      );
+      expect(segments, findsOneWidget);
+      expect(
+        tester.widget<ColoredBox>(segments).color,
+        const Color(0xffcc2222),
+      );
+      final Finder emptyStrip = find.descendant(
+        of: strips.last,
+        matching: find.byType(CustomSwatch),
+      );
+      expect(tester.widget<CustomSwatch>(emptyStrip).hex, isNull);
+    });
+
+    testWidgets('retry after a brand write fails opens the original set', (
+      tester,
+    ) async {
+      final store = _BrandWriteStore();
+      final settings = StoredAppSettingsRepository(store);
+      final h = await CustomHarness.pump(
+        tester,
+        Builder(
+          builder: (context) {
+            final scope = AppScope.of(context);
+            return AppScope(
+              settings: settings,
+              savedPalettes: scope.savedPalettes,
+              matchHistory: scope.matchHistory,
+              ownColors: scope.ownColors,
+              wishlist: scope.wishlist,
+              dried: scope.dried,
+              markerExtras: scope.markerExtras,
+              artworkDiary: scope.artworkDiary,
+              blendRecipes: scope.blendRecipes,
+              aiSettings: scope.aiSettings,
+              ideaFavorites: scope.ideaFavorites,
+              secrets: scope.secrets,
+              markers: scope.markers,
+              aiService: scope.aiService,
+              customMarkerRepository: scope.customMarkerRepository,
+              customMarkerService: scope.customMarkerService,
+              child: const Launcher(onOpen: openNewCustomSet),
+            );
+          },
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('launch')));
+      await tester.pumpAndSettle();
+      final name = find.byKey(const ValueKey<String>('custom-set-name'));
+      final save = find.byKey(const ValueKey<String>('custom-set-name-save'));
+      await tester.enterText(name, 'Caliart 36');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.customOperationFailed), findsOneWidget);
+      final id = h.catalog.sets.single.id;
+
+      store.fail = false;
+      await tester.enterText(name, 'Caliart 48');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomSetPage), findsOneWidget);
+      expect(h.catalog.sets.single.id, id);
+      expect(h.catalog.sets.single.name, 'Caliart 48');
+      expect(settings.state.brand, MarkerBrand.custom);
     });
 
     testWidgets('New set creates it, picks the brand and opens its page', (
@@ -177,6 +269,58 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('launch')));
       await tester.pumpAndSettle();
       return h;
+    }
+
+    for (final (label, codes, pigments, pending) in [
+      ('empty', <String>[], 0, 0),
+      ('pigment only', ['0'], 1, 0),
+      ('blender only', ['OH0'], 0, 0),
+      ('awaiting colour only', ['S1'], 0, 1),
+      ('mixed', ['OH0', '0', 'S1'], 1, 1),
+    ]) {
+      testWidgets('$label set counts markers and colours independently', (
+        tester,
+      ) async {
+        await openPage(
+          tester,
+          seedCatalog(
+            [seedSet('sbox00001', 'Maker', codes)],
+            [
+              if (codes.contains('OH0'))
+                seedMarker('OH0', hex: 'ffffff', blender: true),
+              if (codes.contains('0')) seedMarker('0', hex: 'cc2222'),
+              if (codes.contains('S1')) seedMarker('S1'),
+            ],
+          ),
+          'sbox00001',
+        );
+        expect(
+          find.text(l10n.customSetMeta(codes.length, pigments)),
+          findsOneWidget,
+        );
+        if (codes.isEmpty) {
+          expect(find.text(l10n.customSetEmptyTitle), findsOneWidget);
+          expect(find.byKey(const Key('custom-set-filter')), findsNothing);
+          return;
+        }
+        expect(
+          find.text(l10n.customSetFilterAll(codes.length)),
+          findsOneWidget,
+        );
+        if (codes.contains('OH0')) {
+          expect(find.text(l10n.customBlenderLabel), findsOneWidget);
+          expect(find.text('#FFFFFF'), findsNothing);
+        }
+        await tester.tap(find.text(l10n.customSetFilterNoColour(pending)));
+        await tester.pumpAndSettle();
+        expect(find.text('OH0'), findsNothing);
+        expect(find.text('0'), findsNothing);
+        expect(find.text('S1'), findsNWidgets(pending));
+        expect(
+          find.text(l10n.customSetAllColoured),
+          findsNWidgets(1 - pending),
+        );
+      });
     }
 
     testWidgets('lists its markers; the filter keeps the ones without colour', (
@@ -304,6 +448,49 @@ void main() {
       );
       await tester.pump();
       expect(pressable(tester, 'custom-paste-check'), isTrue);
+    });
+
+    testWidgets('applying a historical code asks before changing the set', (
+      tester,
+    ) async {
+      final h = await openPaste(tester, _twoSets(), setId: 'sbox00001');
+      await h.scope.savedPalettes.save(
+        SavedPalette(
+          id: 'old',
+          brandId: 'custom',
+          name: 'Old',
+          baseCode: 'A1',
+          baseName: 'Red',
+          mode: PaletteMode.triad,
+          paletteSize: 1,
+          createdAtEpochMs: 1,
+          colorCodes: const ['A1'],
+        ),
+      );
+      await check(tester, 'A1 Blue');
+      await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
+      await tester.pumpAndSettle();
+      expect(h.catalog.markers, isNot(contains('A1')));
+      expect(find.text(l10n.importPrefix), findsOneWidget);
+      await tester.tap(find.text(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+      expect(h.catalog.markers, isNot(contains('A1')));
+      await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.importPrefix));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('import-prefix-field')),
+        'NEW',
+      );
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('import-apply')),
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('import-apply')));
+      await tester.pumpAndSettle();
+      expect(h.catalog.markers, contains('NEWA1'));
+      expect(h.catalog.markers, isNot(contains('A1')));
     });
 
     testWidgets('a list into a set: preview, add, Undo', (tester) async {
@@ -532,4 +719,18 @@ bool pressable(WidgetTester tester, String key) {
     matching: find.byWidgetPredicate((Widget w) => w is ButtonStyleButton),
   );
   return (tester.widget(button.first) as ButtonStyleButton).onPressed != null;
+}
+
+class _BrandWriteStore implements KeyValueStore {
+  bool fail = true;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (fail && key == StoredAppSettingsRepository.keyBrand) {
+      throw const DataStoreException('brand write failed');
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

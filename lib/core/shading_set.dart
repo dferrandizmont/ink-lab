@@ -289,26 +289,45 @@ final class ShadingSet {
 /// Markers from multiple brands may be mixed. Dried-out markers should be
 /// removed from [owned] by the caller.
 ShadingSet findShadingSet(MarkerColor base, Iterable<MarkerColor> owned) {
-  final _Oklch? baseColor = _tryOklch(base);
-  if (baseColor == null) {
-    return ShadingSet(base: base);
-  }
+  final BlendingNode? node = BlendingNode.tryOf(base);
+  if (node == null) return ShadingSet(base: base);
+  return findShadingSetPrepared(node, _shadingNodes(base, owned));
+}
 
+Iterable<BlendingNode> _shadingNodes(
+  MarkerColor base,
+  Iterable<MarkerColor> owned,
+) sync* {
+  final Set<String> seenIds = <String>{base.colorId};
+  for (final MarkerColor marker in owned) {
+    if (!seenIds.add(marker.colorId) || isColourlessBlender(marker)) continue;
+    final BlendingNode? node = BlendingNode.tryOf(marker);
+    if (node != null) yield node;
+  }
+}
+
+/// Builds the progressions from previously prepared coordinates. If an ID
+/// occurs more than once, supply the node for its first occurrence only.
+ShadingSet findShadingSetPrepared(
+  BlendingNode baseColor,
+  Iterable<BlendingNode> owned,
+) {
   final bool baseAtPole =
       !baseColor.isNeutralBase && _isAtTemperaturePole(baseColor.h);
   final int warmSign = baseColor.isNeutralBase || baseAtPole
       ? 0
-      : _warmDirectionSign(baseColor.h);
+      : warmDirectionSign(baseColor.h);
 
   final List<_Candidate> warmPool = <_Candidate>[];
   final List<_Candidate> coolPool = <_Candidate>[];
   final List<_Candidate> neutralPool = <_Candidate>[];
 
-  final Set<String> seenIds = <String>{base.colorId};
-  for (final MarkerColor marker in owned) {
-    if (!seenIds.add(marker.colorId) || isColourlessBlender(marker)) continue;
-    final _Oklch? candidate = _tryOklch(marker);
-    if (candidate == null) continue;
+  final Set<String> seenIds = <String>{baseColor.color.colorId};
+  for (final BlendingNode candidate in owned) {
+    if (!seenIds.add(candidate.color.colorId) ||
+        isColourlessBlender(candidate.color)) {
+      continue;
+    }
     // Must be meaningfully darker than the base (first step lower bound).
     if (baseColor.l - candidate.l < ShadingRules.minStep) continue;
 
@@ -325,7 +344,7 @@ ShadingSet findShadingSet(MarkerColor base, Iterable<MarkerColor> owned) {
     final double shift =
         math.min(baseColor.c, candidate.c) < ShadingRules.hueNoiseChroma
         ? 0.0
-        : _signedHueDelta(baseColor.h, candidate.h);
+        : signedHueDelta(baseColor.h, candidate.h);
     final _Candidate entry = _Candidate(
       oklch: candidate,
       deltaE: deltaEOklab(baseColor.lab, candidate.lab),
@@ -342,7 +361,7 @@ ShadingSet findShadingSet(MarkerColor base, Iterable<MarkerColor> owned) {
   }
 
   return ShadingSet(
-    base: base,
+    base: baseColor.color,
     warm: _selectProgression(
       baseColor,
       warmPool,
@@ -364,19 +383,7 @@ ShadingSet findShadingSet(MarkerColor base, Iterable<MarkerColor> owned) {
   );
 }
 
-/// Private equivalent of `_Node` in `blending_chain.dart`: a marker with its
-/// OKLab / OKLCh coordinates.
-final class _Oklch {
-  _Oklch(this.color, this.lab)
-    : c = math.sqrt(lab.a * lab.a + lab.b * lab.b),
-      h = (math.atan2(lab.b, lab.a) * 180 / math.pi + 360) % 360;
-
-  final MarkerColor color;
-  final OklabColor lab;
-  final double c;
-  final double h;
-
-  double get l => lab.l;
+extension on BlendingNode {
   bool get isNeutralBase => c < ShadingRules.neutralBaseChroma;
 }
 
@@ -387,21 +394,13 @@ final class _Candidate {
     required this.hueShift,
   });
 
-  final _Oklch oklch;
+  final BlendingNode oklch;
   final double deltaE;
   final double hueShift;
 }
 
-_Oklch? _tryOklch(MarkerColor color) {
-  try {
-    return _Oklch(color, hexToOklab(color.hex));
-  } on FormatException {
-    return null;
-  }
-}
-
 /// Signed shortest angular difference from [from] to [to] in `(-180, 180]`.
-double _signedHueDelta(double from, double to) {
+double signedHueDelta(double from, double to) {
   double delta = (to - from) % 360;
   if (delta > 180) delta -= 360;
   if (delta <= -180) delta += 360;
@@ -422,7 +421,7 @@ bool _isAtTemperaturePole(double hue) =>
 /// blue), `+1` on the red-violet arc (where increasing hue moves toward
 /// red-orange and decreasing hue moves toward blue) and for the blues of
 /// [ShadingRules.blueBiasStart].
-int _warmDirectionSign(double hue) =>
+int warmDirectionSign(double hue) =>
     hue > ShadingRules.warmPoleHue && hue < ShadingRules.blueBiasStart ? -1 : 1;
 
 /// Whether [hue] is a sky or cobalt blue (see [ShadingRules.blueBiasStart]).
@@ -431,25 +430,29 @@ bool _isBiasedBlue(double hue) =>
 
 /// Angular distance from [hue] to [pole] along the arc in direction [dir]
 /// (`+1` increasing hue, `-1` decreasing hue), in `[0, 360)`.
-double _arcDistance(double hue, double pole, int dir) =>
+double directedArcDistance(double hue, double pole, int dir) =>
     dir > 0 ? (pole - hue + 360) % 360 : (hue - pole + 360) % 360;
 
 /// Classifies a darker [candidate] for a neutral [base] solely by the
 /// candidate's own chroma and tint hue.
-ShadowTemperature? _classifyForNeutralBase(_Oklch candidate) {
-  if (candidate.c > ShadingRules.maxNeutralBaseShadowChroma) return null;
-  if (candidate.c < ShadingRules.neutralTintChroma) {
+ShadowTemperature? _classifyForNeutralBase(BlendingNode candidate) =>
+    neutralTintTemperature(candidate.c, candidate.h);
+
+/// Classifies a near-neutral marker by its own chroma and tint hue.
+ShadowTemperature? neutralTintTemperature(double chroma, double hue) {
+  if (chroma > ShadingRules.maxNeutralBaseShadowChroma) return null;
+  if (chroma < ShadingRules.neutralTintChroma) {
     return ShadowTemperature.neutral;
   }
   if (_inArc(
-    candidate.h,
+    hue,
     ShadingRules.neutralWarmHueStart,
     ShadingRules.neutralWarmHueEnd,
   )) {
     return ShadowTemperature.warm;
   }
   if (_inArc(
-    candidate.h,
+    hue,
     ShadingRules.neutralCoolHueStart,
     ShadingRules.neutralCoolHueEnd,
   )) {
@@ -465,8 +468,8 @@ bool _inArc(double hue, double start, double end) =>
 /// Classifies a darker [candidate] into at most one [ShadowTemperature] for a
 /// chromatic [base].
 ShadowTemperature? _classifyForChromaticBase(
-  _Oklch base,
-  _Oklch candidate, {
+  BlendingNode base,
+  BlendingNode candidate, {
   required bool baseAtPole,
   required int warmSign,
 }) {
@@ -490,7 +493,7 @@ ShadowTemperature? _classifyForChromaticBase(
     ),
   );
 
-  final double signedShift = _signedHueDelta(base.h, candidate.h);
+  final double signedShift = signedHueDelta(base.h, candidate.h);
   final double absShift = signedShift.abs();
 
   // Neutral shadow: nearly the same hue.
@@ -525,7 +528,7 @@ ShadowTemperature? _classifyForChromaticBase(
   }
   if (towardWarm > 0) {
     // Do not overshoot the warm pole beyond maxPoleOvershoot.
-    final double distToWarm = _arcDistance(
+    final double distToWarm = directedArcDistance(
       base.h,
       ShadingRules.warmPoleHue,
       warmSign,
@@ -534,7 +537,7 @@ ShadowTemperature? _classifyForChromaticBase(
     return ShadowTemperature.warm;
   } else {
     // Do not overshoot the cool pole beyond maxPoleOvershoot.
-    final double distToCool = _arcDistance(
+    final double distToCool = directedArcDistance(
       base.h,
       ShadingRules.coolPoleHue,
       -warmSign,
@@ -550,7 +553,7 @@ const int _branching = 10;
 /// Selects the best progression of up to [ShadingRules.maxOptions] markers
 /// (lightest to darkest) from [pool] for [temperature].
 List<ShadowOption> _selectProgression(
-  _Oklch base,
+  BlendingNode base,
   List<_Candidate> pool,
   ShadowTemperature temperature, {
   required int warmSign,
@@ -572,7 +575,7 @@ List<ShadowOption> _selectProgression(
           len: <List<_Candidate>>[],
       };
 
-  void walk(List<_Candidate> path, _Oklch prev) {
+  void walk(List<_Candidate> path, BlendingNode prev) {
     final int depth = path.length;
     if (depth > 0) {
       grouped[depth]!.add(path);
@@ -655,7 +658,12 @@ List<ShadowOption> _selectProgression(
 
 /// Whether [cand] can follow [prev] at zero-based index [depth] in a
 /// progression.
-bool _canFollow(_Oklch base, _Oklch prev, _Candidate cand, int depth) {
+bool _canFollow(
+  BlendingNode base,
+  BlendingNode prev,
+  _Candidate cand,
+  int depth,
+) {
   final double step = prev.l - cand.oklch.l;
   if (step < ShadingRules.minStep || step > ShadingRules.maxStep) return false;
   if ((prev.c - cand.oklch.c).abs() > ShadingRules.maxChromaStep) return false;
@@ -676,8 +684,8 @@ bool _canFollow(_Oklch base, _Oklch prev, _Candidate cand, int depth) {
 /// Local score for choosing [cand] after [prev] at index [depth] (lower is
 /// better).
 double _stepCost(
-  _Oklch base,
-  _Oklch prev,
+  BlendingNode base,
+  BlendingNode prev,
   _Candidate cand,
   int depth,
   ShadowTemperature temperature, {
@@ -727,7 +735,7 @@ double _stepCost(
       final int dir = temperature == ShadowTemperature.warm
           ? warmSign
           : -warmSign;
-      final double prevShift = _signedHueDelta(base.h, prev.h) * dir;
+      final double prevShift = signedHueDelta(base.h, prev.h) * dir;
       final double currShift = cand.hueShift * dir;
       // Penalise a deeper shadow snapping back toward the base's hue.
       if (currShift < prevShift - ShadingRules.hueReversalTolerance) {
@@ -744,13 +752,13 @@ double _stepCost(
 
 /// Overall cost of a progression (lower is better).
 double _progressionCost(
-  _Oklch base,
+  BlendingNode base,
   List<_Candidate> path,
   ShadowTemperature temperature, {
   required int warmSign,
 }) {
   double total = 0;
-  _Oklch prev = base;
+  BlendingNode prev = base;
   final List<double> steps = <double>[];
   for (int i = 0; i < path.length; i++) {
     final _Candidate cand = path[i];

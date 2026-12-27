@@ -18,9 +18,15 @@ import 'core/platform_info.dart';
 import 'data/data.dart';
 import 'data/idea_widget_sync.dart';
 import 'data/page_try_draft.dart';
+import 'data/preferences_file_recovery.dart';
+import 'core/models.dart' show MarkerBrand;
+import 'l10n/l10n.dart';
 import 'ui/pages/ideas/idea_deep_link.dart';
 import 'ui/pages/match/image_picker_service.dart';
 import 'ui/pages/page_try/page_try_export.dart';
+import 'ui/theme/app_theme.dart';
+import 'ui/theme/tokens.dart';
+import 'ui/widgets/ink_button.dart';
 
 void main() {
   // The log of unhandled errors lives in the app support folder. Nothing here
@@ -43,10 +49,49 @@ Future<void> _start(ErrorLog errorLog) async {
   WidgetsFlutterBinding.ensureInitialized();
   installErrorHandlers(errorLog);
   unawaited(errorLog.refresh());
-  unawaited(PhotoPickerCache.platform.removeCopies());
-  unawaited(removeExpiredPageTryShares());
   registerBundledLicences();
-  final store = SharedPreferencesAsyncStore();
+  await _launch(errorLog);
+}
+
+Future<void> _launch(ErrorLog errorLog) async {
+  try {
+    try {
+      await _openApp(errorLog);
+    } catch (error, stack) {
+      if (!await setAsideDamagedPreferences(error)) rethrow;
+      unawaited(errorLog.record(error, stack, source: 'startup'));
+      await _openApp(errorLog, preferencesDamaged: true);
+    }
+  } catch (error, stack) {
+    unawaited(errorLog.record(error, stack, source: 'startup'));
+    runApp(_StartupRetry(retry: () => _launch(errorLog)));
+  }
+}
+
+Future<void> _openApp(
+  ErrorLog errorLog, {
+  bool preferencesDamaged = false,
+}) async {
+  final preferences = SharedPreferencesAsyncStore();
+  // Everything below starts at once: the preferences, the private files and
+  // the scenes do not wait for each other.
+  unawaited(
+    preferences.readAhead(<String>{
+      ..._startupKeys.keys,
+      RestoreState.key,
+      UserDataRecovery.noticeKey,
+      CustomMarkerService.journalKey,
+      CustomMarkerService.journalStepsKey,
+      StoredCustomMarkerRepository.damagedNoticeKey,
+    }),
+  );
+  final markers = MarkerRepository(loadAsset: rootBundle.loadString);
+  // Awaited, with its errors, by loadStartupScenes below.
+  markers.loadScenes().ignore();
+  final restoreState = RestoreState(preferences);
+  final recovery = UserDataRecovery(deferStartupWrites: true);
+  if (preferencesDamaged) recovery.markSetAside(preferencesFileSections);
+  final store = RecoveringKeyValueStore(preferences, recovery, _startupKeys);
   final settings = StoredAppSettingsRepository(store);
   final savedPalettes = StoredSavedPaletteRepository(store);
   final matchHistory = StoredColorMatchHistoryRepository(store);
@@ -79,11 +124,11 @@ Future<void> _start(ErrorLog errorLog) async {
       name: StoredBlendRecipeRepository.fileName,
     ),
     photos: artworkDiary.photoStore,
+    recovery: recovery,
   );
   final aiSettings = StoredAiSettingsRepository(store);
   final ideaFavorites = StoredIdeaFavoritesRepository(store);
-  // The user's own sets and markers: a private JSON file. Its load never
-  // throws (a damaged file is set aside), so the app always starts.
+  // The user's own sets and markers live in a private JSON file.
   final customMarkers = StoredCustomMarkerRepository.files(store);
   // The charts printed for custom sets (never backed up).
   final chartPrints = StoredChartPrintRepository(store);
@@ -102,16 +147,37 @@ Future<void> _start(ErrorLog errorLog) async {
     customMarkers.load(),
     chartPrints.load(),
   ]);
+  if (!preferencesDamaged &&
+      preferences.aheadIsEmpty &&
+      await setAsideUnreadPreferences(await preferences.keys())) {
+    recovery.markSetAside(preferencesFileSections);
+  }
+  final interruptedRestore = await restoreState.isPending();
+  final hasCustomJournal =
+      MarkerBrand.offersCustom &&
+      await preferences.containsKey(CustomMarkerService.journalKey);
+  markers
+    ..ownColors = OwnColorOverlay(settings: settings, colors: ownColors)
+    ..customMarkers = customMarkers;
+  // Saved palettes and AI requests name their scene: have the catalogue ready.
+  await loadStartupScenes(markers, settings.brand);
   final secrets = SecureSecretStore();
   // The iOS Keychain outlives the app: drop a key a deleted copy left.
   if (Platform.isIOS) {
     await clearSecretsLeftByEarlierInstall(store: store, secrets: secrets);
   }
-  final markers = MarkerRepository(loadAsset: rootBundle.loadString)
-    ..ownColors = OwnColorOverlay(settings: settings, colors: ownColors)
-    ..customMarkers = customMarkers;
-  // Saved palettes and AI requests name their scene: have the catalogue ready.
-  await markers.loadScenes();
+  await recovery.finishStartup();
+  try {
+    await recovery.loadNotice(preferences);
+  } catch (_) {
+    // The notice is shown again.
+  }
+  final suspendCleanup = interruptedRestore || recovery.photoOwnersDamaged;
+  ArtworkPhotoReferences.of(photoStore).cleanupSuspended = suspendCleanup;
+  if (!suspendCleanup) {
+    unawaited(PhotoPickerCache.platform.removeCopies());
+    unawaited(removeExpiredPageTryShares());
+  }
   // A marker leaves the wishlist when it joins the collection. One instance,
   // held on the scope, so an Undo or a restore can pause it.
   final wishlistSync = WishlistOwnershipSync(
@@ -132,16 +198,28 @@ Future<void> _start(ErrorLog errorLog) async {
     wishlistSync: wishlistSync,
     store: store,
     draftMarkerIds: draftStore.markerIdsInUse,
+    journalPending: suspendCleanup && hasCustomJournal,
   );
   // An operation the app was killed in the middle of is rolled back, and
   // photos kept for an Undo that can no longer happen are let go, before the
   // wishlist sync takes its first baseline and before the UI opens.
-  await customMarkerService.recover();
-  wishlistSync.start();
+  if (!suspendCleanup) {
+    await recoverStartupCustomMarkers(
+      markers,
+      settings,
+      customMarkerService.recover,
+    );
+  }
+  if (!suspendCleanup &&
+      !recovery.damaged.contains(UserData.wishlist) &&
+      !recovery.damaged.contains(UserData.settings)) {
+    wishlistSync.start();
+  }
   // The "Idea of the day" home-screen widget (Android): keep its data current
   // and open the idea it was tapped on. Both do nothing elsewhere.
   IdeaWidgetSync(settings: settings, markers: markers, dried: dried).start();
   unawaited(listenToIdeaWidgetLinks());
+  preferences.endReadAhead();
   runApp(
     AppScope(
       settings: settings,
@@ -161,6 +239,9 @@ Future<void> _start(ErrorLog errorLog) async {
       customMarkerService: customMarkerService,
       chartPrints: chartPrints,
       wishlistSync: wishlistSync,
+      restoreState: restoreState,
+      interruptedRestore: interruptedRestore,
+      dataRecovery: recovery,
       errorLog: errorLog,
       reviewPrompt: ReviewPrompt(
         settings: settings,
@@ -177,6 +258,127 @@ Future<void> _start(ErrorLog errorLog) async {
         localAdvisor: const PaletteGenerator(),
       ),
       child: const InkLabApp(),
+    ),
+  );
+}
+
+@visibleForTesting
+Future<void> loadStartupScenes(MarkerRepository markers, MarkerBrand brand) {
+  if (!brand.isCustom) _warmCatalogue(markers, brand);
+  return markers.loadScenes();
+}
+
+@visibleForTesting
+Future<void> recoverStartupCustomMarkers(
+  MarkerRepository markers,
+  AppSettingsRepository settings,
+  Future<void> Function() recover,
+) async {
+  await recover();
+  final brand = settings.brand;
+  if (brand.isCustom) _warmCatalogue(markers, brand);
+}
+
+void _warmCatalogue(MarkerRepository markers, MarkerBrand brand) {
+  // The normal catalogue loader can retry a failed warm-up.
+  unawaited(
+    Future.sync(() => markers.loadColors(brand))
+        .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+  );
+}
+
+final _startupKeys = <String, UserData>{
+  for (final key in [
+    StoredAppSettingsRepository.keyBrand,
+    StoredAppSettingsRepository.keyScope,
+    StoredAppSettingsRepository.keyPackSelectionMode,
+    StoredAppSettingsRepository.keySelectedCoreSetIds,
+    StoredAppSettingsRepository.keySelectedAddonSetIds,
+    StoredAppSettingsRepository.keyOwnedMarkerCodes,
+    StoredAppSettingsRepository.keyOwnedSetIds,
+    StoredAppSettingsRepository.keyExtraMarkerIds,
+    StoredAppSettingsRepository.keyChosenSeriesIds,
+    StoredAppSettingsRepository.keyMatchSuggestUnowned,
+    StoredAppSettingsRepository.keyUseOwnColors,
+    StoredAppSettingsRepository.keyRailExpanded,
+    StoredAppSettingsRepository.keyPageTryEntryHidden,
+    StoredAppSettingsRepository.keyFavorites,
+    StoredAppSettingsRepository.keyLegacyFavorites,
+    StoredAppSettingsRepository.keyNameDisplayMode,
+    StoredAppSettingsRepository.keyOnboardingCompleted,
+    StoredAppSettingsRepository.keyThemeMode,
+    StoredAppSettingsRepository.keyLanguage,
+    StoredAppSettingsRepository.keyOnboardingDraft,
+    StoredAppSettingsRepository.keyLastBackupAt,
+  ])
+    key: UserData.settings,
+  for (final brand in MarkerBrand.values)
+    StoredSavedPaletteRepository.keyFor(brand): UserData.palettes,
+  StoredColorMatchHistoryRepository.key: UserData.matchHistory,
+  StoredOwnColorRepository.key: UserData.ownColors,
+  StoredWishlistRepository.storageKey: UserData.wishlist,
+  StoredDriedMarkerRepository.storageKey: UserData.dried,
+  StoredMarkerExtrasRepository.runningOutKey: UserData.markerExtras,
+  StoredMarkerExtrasRepository.notesKey: UserData.markerExtras,
+  StoredMarkerExtrasRepository.photosKey: UserData.swatchPhotos,
+  StoredMarkerExtrasRepository.pendingPhotoDeletesKey: UserData.swatchPhotos,
+  StoredArtworkDiaryRepository.storageKey: UserData.diary,
+  StoredAiSettingsRepository.key: UserData.aiSettings,
+  StoredIdeaFavoritesRepository.favoritesKey: UserData.ideas,
+  StoredIdeaFavoritesRepository.recentKey: UserData.ideas,
+  StoredChartPrintRepository.key: UserData.chartPrints,
+};
+
+class _StartupRetry extends StatefulWidget {
+  const _StartupRetry({required this.retry});
+  final Future<void> Function() retry;
+
+  @override
+  State<_StartupRetry> createState() => _StartupRetryState();
+}
+
+class _StartupRetryState extends State<_StartupRetry> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    try {
+      await widget.retry();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light(),
+    darkTheme: AppTheme.dark(),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localeListResolutionCallback: InkLabApp.resolveLocales,
+    home: Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(InkSpacing.s24),
+            child: Builder(
+              builder: (context) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.l10n.startupReadFailed),
+                  const SizedBox(height: InkSpacing.s12),
+                  InkButton(
+                    label: context.l10n.commonTryAgain,
+                    loading: _busy,
+                    onPressed: _retry,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

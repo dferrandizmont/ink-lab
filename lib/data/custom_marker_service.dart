@@ -18,6 +18,7 @@ import 'key_value_store.dart';
 import 'marker_extras_repository.dart';
 import 'page_try_draft.dart';
 import 'saved_palette_repository.dart';
+import 'user_data_recovery.dart';
 import 'wishlist_ownership_sync.dart';
 
 // Every change to custom markers that reaches more than the catalogue:
@@ -233,7 +234,9 @@ final class CustomMarkerService {
     this._draftMarkerIds,
     CustomIdSource? ids,
     DateTime Function()? clock,
-  }) : _ids = ids ?? CustomIdSource(),
+    bool journalPending = false,
+  }) : _journalLeft = journalPending,
+       _ids = ids ?? CustomIdSource(),
        _clock = clock ?? DateTime.now;
 
   /// The journal of the multi-store operation in progress:
@@ -269,7 +272,7 @@ final class CustomMarkerService {
   Future<void> _queue = Future<void>.value();
 
   /// A journal whose rollback failed: tried again before the next operation.
-  bool _journalLeft = false;
+  bool _journalLeft;
 
   CustomCatalog get _catalog => repository.snapshot;
   int get _now => _clock().millisecondsSinceEpoch;
@@ -398,7 +401,23 @@ final class CustomMarkerService {
         palettes++;
       }
     }
-    bool complete = true;
+    final damaged = _store.userDataRecovery?.damaged;
+    bool complete =
+        damaged == null ||
+        !damaged.any(
+          const {
+            UserData.settings,
+            UserData.palettes,
+            UserData.matchHistory,
+            UserData.wishlist,
+            UserData.dried,
+            UserData.markerExtras,
+            UserData.swatchPhotos,
+            UserData.diary,
+            UserData.recipes,
+            UserData.customMarkers,
+          }.contains,
+        );
     int diary = 0;
     for (final ArtworkEntry entry in artworkDiary.entries) {
       if (holds(entry.markerIds)) {
@@ -644,6 +663,112 @@ final class CustomMarkerService {
     return marker;
   });
 
+  /// Saves the editor's final marker and memberships as one receipt. A null
+  /// [oldCode] creates a marker with the usual ownership intent. A null
+  /// [refillNote] keeps the note; an empty note clears it.
+  Future<CustomMarker> saveMarkerEdit({
+    String? oldCode,
+    required String code,
+    required String name,
+    required String? hex,
+    required CustomColorSource? source,
+    required bool blender,
+    required Set<String> setIds,
+    String? refillNote,
+  }) {
+    final selected = Set<String>.of(setIds);
+    return _custom(() async {
+      final current = _catalog;
+      final before = oldCode == null ? null : _marker(current, oldCode);
+      final canonical = oldCode == null
+          ? _validCode(current, code)
+          : await _renameDestination(current, oldCode, code);
+      final cleanName = name.trim();
+      if (!isValidCustomMarkerName(cleanName)) {
+        throw const CustomMarkerOperationException(
+          CustomMarkerFailure.invalidName,
+        );
+      }
+      if (selected.isEmpty) {
+        throw const CustomMarkerOperationException(CustomMarkerFailure.lastSet);
+      }
+      for (final id in selected) {
+        _set(current, id);
+      }
+
+      final stored = blender
+          ? 'ffffff'
+          : (hex == null ? null : normalizeCustomHex(hex));
+      if (hex != null && stored == null) {
+        throw ArgumentError.value(hex, 'hex', 'Not a hex');
+      }
+      final wasOwned =
+          before != null &&
+          settings.settings.extraMarkerIds.contains(before.colorId);
+      final wantOwned = before == null || before.ownPending || wasOwned;
+      final willOwn = wantOwned && stored != null;
+      var marker = CustomMarker(
+        uid:
+            before?.uid ??
+            _ids.markerUid({for (final m in current.markers.values) m.uid}),
+        code: canonical,
+        name: cleanName,
+        hex: stored,
+        source: stored == null
+            ? null
+            : blender && before?.hex != 'ffffff'
+            ? CustomColorSource.typed
+            : source ?? CustomColorSource.typed,
+        blender: blender,
+        ownPending: wantOwned && stored == null,
+        updatedAtEpochMs: before?.updatedAtEpochMs ?? _now,
+      );
+      if (before != null && marker != before) {
+        marker = marker.copyWith(updatedAtEpochMs: _now);
+      }
+
+      final sets = <CustomMarkerSet>[];
+      for (final set in current.sets) {
+        final include = selected.contains(set.id);
+        final had = set.codes.contains(oldCode);
+        sets.add(
+          had
+              ? set.copyWith(
+                  codes: [
+                    for (final member in set.codes)
+                      if (member != oldCode) member else if (include) canonical,
+                  ],
+                )
+              : include
+              ? set.copyWith(codes: [...set.codes, canonical])
+              : set,
+        );
+      }
+      final markers = {...current.markers};
+      if (oldCode != null && oldCode != canonical) markers.remove(oldCode);
+      markers[canonical] = marker;
+      final next = _next(current, sets: sets, markers: markers);
+
+      final oldNote = extras.noteOf(marker.colorId);
+      final newNote = refillNote == null
+          ? oldNote
+          : cleanRefillNote(refillNote);
+      await _commit(
+        'saveMarkerEdit',
+        current,
+        next,
+        ownershipAdd: willOwn ? {marker.colorId} : const {},
+        ownershipRemove: wasOwned && (!willOwn || oldCode != canonical)
+            ? {before.colorId}
+            : const {},
+        notes: {if (oldNote != newNote) marker.colorId: (oldNote, newNote)},
+        ownershipFirst: true,
+        journalSingleStep: true,
+      );
+      return marker;
+    });
+  }
+
   /// Adds the existing marker [code] to the set [setId] ("Use that marker").
   Future<void> addToSet(String setId, String code) => _custom(() async {
     final CustomCatalog current = _catalog;
@@ -744,29 +869,8 @@ final class CustomMarkerService {
       _custom(() async {
         final CustomCatalog current = _catalog;
         final CustomMarker marker = _marker(current, oldCode);
-        final String? canonical = canonicalCustomCode(newCode);
-        if (canonical == null) {
-          throw const CustomMarkerOperationException(
-            CustomMarkerFailure.invalidCode,
-          );
-        }
+        final canonical = await _renameDestination(current, oldCode, newCode);
         if (canonical == oldCode) return marker;
-        final CustomCodeIndex others = CustomCodeIndex(<String>[
-          for (final String c in current.markers.keys)
-            if (c != oldCode) c,
-        ]);
-        final String? clash = others.clash(canonical);
-        if (clash != null) {
-          throw CustomMarkerOperationException(
-            CustomMarkerFailure.codeTaken,
-            clashWith: clash,
-          );
-        }
-        if ((await usageOf(<String>[oldCode])).locksCode) {
-          throw const CustomMarkerOperationException(
-            CustomMarkerFailure.codeLocked,
-          );
-        }
         final CustomMarker renamed = marker.copyWith(
           code: canonical,
           updatedAtEpochMs: _now,
@@ -802,6 +906,36 @@ final class CustomMarkerService {
         );
         return renamed;
       });
+
+  Future<String> _renameDestination(
+    CustomCatalog catalog,
+    String oldCode,
+    String newCode,
+  ) async {
+    final canonical = canonicalCustomCode(newCode);
+    if (canonical == null) {
+      throw const CustomMarkerOperationException(
+        CustomMarkerFailure.invalidCode,
+      );
+    }
+    if (canonical == oldCode) return canonical;
+    final others = CustomCodeIndex(
+      catalog.markers.keys.where((c) => c != oldCode),
+    );
+    final clash = others.clash(canonical);
+    if (clash != null) {
+      throw CustomMarkerOperationException(
+        CustomMarkerFailure.codeTaken,
+        clashWith: clash,
+      );
+    }
+    if ((await usageOf([oldCode])).locksCode) {
+      throw const CustomMarkerOperationException(
+        CustomMarkerFailure.codeLocked,
+      );
+    }
+    return canonical;
+  }
 
   /// Deletes the markers [codes] from every set and the catalogue.
   ///
@@ -1109,7 +1243,9 @@ final class CustomMarkerService {
     CustomCatalog next, {
     Set<String> ownershipAdd = const <String>{},
     Set<String> ownershipRemove = const <String>{},
+    Map<String, (String?, String?)> notes = const {},
     bool ownershipFirst = false,
+    bool journalSingleStep = false,
   }) {
     final Set<String> extraIds = settings.settings.extraMarkerIds;
     // Only what really changes: rolling back never takes away an id that
@@ -1128,12 +1264,14 @@ final class CustomMarkerService {
       remove: adding.intersection(wishlist.ids),
     );
     final _Step catalog = _CatalogStep.between(current, next);
+    final _Step noteChanges = _NoteStep(notes);
     return _runAndKeep(
       op,
       _Receipt(
         ownershipFirst
-            ? <_Step>[ownership, catalog]
-            : <_Step>[catalog, ownership, wishes],
+            ? <_Step>[ownership, wishes, noteChanges, catalog]
+            : <_Step>[catalog, ownership, wishes, noteChanges],
+        journalSingleStep: journalSingleStep,
       ),
     );
   }
@@ -1151,15 +1289,15 @@ final class CustomMarkerService {
       ? wishlistSync.runSuppressed(() => _runSteps(op, receipt))
       : _runSteps(op, receipt);
 
-  /// With more than one step, the receipt is journaled first and every step
-  /// counted; the counter reaching the step count is the commit point. A
+  /// For a journaled receipt, the journal is written first and each step
+  /// counted. The counter reaching the step count is the commit point. A
   /// failing step rolls back the steps done (and itself) in reverse and
   /// rethrows. A journal that cannot be cleared (after a commit or a
   /// rollback) blocks the next operation until it is.
   Future<_Receipt> _runSteps(String op, _Receipt receipt) async {
     final List<_Step> planned = receipt.steps;
     if (planned.isEmpty) return receipt;
-    final bool journaled = planned.length > 1;
+    final bool journaled = planned.length > 1 || receipt.journalSingleStep;
     if (journaled) {
       await _store.setInt(journalStepsKey, 0);
       await _writeJournal(op, planned);
@@ -1300,11 +1438,13 @@ final class CustomMarkerService {
 // and after, so it can be applied, rolled back and undone.
 
 final class _Receipt {
-  _Receipt(List<_Step> steps)
+  _Receipt(List<_Step> steps, {this.journalSingleStep = false})
     : steps = List<_Step>.unmodifiable(steps.where((_Step s) => !s.isEmpty));
 
   /// The steps as given, empty ones included (a rollback counts them).
-  _Receipt.raw(List<_Step> steps) : steps = List<_Step>.unmodifiable(steps);
+  _Receipt.raw(List<_Step> steps)
+    : steps = List<_Step>.unmodifiable(steps),
+      journalSingleStep = false;
 
   factory _Receipt.fromJson(List<dynamic> json) => _Receipt(<_Step>[
     for (final Object? step in json)
@@ -1312,6 +1452,7 @@ final class _Receipt {
   ]);
 
   final List<_Step> steps;
+  final bool journalSingleStep;
 
   /// The same changes the other way, last first.
   _Receipt inverse() => _Receipt(<_Step>[

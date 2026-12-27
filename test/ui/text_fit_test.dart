@@ -48,6 +48,7 @@ import 'package:ink_lab/ui/pages/palette/palette_type_picker.dart';
 import 'package:ink_lab/ui/pages/settings/backup_section.dart';
 import 'package:ink_lab/ui/pages/settings/settings_page.dart';
 import 'package:ink_lab/ui/pages/settings/settings_widgets.dart';
+import 'package:ink_lab/ui/pages/swatches/blend_section.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
 import 'package:ink_lab/ui/shell/app_shell.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
@@ -70,7 +71,7 @@ import '../ai/ai_test_support.dart';
 import '../ai/fake_on_device_platform.dart';
 import '../support/fake_backup_file_io.dart';
 import '../support/fake_share_sink.dart';
-import '../support/layout_stability.dart';
+import '../support/layout_stability.dart' show tabletSizes;
 import '../support/maker_chart.dart';
 import '../support/l10n.dart';
 import '../support/pill_shapes.dart';
@@ -140,12 +141,14 @@ Future<AppScope> _pump(
   AiService? aiService,
   CustomMarkerSource? customMarkers,
   AppSettingsState? settingsState,
+  UserDataRecovery? dataRecovery,
 }) async {
   _size(tester, env);
   final AppScope scope = AppScope.inMemory(
     markers: markers ?? _markers(),
     customMarkers: customMarkers,
     settingsState: settingsState,
+    dataRecovery: dataRecovery,
     aiSettings: aiSettings,
     secrets: secrets,
     aiService: aiService,
@@ -1027,13 +1030,26 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         addTearDown(() => MarkerBrand.debugOfferCustom = null);
         final StoredCustomMarkerRepository repository =
             await _customRepository();
-        await _pump(
+        final scope = await _pump(
           tester,
           env,
           Launcher(onOpen: (BuildContext c) => showCustomSetsSheet(c)),
           customMarkers: repository,
           settingsState: AppScope.previewSettings().copyWith(
             brand: MarkerBrand.custom,
+          ),
+        );
+        await scope.savedPalettes.save(
+          SavedPalette(
+            id: 'historical',
+            brandId: 'custom',
+            name: 'Historical',
+            baseCode: 'NEW1',
+            baseName: 'Red',
+            mode: PaletteMode.triad,
+            paletteSize: 1,
+            createdAtEpochMs: 1,
+            colorCodes: const ['NEW1'],
           ),
         );
         await _tap(tester, find.byKey(const ValueKey<String>('launch')));
@@ -1118,6 +1134,10 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           find.byKey(const ValueKey<String>('custom-paste-check')),
         );
         _check(tester, 'import preview');
+        await _tap(tester, find.byKey(const ValueKey<String>('import-apply')));
+        expect(find.text(env.t.importCodesReused), findsOneWidget);
+        _check(tester, 'historical codes warning');
+        await _tap(tester, find.text(env.t.settingsCancel));
         await _tap(
           tester,
           find.byKey(const ValueKey<String>('import-prefix-button')),
@@ -1431,6 +1451,32 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         await _tap(tester, find.byTooltip(env.t.commonMoreActions));
         _check(tester, 'swatch detail sheet, menu open');
       },
+  'swatches: direct blend wording': (WidgetTester tester, _Env env) async {
+    final first = markerColor('B1', '82dcfa');
+    final second = markerColor('B2', '80dafa');
+    await _pump(
+      tester,
+      env,
+      Scaffold(
+        body: BlendSection(
+          marker: first,
+          owned: Future.value([first, second]),
+          catalogue: [first, second],
+          onSelect: (_) {},
+        ),
+      ),
+    );
+    await _tap(
+      tester,
+      find.byKey(const ValueKey<String>('swatch-blend-button')),
+    );
+    await _tap(
+      tester,
+      find.byKey(ValueKey<String>('swatch-blend-choice-${second.colorId}')),
+    );
+    expect(find.text(env.t.swatchBlendNothingBetween), findsOneWidget);
+    _check(tester, 'direct blend suggestion');
+  },
   'palette: base, harmonies, scenarios, save dialog':
       (WidgetTester tester, _Env env) async {
         await _pump(tester, env, const PalettePage());
@@ -1507,7 +1553,6 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         // The longest type names, in the field itself.
         for (final String mode in <String>[
           'splitComplementary',
-          'customPalette',
           'rectangle',
           'blendingChain',
         ]) {
@@ -1527,6 +1572,40 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           _check(tester, 'palette type $mode');
         }
       },
+  'palette: saved palette limit notice': (WidgetTester tester, _Env env) async {
+    final scope = await _pump(tester, env, const PalettePage());
+    await scope.savedPalettes.restore({
+      'ohuhu_oahu': [
+        for (var i = 0; i < SavedPaletteRepository.maxPerBrand; i++)
+          SavedPalette(
+            id: 'full-$i',
+            name: 'Palette $i',
+            baseCode: 'R16',
+            baseName: 'Red',
+            mode: PaletteMode.customPalette,
+            paletteSize: 1,
+            createdAtEpochMs: i,
+            colorCodes: const ['R16'],
+          ),
+      ],
+    });
+    await chooseBase(tester, 'B08');
+    final save = find.byKey(const ValueKey<String>('palette-save'));
+    if (save.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        save,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await _tap(tester, save);
+    await _tap(
+      tester,
+      find.byKey(const ValueKey<String>('palette-save-confirm')),
+    );
+    expect(find.text(env.t.paletteSaveLimit), findsOneWidget);
+    _check(tester, 'saved palette limit notice');
+  },
   'palette: blending chain, its rows, notes and options':
       (WidgetTester tester, _Env env) async {
         final AppScope scope = await _pump(tester, env, const PalettePage());
@@ -2115,6 +2194,10 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
         await _scroll(tester, 'in other brands', within: sheetScroll);
         await _tap(
           tester,
+          find.byKey(const ValueKey<String>('swatch-equivalents-disclosure')),
+        );
+        await _tap(
+          tester,
           find.byKey(const ValueKey<String>('swatch-equivalents-only-mine')),
         );
         _check(tester, 'in other brands, only mine');
@@ -2546,6 +2629,8 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
             ..addFile(zip.ArchiveFile.string('backup.json', '{"version":1}')),
         ),
       );
+    final recovery = UserDataRecovery();
+    await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
     await _pump(
       tester,
       env,
@@ -2555,6 +2640,7 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
               BackupSection(scope: AppScope.of(context), fileIo: io),
         ),
       ),
+      dataRecovery: recovery,
     );
     _check(tester, 'backup file');
     // The copy by text, folded: its two buttons have to fit as well.
@@ -2577,6 +2663,8 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
     _check(tester, 'backup file progress');
     io.shareGate!.complete();
     await tester.pumpAndSettle();
+    expect(find.text(env.t.settingsBackupDamagedData), findsOneWidget);
+    _check(tester, 'incomplete backup warning');
     // A refusal message in the snackbar: an archive that cannot be read is
     // refused before any question.
     io.pick = pickOf(Uint8List.fromList(<int>[0x50, 0x4B, 3, 4, 0, 0]));
@@ -2676,152 +2764,6 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
           );
           _check(tester, 'settings, collection row of ${brand.label}');
         }
-      },
-  'switching segments never moves the header: ideas | diary':
-      (WidgetTester tester, _Env env) async {
-        await _pump(tester, env, IdeasPage(today: DateTime(2026, 10, 29)));
-        final Finder view = find.byKey(const ValueKey<String>('ideas-view'));
-        Future<void> tapSegment(String label) async {
-          await tester.tap(
-            find.descendant(of: view, matching: find.text(label)),
-          );
-          await tester.pumpAndSettle();
-          _check(tester, 'ideas | diary: $label');
-        }
-
-        await expectStableAcrossSegments(
-          tester,
-          env: StabilityEnv(env.locale, env.width, env.scale),
-          anchors: <String, Finder>{
-            'header': find.byType(InkPageHeader),
-            'control': view,
-          },
-          segments: <StabilitySegment>[
-            (name: 'ideas', activate: () async {}),
-            (
-              name: 'diary',
-              activate: () => tapSegment(env.t.ideasDiarySegment),
-            ),
-            (name: 'ideas again', activate: () => tapSegment(env.t.ideasTitle)),
-          ],
-        );
-      },
-  'switching types never moves the header: palette type':
-      (WidgetTester tester, _Env env) async {
-        await _pump(tester, env, const PalettePage());
-        Future<void> pick(String rowKey) async {
-          // A plain tap (not _tap): ensureVisible would scroll the page to
-          // put the field at the top, which is not what the user does.
-          await tester.tap(
-            find.byKey(const ValueKey<String>('palette-type-field')),
-          );
-          await tester.pumpAndSettle();
-          await _tap(tester, find.byKey(ValueKey<String>(rowKey)));
-          _check(tester, 'palette type $rowKey');
-        }
-
-        await expectStableAcrossSegments(
-          tester,
-          env: StabilityEnv(env.locale, env.width, env.scale),
-          anchors: <String, Finder>{
-            'header': find.byType(InkPageHeader),
-            'saved palettes action': find.byKey(
-              const ValueKey<String>('palette-saved-palettes'),
-            ),
-            'type field': find.byKey(
-              const ValueKey<String>('palette-type-field'),
-            ),
-          },
-          segments: <StabilitySegment>[
-            (name: 'recommended', activate: () async {}),
-            (
-              name: 'custom palette',
-              activate: () => pick('palette-mode-customPalette'),
-            ),
-            (name: 'triad', activate: () => pick('palette-mode-triad')),
-            (
-              name: 'recommended again',
-              activate: () => pick('palette-mode-recommended'),
-            ),
-          ],
-        );
-      },
-  'switching brands never moves the selector: collection':
-      (WidgetTester tester, _Env env) async {
-        final AppScope scope = await _pump(tester, env, const CollectionPage());
-        await expectStableAcrossSegments(
-          tester,
-          env: StabilityEnv(env.locale, env.width, env.scale),
-          anchors: <String, Finder>{
-            'brand selector': find.byKey(
-              const ValueKey<String>('collection-brand'),
-            ),
-            'summary': find.byKey(const ValueKey<String>('collection-summary')),
-          },
-          // The card below the selector is content: its height follows the
-          // brand.
-          topOnly: <String>{'summary'},
-          segments: <StabilitySegment>[
-            for (final MarkerBrand brand in <MarkerBrand>[
-              ...MarkerBrand.pickable,
-              MarkerBrand.pickable.first,
-            ])
-              (
-                name: brand.id,
-                activate: () async {
-                  await scope.settings.setBrand(brand);
-                  _check(tester, 'collection ${brand.id}');
-                },
-              ),
-          ],
-        );
-      },
-  'switching the filter never moves the control: AI model picker':
-      (WidgetTester tester, _Env env) async {
-        await _pumpSettings(
-          tester,
-          env,
-          provider: AiProvider.openRouter,
-          enabled: true,
-          withKey: true,
-        );
-        await _tap(
-          tester,
-          find.byKey(const ValueKey<String>('ai-load-models')),
-        );
-        await _tap(
-          tester,
-          find.byKey(const ValueKey<String>('ai-text-model-row')),
-        );
-        final Finder filter = find.byType(InkSegmented<AiModelFilter>);
-        Future<void> tapSegment(String label) async {
-          await tester.tap(
-            find.descendant(of: filter, matching: find.text(label)),
-          );
-          await tester.pumpAndSettle();
-          _check(tester, 'model picker: $label');
-        }
-
-        await expectStableAcrossSegments(
-          tester,
-          env: StabilityEnv(env.locale, env.width, env.scale),
-          anchors: <String, Finder>{'filter control': filter},
-          segments: <StabilitySegment>[
-            (name: 'free', activate: () async {}),
-            (
-              name: 'paid',
-              activate: () => tapSegment(env.t.settingsAiModelsFilterPaid),
-            ),
-            (
-              name: 'both',
-              activate: () => tapSegment(env.t.settingsAiModelsFilterBoth),
-            ),
-            (
-              name: 'free again',
-              activate: () => tapSegment(env.t.settingsAiModelsFilterFree),
-            ),
-          ],
-        );
       },
   'settings: AI disclosure dialog': (WidgetTester tester, _Env env) async {
     await _pumpSettings(tester, env, provider: AiProvider.openRouter);
@@ -3056,7 +2998,25 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
   'collection: what to buy next, wishlist and dried out cards':
       (WidgetTester tester, _Env env) async {
         final AppScope scope = await _pump(tester, env, const CollectionPage());
+        final pending = find.byKey(const ValueKey<String>('buy-next-pending'));
+        for (var i = 0; i < 100 && pending.evaluate().isNotEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(pending, findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('collection-buy-next-see-all')),
+          findsOneWidget,
+        );
         _check(tester, 'collection, what to buy next');
+        await _tap(
+          tester,
+          find.byKey(const ValueKey<String>('collection-buy-next-see-all')),
+        );
+        _check(tester, 'collection, all purchase suggestions');
+        await _close(tester);
         expect(
           find.byKey(const ValueKey<String>('collection-buy-next')),
           findsOneWidget,

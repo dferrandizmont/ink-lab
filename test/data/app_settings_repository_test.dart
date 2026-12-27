@@ -1,13 +1,118 @@
 import 'dart:async';
+import 'dart:io' show stdout;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/review_policy.dart';
 import 'package:ink_lab/data/data.dart';
 
 import 'fixtures.dart';
 
 void main() {
+  test(
+    'independent typed reads overlap and legacy keys stay conditional',
+    () async {
+      final store = _GatedSettingsReads();
+      final repository = StoredAppSettingsRepository(store);
+      final loading = repository.load();
+      await Future<void>.delayed(Duration.zero);
+      final pending = store.pending.toSet();
+      store.release.complete();
+      await loading;
+
+      expect(
+        pending,
+        containsAll([
+          StoredAppSettingsRepository.keyOwnedSetIds,
+          StoredAppSettingsRepository.keyExtraMarkerIds,
+          StoredAppSettingsRepository.keyBrand,
+          StoredAppSettingsRepository.keyFavorites,
+          StoredAppSettingsRepository.keyRailExpanded,
+          StoredAppSettingsRepository.keyLastBackupAt,
+        ]),
+      );
+      expect(
+        store.pending,
+        isNot(
+          contains(
+            anyOf(
+              StoredAppSettingsRepository.keySelectedCoreSetIds,
+              StoredAppSettingsRepository.keyLegacyFavorites,
+            ),
+          ),
+        ),
+      );
+      expect(repository.brand, MarkerBrand.copic);
+      expect(repository.favorites, {'copic:R20'});
+      expect(repository.railExpanded, isTrue);
+      expect(repository.lastBackupAt?.millisecondsSinceEpoch, 1234);
+    },
+  );
+
+  test(
+    'an unreadable review history survives parallel settings reads',
+    () async {
+      final store = _GatedSettingsReads()..failReviewRead = true;
+      final repository = StoredAppSettingsRepository(store);
+      store.release.complete();
+      await repository.load();
+
+      expect(repository.brand, MarkerBrand.copic);
+      expect(repository.reviewState.requestCount, 0);
+      await repository.setReviewState(ReviewState(requestCount: 1));
+      expect(
+        await store.store.getString(StoredAppSettingsRepository.keyReviewState),
+        '{}',
+      );
+    },
+  );
+
+  test('desktop benchmark', () async {
+    var pendingReads = 0;
+    final timer = Stopwatch()..start();
+    for (var index = 0; index < 30; index++) {
+      final store = _GatedSettingsReads();
+      final loading = StoredAppSettingsRepository(store).load();
+      await Future<void>.delayed(Duration.zero);
+      pendingReads += store.pending.length;
+      store.release.complete();
+      await loading;
+    }
+    timer.stop();
+    stdout.writeln(
+      'Settings: ${timer.elapsedMilliseconds} ms for 30 loads, '
+      '${pendingReads ~/ 30} reads pending together per load',
+    );
+    expect(pendingReads, 30 * 16);
+  }, skip: !const bool.fromEnvironment('INK_LAB_BENCHMARK'));
+
+  test('overlapping settings writes keep the latest collection', () async {
+    final h = await harness();
+    final repo = h.appSettings;
+    await Future.wait([
+      repo.setOwnedSetIds({'classic_80'}),
+      repo.setBrand(MarkerBrand.decoTime),
+      repo.setScope(BrandScope.mixedBrands),
+      repo.setThemeMode(AppThemeMode.dark),
+      repo.setLanguage(AppLanguage.spanish),
+      repo.setRailExpanded(true),
+      repo.setLastBackupAt(DateTime.utc(2026, 12, 27)),
+    ]);
+    expect(repo.settings.ownedSetIds, {'classic_80'});
+    expect(repo.brand, MarkerBrand.decoTime);
+    expect(repo.scope, BrandScope.mixedBrands);
+    expect(repo.themeMode, AppThemeMode.dark);
+    expect(repo.language, AppLanguage.spanish);
+    expect(repo.railExpanded, isTrue);
+    expect(repo.lastBackupAt?.toUtc(), DateTime.utc(2026, 12, 27));
+
+    await repo.addExtraMarkerIds({'decotime:02'});
+    final reopened = StoredAppSettingsRepository(h.store);
+    await reopened.load();
+    expect(reopened.state, repo.state);
+  });
+
   test('defaults match the Kotlin store', () async {
     final h = await harness();
     expect(h.appSettings.brand, MarkerBrand.ohuhuOahu);
@@ -565,4 +670,49 @@ void main() {
       expect(h.appSettings.settings.ownedSetIds, {'kaala_basic_24'});
     });
   });
+}
+
+class _GatedSettingsReads implements KeyValueStore {
+  final release = Completer<void>();
+  final pending = <String>[];
+  bool failReviewRead = false;
+  final store = InMemoryKeyValueStore({
+    StoredAppSettingsRepository.keyOwnedSetIds: <String>[],
+    StoredAppSettingsRepository.keyBrand: MarkerBrand.copic.id,
+    StoredAppSettingsRepository.keyFavorites: ['copic:R20'],
+    StoredAppSettingsRepository.keyRailExpanded: true,
+    StoredAppSettingsRepository.keyLastBackupAt: 1234,
+    StoredAppSettingsRepository.keyReviewState: '{}',
+  });
+
+  Future<T?> _read<T>(String key, Future<T?> Function(String) read) async {
+    pending.add(key);
+    await release.future;
+    return read(key);
+  }
+
+  @override
+  Future<String?> getString(String key) async {
+    if (failReviewRead && key == StoredAppSettingsRepository.keyReviewState) {
+      throw StateError('unreadable review history');
+    }
+    return _read(key, store.getString);
+  }
+
+  @override
+  Future<void> setString(String key, String value) =>
+      store.setString(key, value);
+
+  @override
+  Future<List<String>?> getStringList(String key) =>
+      _read(key, store.getStringList);
+
+  @override
+  Future<bool?> getBool(String key) => _read(key, store.getBool);
+
+  @override
+  Future<int?> getInt(String key) => _read(key, store.getInt);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

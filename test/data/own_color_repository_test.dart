@@ -8,6 +8,37 @@ import 'package:ink_lab/data/data.dart';
 import 'fixtures.dart';
 
 void main() {
+  test(
+    'overlapping set, remove, clear, restore and load run in order',
+    () async {
+      final h = await harness();
+      await Future.wait([
+        h.ownColors.set('R1', 'aabbcc'),
+        h.ownColors.remove('R1'),
+        h.ownColors.set('G1', '112233'),
+        h.ownColors.set('B1', '445566'),
+        h.ownColors.load(),
+      ]);
+      expect(h.ownColors.colors, {
+        'ohuhu_oahu:B1': '445566',
+        'ohuhu_oahu:G1': '112233',
+      });
+
+      await Future.wait([
+        h.ownColors.clear(),
+        h.ownColors.restore({'R1': 'aabbcc'}),
+        h.ownColors.set('G1', '112233'),
+      ]);
+      final reopened = StoredOwnColorRepository(h.store);
+      await reopened.load();
+      expect(reopened.colors, {
+        'ohuhu_oahu:G1': '112233',
+        'ohuhu_oahu:R1': 'aabbcc',
+      });
+      expect(h.ownColors.colors, reopened.colors);
+    },
+  );
+
   test('stores a colour per marker and survives a reopen', () async {
     final h = await harness();
     await h.ownColors.set('R1', '#AABBCC');

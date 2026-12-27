@@ -188,9 +188,9 @@ void main() {
 
   group('connection and catalog', () {
     // These calls only go out while the AI is on.
-    StoredAiSettingsRepository enabledRepo() {
+    Future<StoredAiSettingsRepository> enabledRepo() async {
       final repo = StoredAiSettingsRepository(InMemoryKeyValueStore());
-      repo.replace(AiSettings(enabled: true));
+      await repo.replace(AiSettings(enabled: true));
       return repo;
     }
 
@@ -206,7 +206,7 @@ void main() {
         }),
       );
       final controller = buildController(
-        repo: enabledRepo(),
+        repo: await enabledRepo(),
         secrets: InMemorySecretStore({openRouterApiKeyName: _key}),
         client: client,
       );
@@ -234,7 +234,7 @@ void main() {
         }),
       );
       final controller = buildController(
-        repo: enabledRepo(),
+        repo: await enabledRepo(),
         secrets: InMemorySecretStore({openRouterApiKeyName: _key}),
         client: client,
       );
@@ -249,7 +249,7 @@ void main() {
 
     test('loadModels records a typed failure', () async {
       final controller = buildController(
-        repo: enabledRepo(),
+        repo: await enabledRepo(),
         secrets: InMemorySecretStore({openRouterApiKeyName: _key}),
         client: MockClient((_) async => errorResponse('nope', 401)),
       );

@@ -746,6 +746,8 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
   Future<void> _export({required bool share}) async {
     if (share ? !_canShare : !_canSave) return;
     final NoticeTarget target = NoticeTarget(context);
+    final pageIsCurrent = _session.pageExportGuard();
+    bool wanted() => target.isCurrent && pageIsCurrent();
     setState(() {
       _exporting = true;
       _saving = !share;
@@ -759,21 +761,22 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
           body: t.pageTryShareNotice,
           confirmLabel: t.pageTryShare,
         );
-        if (!mounted || !confirmed) return;
+        if (!confirmed) return;
       }
-      final PageTryDraft? page = await _session.capturePage();
-      if (!mounted || page == null || (share && page.markers.isEmpty)) {
-        return;
-      }
-      final Uint8List png = await encodePageTryPng(page.snapshot);
-      if (!mounted) return;
+      if (!wanted()) return;
+      final result = await _session.exportPage(
+        includeSnapshot: !share,
+        requirePaint: share,
+        wanted: wanted,
+      );
+      if (result == null || !wanted()) return;
       if (share) {
-        await sharePageTryPng(png);
+        await sharePageTryPng(result.png, wanted: wanted);
       } else {
-        await _saveInDiary(png, page);
+        await _saveInDiary(result.png, result.draft!, wanted: wanted);
       }
     } catch (_) {
-      if (mounted && target.isCurrent) {
+      if (mounted && wanted()) {
         final AppLocalizations t = context.l10n;
         _say(share ? t.shareFailed : t.pageTryExportFailed);
       }
@@ -787,7 +790,11 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _saveInDiary(Uint8List png, PageTryDraft page) async {
+  Future<void> _saveInDiary(
+    Uint8List png,
+    PageTryDraft page, {
+    required bool Function() wanted,
+  }) async {
     final AppScope scope = AppScope.of(context);
     final retryPendingDeletes = scope.artworkDiary.retryPendingDeletes;
     final List<String> markerIds = page.markerIds;
@@ -799,7 +806,7 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
         markerIds,
         requireCatalogues: true,
       );
-      if (!mounted) return;
+      if (!mounted || !wanted()) return;
       wishlistIds = markerIds.where(known.containsKey).toList();
       final bool saved = await ArtworkEntryPage.open(
         context,

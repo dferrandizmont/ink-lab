@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/match/color_sampling.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/match/match_empty_state.dart';
@@ -47,6 +48,8 @@ Future<void> _press(WidgetTester tester, Finder button) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('removing a photo restores the example and keeps recent picks', (
     WidgetTester tester,
   ) async {
@@ -66,7 +69,10 @@ void main() {
     final history = scope.matchHistory.entries;
     final pick = history.single;
     expect(_sample, findsOneWidget);
-    expect(find.text(l10n.matchRecorded(pick.matchedCode)), findsOneWidget);
+    final String notice = l10n.matchRecorded(
+      '${MarkerBrand.fromId(pick.brandId).label} ${pick.matchedCode}',
+    );
+    expect(find.text(notice), findsOneWidget);
 
     await _press(tester, _remove);
 
@@ -76,7 +82,7 @@ void main() {
     expect(_sample, findsNothing);
     expect(_best, findsNothing);
     expect(find.byType(MatchResultTile), findsNothing);
-    expect(find.text(l10n.matchRecorded(pick.matchedCode)), findsNothing);
+    expect(find.text(notice), findsNothing);
     expect(scope.matchHistory.entries, history);
     expect(_key('match-pick-${pick.id}'), findsOneWidget);
   });
@@ -207,7 +213,6 @@ void main() {
       'remove button stays in the photo and follows it in reading order '
       '(${rtl ? 'RTL tablet' : 'Spanish phone at 200%'})',
       (tester) async {
-        await tester.runAsync(loadAppFonts);
         if (!rtl) {
           tester.platformDispatcher.textScaleFactorTestValue = 2.0;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

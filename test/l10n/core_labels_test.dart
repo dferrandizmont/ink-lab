@@ -192,6 +192,11 @@ void main() {
         l10nEs.reasonLabel('Shadow tone (18% darker)'),
         'Tono de sombra (18 % más oscuro)',
       );
+      expect(l10nEs.reasonLabel('Shadow depth'), l10nEs.reasonShadowDepth);
+      expect(
+        l10nEs.reasonLabel('Warm: Shadow tone (18% darker)'),
+        contains(l10nEs.reasonShadowTone(18)),
+      );
       expect(
         l10nEs.reasonLabel('Vibrant: Balanced pairing'),
         'Vivo: Combinación equilibrada',

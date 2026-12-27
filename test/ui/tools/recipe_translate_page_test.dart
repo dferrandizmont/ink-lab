@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/recipe_codes.dart';
 import 'package:ink_lab/ui/pages/tools/collection_transfer_page.dart';
 import 'package:ink_lab/ui/pages/tools/recipe_translate_page.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
@@ -78,6 +79,46 @@ void main() {
       expect(
         find.descendant(of: e00, matching: find.textContaining('ΔE 0')),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('the colourless blender is named, never translated', (
+      WidgetTester tester,
+    ) async {
+      await pumpTools(tester, const RecipeTranslatePage());
+      await typeCodes(tester, '0');
+      final Finder card = key('recipe-line-0');
+      expect(
+        find.descendant(of: card, matching: find.text(l10n.customBlenderLabel)),
+        findsOneWidget,
+      );
+      for (final String k in <String>[
+        'recipe-mine',
+        'recipe-range',
+        'recipe-missing',
+      ]) {
+        expect(
+          find.descendant(of: card, matching: find.byKey(ValueKey<String>(k))),
+          findsNothing,
+          reason: k,
+        );
+      }
+      expect(
+        recipeTranslationText(l10n, MarkerBrand.copic, <RecipeLine>[
+          RecipeLine(
+            code: '0',
+            source: MarkerColor(
+              brandId: 'copic',
+              newCode: '0',
+              newName: 'Colorless Blender',
+              oldCode: '0',
+              oldName: 'Colorless Blender',
+              hex: 'ffffff',
+              sets: const <String>[],
+            ),
+          ),
+        ]),
+        '0 → ${l10n.customBlenderLabel}',
       );
     });
 

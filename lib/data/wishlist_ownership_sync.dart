@@ -109,6 +109,7 @@ final class WishlistOwnershipSync {
   bool get suppressed => _suppressed > 0;
 
   void _kick() {
+    if (_settingsSub == null) return;
     if (_running) {
       _again = true;
       return;

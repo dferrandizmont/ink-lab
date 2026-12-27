@@ -106,6 +106,10 @@ final class CustomMarker with JsonValue {
   /// Whether it has a colour.
   bool get hasColor => hex != null;
 
+  /// Whether it has a colour to paint with: the blender stores white, and is
+  /// not one.
+  bool get isPigment => hasColor && !blender;
+
   /// Its colour id (`custom:CODE`).
   String get colorId => customColorId(code);
 
@@ -324,8 +328,8 @@ final class CustomCatalog {
       if (set.codes.contains(code)) set,
   ];
 
-  /// The markers with a colour.
-  int get coloredCount => markers.values.where((m) => m.hasColor).length;
+  /// The markers with a colour; the blender is not one.
+  int get coloredCount => markers.values.where((m) => m.isPigment).length;
 
   /// Set memberships in all (a marker in two sets counts twice).
   int get membershipCount =>

@@ -62,21 +62,25 @@ const int _paletteIndex = 2;
 const int _ideasIndex = 3;
 
 Widget _buildSwatches(BuildContext context) => SwatchesPage(
-  onAddToPalette: (MarkerColor color) {
-    // Hand the marker to the Palette tab as its base colour and open the tab.
-    paletteBaseDraft.value = color;
-    context.findAncestorStateOfType<_AppShellState>()?._goTo(_paletteIndex);
-  },
-  onBlendingChain: (MarkerColor color) {
-    // Same hand-off, with the Blending Chain type asked for first.
-    paletteBaseMode.value = PaletteMode.blendingChain;
-    paletteBaseDraft.value = color;
-    context.findAncestorStateOfType<_AppShellState>()?._goTo(_paletteIndex);
-  },
+  onAddToPalette: (color) => _openPaletteWithBase(context, color),
+  onBlendingChain: (color) =>
+      _openPaletteWithBase(context, color, mode: PaletteMode.blendingChain),
   onOpenCollection: () => CollectionPage.open(context),
 );
 
-Widget _buildMatch(BuildContext context) => const MatchPage();
+Widget _buildMatch(BuildContext context) => MatchPage(
+  onUseAsPaletteBase: (color) => _openPaletteWithBase(context, color),
+);
+
+void _openPaletteWithBase(
+  BuildContext context,
+  MarkerColor color, {
+  PaletteMode? mode,
+}) {
+  paletteBaseMode.value = mode;
+  paletteBaseDraft.value = color;
+  context.findAncestorStateOfType<_AppShellState>()?._goTo(_paletteIndex);
+}
 
 Widget _buildPalette(BuildContext context) => const PalettePage();
 

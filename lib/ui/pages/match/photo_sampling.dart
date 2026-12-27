@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -39,6 +40,7 @@ class PhotoSampleCanvas extends StatefulWidget {
     this.quarterTurns = 0,
     this.samplingRadiusFraction = defaultSamplingRadiusFraction,
     this.onCommit,
+    this.manageDisplayDecode = false,
   });
 
   /// The encoded photo, as picked.
@@ -80,6 +82,10 @@ class PhotoSampleCanvas extends StatefulWidget {
   /// frame-deferred preview of [onPoint]), with the point as a fraction of
   /// the photo. A drag first previews through [onPoint].
   final ValueChanged<Offset>? onCommit;
+
+  /// Decodes a picked Match photo to the display bounds and releases its
+  /// cache entry on replacement or removal. Sampling still uses [image].
+  final bool manageDisplayDecode;
 
   @override
   State<PhotoSampleCanvas> createState() => _PhotoSampleCanvasState();
@@ -148,9 +154,46 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
     );
   }
 
+  ResizeImage? _displayImage;
+
+  void _evictDisplayImage() {
+    final ResizeImage? image = _displayImage;
+    if (image == null) return;
+    _displayImage = null;
+    unawaited(image.evict());
+  }
+
+  ImageProvider _displayProvider(Rect fitted) {
+    if (!widget.manageDisplayDecode) return MemoryImage(widget.bytes);
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    final int width = math.max(
+      1,
+      ((_turns.isOdd ? fitted.height : fitted.width) * dpr).ceil(),
+    );
+    final int height = math.max(
+      1,
+      ((_turns.isOdd ? fitted.width : fitted.height) * dpr).ceil(),
+    );
+    final ResizeImage? kept = _displayImage;
+    if (kept != null && kept.width == width && kept.height == height) {
+      return kept;
+    }
+    _evictDisplayImage();
+    return _displayImage = ResizeImage(
+      MemoryImage(widget.bytes),
+      width: width,
+      height: height,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   @override
   void didUpdateWidget(PhotoSampleCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.bytes, widget.bytes) ||
+        oldWidget.manageDisplayDecode != widget.manageDisplayDecode) {
+      _evictDisplayImage();
+    }
     // The page changed (Skip, Save, a dialog closed) while no finger is on
     // the photo: no loupe may be left over it.
     if (_overlay.isShowing && !_dragging && !_opacity.isAnimating) {
@@ -194,6 +237,7 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
     _cancelPointer();
     _opacity.dispose();
     _pixels?.dispose();
+    _evictDisplayImage();
     super.dispose();
   }
 
@@ -305,7 +349,7 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
           constraints.maxWidth,
           constraints.maxHeight,
         );
-        // Match the original bytes painted by Image.memory.
+        // Keep the fit and the sample coordinates in the original ratio.
         final Rect fitted = containRect(
           container,
           _turns.isOdd
@@ -388,30 +432,38 @@ class _PhotoSampleCanvasState extends State<PhotoSampleCanvas>
             key: widget.gestureKey,
             fit: StackFit.expand,
             children: <Widget>[
-              Image.memory(
-                widget.bytes,
-                fit: BoxFit.contain,
-                frameBuilder: (context, child, frame, synchronous) => Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    WhiteBalancePreview(
-                      balance: widget.balance,
-                      child: _turns == 0
-                          ? child
-                          : RotatedBox(quarterTurns: _turns, child: child),
-                    ),
-                    if (frame != null &&
-                        pickLocal != null &&
-                        widget.sampleColor != null)
-                      CustomPaint(
-                        painter: ReticlePainter(
-                          centre: pickLocal,
-                          sampleColor: widget.sampleColor!,
-                          outerRadius: ringRadius,
+              Image(
+                image: _displayProvider(fitted),
+                fit: widget.manageDisplayDecode ? BoxFit.fill : BoxFit.contain,
+                frameBuilder: (context, child, frame, synchronous) {
+                  final Widget preview = WhiteBalancePreview(
+                    balance: widget.balance,
+                    child: _turns == 0
+                        ? child
+                        : RotatedBox(quarterTurns: _turns, child: child),
+                  );
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      // Use the source fit even when the codec rounds the
+                      // display bitmap's width or height to a whole pixel.
+                      if (widget.manageDisplayDecode)
+                        Positioned.fromRect(rect: fitted, child: preview)
+                      else
+                        preview,
+                      if (frame != null &&
+                          pickLocal != null &&
+                          widget.sampleColor != null)
+                        CustomPaint(
+                          painter: ReticlePainter(
+                            centre: pickLocal,
+                            sampleColor: widget.sampleColor!,
+                            outerRadius: ringRadius,
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  );
+                },
                 errorBuilder: (
                   BuildContext context,
                   Object error,

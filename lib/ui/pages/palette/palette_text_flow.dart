@@ -70,7 +70,7 @@ extension _PaletteTextFlow on _PalettePageState {
     final PaletteTextImport found = PaletteText.parse(
       text,
       knownCodes: <String>{
-        for (final MarkerColor c in _range)
+        for (final MarkerColor c in _catalog)
           if (c.brandId == _brand.id) c.newCode.toUpperCase(),
         if (_scopeMixed)
           for (final MarkerColor c in _available) c.newCode.toUpperCase(),
@@ -130,7 +130,7 @@ extension _PaletteTextFlow on _PalettePageState {
     final Set<String> seen = <String>{};
     for (final String code in found.codes) {
       final MarkerColor? color = resolve(code);
-      if (color == null) {
+      if (color == null || isColourlessBlender(color)) {
         unknown.add(named(code));
       } else if (seen.add(color.colorId)) {
         known.add(color);
@@ -199,7 +199,8 @@ extension _PaletteTextFlow on _PalettePageState {
       ),
       approved: true,
     );
-    if (mounted && loaded) _setState(() => _notice = notice);
+    if (!loaded) return t.errNoAvailableColors;
+    if (mounted) _setState(() => _notice = notice);
     return null;
   }
 

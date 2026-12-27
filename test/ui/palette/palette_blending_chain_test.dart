@@ -4,6 +4,7 @@ import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/blending_chain.dart';
 import 'package:ink_lab/core/color_utils.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/palette/palette_draft.dart';
 import 'package:ink_lab/ui/theme/app_typography.dart';
 import 'package:ink_lab/ui/widgets/ink_segmented.dart';
@@ -419,6 +420,24 @@ void main() {
       await tester.tap(_key('palette-load-c1'));
       await tester.pumpAndSettle();
       expect(_stripLabels(tester), <String>['B08', 'B010']);
+    });
+
+    testWidgets('Diary keeps the whole-range chain in painting order', (
+      tester,
+    ) async {
+      await _pumpChain(tester, owned: {'ohuhu_oahu:B08'});
+      await tester.tap(_key('palette-chain-whole-range'));
+      await tester.pumpAndSettle();
+      final codes = _stripLabels(tester);
+      expect(codes.where((code) => code == 'B08'), hasLength(1));
+      expect(codes.length, greaterThan(1));
+      await tapResultItem(tester, 'palette-diary');
+      expect(
+        tester
+            .widget<ArtworkEntryPage>(find.byType(ArtworkEntryPage))
+            .initialMarkerIds,
+        [for (final code in codes) 'ohuhu_oahu:$code'],
+      );
     });
 
     testWidgets('a chain is shared as an image in chain order', (

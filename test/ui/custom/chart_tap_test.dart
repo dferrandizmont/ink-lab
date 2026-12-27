@@ -9,6 +9,7 @@ import 'package:ink_lab/ui/pages/custom/chart_tap_page.dart';
 import 'package:ink_lab/ui/pages/custom/chart_tap_session.dart';
 import 'package:ink_lab/ui/pages/match/color_sampling.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
+import 'package:ink_lab/ui/widgets/ink_button.dart';
 
 import '../../support/l10n.dart';
 import '../../support/maker_chart.dart';
@@ -70,6 +71,7 @@ class _Picker implements ImagePickerService {
 Future<CustomHarness> _pumpTap(
   WidgetTester tester, {
   MakerChart? chart,
+  CustomCatalog? catalog,
   Size size = const Size(390, 844),
   bool open = true,
 }) async {
@@ -81,7 +83,7 @@ Future<CustomHarness> _pumpTap(
       onOpen: (BuildContext c) =>
           ChartTapPage.open(c, 'sbox00001', imagePicker: picker),
     ),
-    catalog: _catalog(),
+    catalog: catalog ?? _catalog(),
     size: size,
   );
   await tester.tap(_key('launch'));
@@ -142,6 +144,45 @@ void main() {
   tearDown(tearDownCustom);
 
   final MakerChart chart = MakerChart.make(_swatches);
+
+  for (final (label, pigment, hex) in [
+    ('initial', '0', null),
+    ('revisit', '0', 'cc2222'),
+    ('blender only', null, null),
+  ]) {
+    testWidgets('$label chart tap leaves the blender out of its targets', (
+      tester,
+    ) async {
+      await _pumpTap(
+        tester,
+        catalog: seedCatalog(
+          [
+            seedSet('sbox00001', 'Maker', ['OH0', ?pigment]),
+          ],
+          [
+            seedMarker('OH0', hex: 'ffffff', blender: true),
+            if (pigment != null) seedMarker(pigment, hex: hex),
+          ],
+        ),
+      );
+      if (pigment == null) {
+        expect(find.text(l10n.chartTapAllDone), findsOneWidget);
+        expect(
+          tester.widget<InkButton>(_key('chart-tap-choose')).onPressed,
+          isNull,
+        );
+        await tester.tapAt(_swatch(tester, chart, 0));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.chartReadSave(0)), findsOneWidget);
+        return;
+      }
+      expect(find.text(l10n.chartTapNext(pigment)), findsOneWidget);
+      await tester.tap(_key('chart-tap-choose'));
+      await tester.pumpAndSettle();
+      expect(_key('chart-tap-code-OH0'), findsNothing);
+      expect(_key('chart-tap-code-$pigment'), findsOneWidget);
+    });
+  }
 
   testWidgets('a tap on a swatch gives its colour to the next marker without '
       'one, and moves on', (tester) async {

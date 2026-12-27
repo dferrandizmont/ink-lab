@@ -35,12 +35,16 @@ class SwatchShadingRows extends StatefulWidget {
     required this.marker,
     required this.owned,
     required this.onSelect,
+    this.result,
   });
 
   final MarkerColor marker;
 
   /// The markers the user owns and can use, of every brand.
   final Future<List<MarkerColor>> owned;
+
+  /// An already shared lookup for this marker and collection.
+  final Future<ShadingSet>? result;
 
   /// Called when a shadow is tapped.
   final ValueChanged<MarkerColor> onSelect;
@@ -59,16 +63,18 @@ class _SwatchShadingRowsState extends State<SwatchShadingRows>
 
   Future<ShadingSet> _compute() {
     final MarkerColor marker = widget.marker;
-    return widget.owned.then(
-      (List<MarkerColor> owned) => findShadingSet(marker, owned),
-      onError: (Object _) => ShadingSet(base: marker),
-    );
+    return widget.result ??
+        widget.owned.then(
+          (List<MarkerColor> owned) => findShadingSet(marker, owned),
+          onError: (Object _) => ShadingSet(base: marker),
+        );
   }
 
   @override
   void didUpdateWidget(SwatchShadingRows oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.owned, widget.owned) ||
+    if (!identical(oldWidget.result, widget.result) ||
+        !identical(oldWidget.owned, widget.owned) ||
         oldWidget.marker.colorId != widget.marker.colorId ||
         oldWidget.marker.hex != widget.marker.hex) {
       _result = _compute();
@@ -111,20 +117,13 @@ class _SwatchShadingRowsState extends State<SwatchShadingRows>
         FutureBuilder<ShadingSet>(
           future: _result,
           builder: (BuildContext context, AsyncSnapshot<ShadingSet> snapshot) {
-            final ShadingSet? data = snapshot.data;
-            // Right after another marker was picked the builder still holds
-            // the shadows of the one before.
-            final bool current =
-                data != null &&
-                data.base.colorId == widget.marker.colorId &&
-                data.base.hex == widget.marker.hex;
+            final ShadingSet? data =
+                snapshot.connectionState == ConnectionState.done
+                ? snapshot.data
+                : null;
             return LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) =>
-                  _buildRows(
-                    context,
-                    constraints.maxWidth,
-                    current ? data : null,
-                  ),
+                  _buildRows(context, constraints.maxWidth, data),
             );
           },
         ),

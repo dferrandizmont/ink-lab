@@ -5,6 +5,7 @@ import '../core/models.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The most recent colour-match picks.
 ///
@@ -48,6 +49,7 @@ final class StoredColorMatchHistoryRepository
       StreamController<List<ColorMatchPick>>.broadcast();
 
   List<ColorMatchPick> _entries = const [];
+  Future<void> _writes = Future<void>.value();
 
   @override
   List<ColorMatchPick> get entries => _entries;
@@ -58,32 +60,42 @@ final class StoredColorMatchHistoryRepository
 
   @override
   Future<void> load() async {
-    _entries = _normalize(_decode(await _store.getString(key)));
+    _entries = _normalize(await _store.readDecoded(key, _decode));
   }
 
   @override
-  Future<void> record(ColorMatchPick pick) => _persist([pick, ..._entries]);
+  Future<void> record(ColorMatchPick pick) =>
+      _serial(() => _persist([pick, ..._entries]));
 
   @override
-  Future<void> remove(String id) {
+  Future<void> remove(String id) => _serial(() async {
     final next = _entries.where((pick) => pick.id != id).toList();
-    if (next.length == _entries.length) return Future<void>.value();
-    return _persist(next);
+    if (next.length != _entries.length) await _persist(next);
+  });
+
+  @override
+  Future<void> clear() => _serial(() => _persist(const []));
+
+  @override
+  Future<void> restore(List<ColorMatchPick> picks) {
+    final next = List<ColorMatchPick>.of(picks);
+    return _serial(() => _persist(next));
   }
 
-  @override
-  Future<void> clear() => _persist(const []);
-
-  @override
-  Future<void> restore(List<ColorMatchPick> picks) => _persist(picks);
+  Future<void> _serial(Future<void> Function() action) {
+    final result = _writes.then((_) => action());
+    _writes = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   Future<void> _persist(List<ColorMatchPick> picks) async {
-    _entries = _normalize(picks);
+    final next = _normalize(picks);
     await _store.setString(
       key,
-      jsonEncode(_entries.map((pick) => pick.toJson()).toList()),
+      jsonEncode(next.map((pick) => pick.toJson()).toList()),
     );
-    _controller.add(_entries);
+    _entries = next;
+    _controller.add(next);
   }
 
   List<ColorMatchPick> _normalize(List<ColorMatchPick> picks) {

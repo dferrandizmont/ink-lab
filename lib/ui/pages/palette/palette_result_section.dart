@@ -11,10 +11,7 @@ extension _PaletteResultSection on _PalettePageState {
     // The base is the first band of the strip; companions follow it.
     final int offset = base == null ? 0 : 1;
     final bool photo = _photoMode;
-    final List<MarkerColor> stripMarkers = <MarkerColor>[
-      ?base,
-      for (final suggestion in _suggestions) suggestion.color,
-    ];
+    final List<MarkerColor> stripMarkers = _displayedColors();
     final List<String> stripHexes = <String>[
       for (final MarkerColor c in stripMarkers) c.hex,
     ];
@@ -28,7 +25,7 @@ extension _PaletteResultSection on _PalettePageState {
     return <Widget>[
       paletteInset(
         _resultHeader(
-          title: context.l10n.paletteResultTitle(_suggestions.length + offset),
+          title: context.l10n.paletteResultTitle(stripMarkers.length),
         ),
         top: InkSpacing.section,
       ),
@@ -292,9 +289,7 @@ extension _PaletteResultSection on _PalettePageState {
     onTryOnPage: _tryOnPage,
   );
 
-  /// The secondary actions of the result: Share · Share as text · Easel mode ·
-  /// Colour vision (the preview of `palette_vision`) · Report (only with an AI
-  /// result) · Clear.
+  /// Secondary actions available for the palette on screen.
   List<InkMenuItem> _resultMenuItems() => <InkMenuItem>[
     InkMenuItem(
       key: const ValueKey<String>('palette-share'),
@@ -307,6 +302,12 @@ extension _PaletteResultSection on _PalettePageState {
       label: context.l10n.paletteShareTextButton,
       icon: InkIcons.copy,
       onSelected: _sharePaletteText,
+    ),
+    InkMenuItem(
+      key: const ValueKey<String>('palette-diary'),
+      label: context.l10n.diaryAdd,
+      icon: InkIcons.plus,
+      onSelected: _addResultToDiary,
     ),
     InkMenuItem(
       key: const ValueKey<String>('palette-easel-open'),

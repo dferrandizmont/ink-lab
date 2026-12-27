@@ -75,6 +75,7 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
       widget.picker ?? PlatformImagePickerService(null, 85);
   _DraftPhoto? _photo;
   bool _photoReady = true;
+  bool _photoReadFailed = false;
   bool _picking = false;
   bool _saving = false;
   String? _error;
@@ -109,7 +110,13 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
   }
 
   Future<void> _loadPhoto(AppScope scope, String name) async {
-    final Uint8List? bytes = await scope.blendRecipes.photoBytes(name);
+    final Uint8List? bytes;
+    try {
+      bytes = await scope.blendRecipes.photoBytes(name, strict: true);
+    } on Exception {
+      if (mounted) setState(() => _photoReadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       // A photo whose file is gone shows no photo; saving then drops it.
@@ -127,12 +134,13 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
     setState(() => _colors = found);
   }
 
-  bool get _canSave => _title.text.trim().isNotEmpty && _photoReady && !_saving;
+  bool get _canSave =>
+      _title.text.trim().isNotEmpty && _photoReady && !_picking && !_saving;
 
   Future<void> _chooseMarkers() async {
     final AppScope scope = AppScope.of(context);
     final CollectionSnapshot snapshot = await CollectionSnapshot.load(scope);
-    if (!mounted) return;
+    if (!mounted || _saving) return;
     // The collection, or the whole range of the brand while it is empty.
     final List<MarkerColor> markers = snapshot.owned.isNotEmpty
         ? snapshot.owned
@@ -197,33 +205,44 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
   Future<void> _save() async {
     if (!_canSave) return;
     final AppScope scope = AppScope.of(context);
-    final NavigatorState navigator = Navigator.of(context);
-    setState(() => _saving = true);
+    final ModalRoute<dynamic> route = ModalRoute.of(context)!;
     final _DraftPhoto? photo = _photo;
-    final String? photoName = photo == null
-        ? null
-        : photo.name ?? await scope.blendRecipes.addPhoto(photo.bytes);
     final BlendRecipe? previous = widget.recipe;
-    final int now = DateTime.now().millisecondsSinceEpoch;
-    await scope.blendRecipes.save(
-      BlendRecipe(
-        id: previous?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        title: _title.text.trim(),
-        markerIds: _markerIds,
-        note: _note.text.trim(),
-        photo: photoName,
-        createdAtEpochMs: previous?.createdAtEpochMs ?? now,
-        updatedAtEpochMs: now,
-      ),
+    final DateTime now = DateTime.now();
+    final BlendRecipe recipe = BlendRecipe(
+      id: previous?.id ?? now.microsecondsSinceEpoch.toString(),
+      title: _title.text.trim(),
+      markerIds: _markerIds,
+      note: _note.text.trim(),
+      photo: photo?.name,
+      createdAtEpochMs:
+          previous?.createdAtEpochMs ?? now.millisecondsSinceEpoch,
+      updatedAtEpochMs: now.millisecondsSinceEpoch,
     );
-    navigator.pop(true);
+    setState(() => _saving = true);
+    FocusScope.of(context).unfocus();
+    try {
+      await scope.blendRecipes.save(
+        recipe,
+        newPhotoBytes: photo?.name == null ? photo?.bytes : null,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        if (route.isCurrent) {
+          showMessage(context, context.l10n.blendChartSaveFailed);
+        }
+      }
+      return;
+    }
+    _finish(route, saved: true);
   }
 
   Future<void> _delete() async {
     final BlendRecipe? recipe = widget.recipe;
-    if (recipe == null) return;
+    if (recipe == null || _saving || !_photoReady) return;
     final AppScope scope = AppScope.of(context);
-    final NavigatorState navigator = Navigator.of(context);
+    final ModalRoute<dynamic> route = ModalRoute.of(context)!;
     final AppLocalizations l10n = context.l10n;
     final bool confirmed = await confirmAction(
       context,
@@ -231,9 +250,30 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
       body: l10n.toolsBlendsDeleteBody,
       confirmLabel: l10n.diaryDeleteConfirm,
     );
-    if (!confirmed) return;
-    await scope.blendRecipes.delete(recipe.id);
-    navigator.pop(false);
+    if (!confirmed || !mounted || _saving || !route.isCurrent) return;
+    setState(() => _saving = true);
+    FocusScope.of(context).unfocus();
+    try {
+      await scope.blendRecipes.delete(recipe.id);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        if (route.isCurrent) {
+          showMessage(context, context.l10n.customOperationFailed);
+        }
+      }
+      return;
+    }
+    _finish(route, saved: false);
+  }
+
+  void _finish(ModalRoute<dynamic> route, {required bool saved}) {
+    if (!mounted || !route.isActive) return;
+    if (route.isFirst) {
+      setState(() => _saving = false);
+      return;
+    }
+    route.navigator?.removeRoute(route, saved);
   }
 
   void _reorder(int oldIndex, int newIndex) {
@@ -247,7 +287,7 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? l10n.toolsBlendsNew : l10n.toolsBlendsEditTitle),
         actions: <Widget>[
@@ -260,6 +300,7 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
                   label: l10n.toolsBlendsDelete,
                   icon: InkIcons.trash2,
                   destructive: true,
+                  enabled: _photoReady,
                   onSelected: _delete,
                 ),
               ],
@@ -371,6 +412,20 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
                     child: _thumb(_photo!),
                   ),
                 ],
+                if (_photoReadFailed) ...[
+                  const SizedBox(height: InkSpacing.group),
+                  Text(
+                    l10n.matchPickFailed,
+                    style: AppTypography.secondary.copyWith(color: ink.error),
+                  ),
+                  InkButton.text(
+                    label: l10n.commonTryAgain,
+                    onPressed: () {
+                      setState(() => _photoReadFailed = false);
+                      _loadPhoto(_scope!, widget.recipe!.photo!);
+                    },
+                  ),
+                ],
                 if (_error != null) ...<Widget>[
                   const SizedBox(height: InkSpacing.group),
                   Row(
@@ -403,7 +458,7 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
                         icon: InkIcons.camera,
                         variant: InkButtonVariant.smallSecondary,
                         expand: true,
-                        onPressed: _picking
+                        onPressed: _picking || !_photoReady
                             ? null
                             : () => _pickPhoto(PhotoSource.camera),
                       ),
@@ -416,7 +471,7 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
                         icon: InkIcons.image,
                         variant: InkButtonVariant.smallSecondary,
                         expand: true,
-                        onPressed: _picking
+                        onPressed: _picking || !_photoReady
                             ? null
                             : () => _pickPhoto(PhotoSource.gallery),
                       ),
@@ -428,12 +483,20 @@ class _BlendRecipePageState extends State<BlendRecipePage> {
                   key: const ValueKey<String>('recipe-save'),
                   label: l10n.toolsBlendsSave,
                   expand: true,
+                  loading: _saving,
                   onPressed: _canSave ? _save : null,
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+    return PopScope(
+      canPop: !_saving,
+      child: ExcludeFocus(
+        excluding: _saving,
+        child: AbsorbPointer(absorbing: _saving, child: page),
       ),
     );
   }

@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:ink_lab/app_scope.dart';
-import 'package:ink_lab/core/line_art/line_art.dart' show PaintState;
+import 'package:ink_lab/core/line_art/line_art.dart'
+    show PaintState, pageTryMaxSide;
+import 'package:ink_lab/core/line_art/line_art_engine.dart' show LineArtEngine;
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
@@ -470,6 +472,121 @@ void main() {
     await tester.runAsync(second.suspend);
   });
 
+  testWidgets('suspending writes the snapshot before closing its engine', (
+    tester,
+  ) async {
+    late LineArtEngine engine;
+    bool? closedAtWrite;
+    final session = PageTrySession(
+      decoder: (_) async => syntheticPage(),
+      detectCorners: false,
+      startEngine: () async => engine = await LineArtEngine.start(),
+      draftStore: PageTryDraftStore(
+        directory: () async {
+          closedAtWrite = engine.isClosed;
+          return support;
+        },
+      ),
+    );
+    addTearDown(session.dispose);
+    await _openPaint(tester, session);
+    session.selectColor(_orange);
+    await _drive(tester, () => session.tapAt(100, 240));
+    await _drive(tester, session.suspend);
+    expect(closedAtWrite, isFalse);
+    expect(engine.isClosed, isTrue);
+    expect((await _drive(tester, store.read))?.markerIds, [_orange.colorId]);
+  });
+
+  test('large painting draft encoding time', () async {
+    const side = pageTryMaxSide;
+    final rgba = Uint8List(side * side * 4)..fillRange(0, side * side * 4, 255);
+    for (var y = 32; y < side - 32; y += 32) {
+      for (var x = 32; x < side - 32; x++) {
+        final offset = (y * side + x + (x % 28 ~/ 7) * side) * 4;
+        rgba.fillRange(offset, offset + 3, 0);
+      }
+    }
+    final engine = await LineArtEngine.start();
+    addTearDown(engine.dispose);
+    await engine.preview(rgba, side, side);
+    await engine.commit();
+    await engine.tap(16, 16, 0xfff08a24);
+    final capture = Stopwatch()..start();
+    final draft = PageTryDraft.fromSnapshot(await engine.snapshot());
+    capture.stop();
+    final encoding = Stopwatch()..start();
+    final pending = draft.encode();
+    final dispatchUs = encoding.elapsedMicroseconds;
+    var paintFinishedDuringEncoding = false;
+    final paint = engine.tap(16, 16, 0xff224466).then((_) {
+      paintFinishedDuringEncoding = encoding.isRunning;
+    });
+    final bytes = await pending;
+    encoding.stop();
+    await paint;
+    // Measure instead of asserting wall-clock thresholds on shared CI hosts.
+    debugPrint(
+      'Draft ${side}x$side, ${bytes.length} bytes: '
+      'capture ${capture.elapsedMicroseconds} us, '
+      'encode ${encoding.elapsedMicroseconds} us, dispatch $dispatchUs us, '
+      'paint completed during encoding: $paintFinishedDuringEncoding',
+    );
+    expect((await PageTryDraft.decode(bytes)).snapshot.width, side);
+  });
+
+  testWidgets('continuous edits are written within eight seconds', (
+    tester,
+  ) async {
+    final session = fakeSession(draftStore: store);
+    addTearDown(session.dispose);
+    await _openPaint(tester, session);
+    session.selectColor(_orange);
+    for (var second = 0; second < 8; second++) {
+      if (second.isEven) {
+        await _drive(tester, () => session.tapAt(100, 240));
+      } else {
+        await _drive(tester, session.undo);
+      }
+      expect(file.existsSync(), isFalse);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await settle(tester, file.existsSync, tries: 80);
+    final draft = (await _drive(tester, store.read))!;
+    expect(draft.redoMarkers, isNotEmpty);
+  });
+
+  testWidgets('an edit during a draft write is flushed without overlap', (
+    tester,
+  ) async {
+    final releaseWrite = Completer<void>();
+    var writes = 0;
+    final session = fakeSession(
+      draftStore: PageTryDraftStore(
+        directory: () async {
+          writes++;
+          if (writes == 1) await releaseWrite.future;
+          return support;
+        },
+      ),
+    );
+    addTearDown(session.dispose);
+    await _openPaint(tester, session);
+    session.selectColor(_orange);
+    await _drive(tester, () => session.tapAt(100, 240));
+    await tester.pump(const Duration(milliseconds: 1500));
+    await settle(tester, () => writes == 1);
+
+    await _drive(tester, session.undo);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(writes, 1);
+    releaseWrite.complete();
+    await _drive(tester, session.suspend);
+    expect(writes, 2);
+    final draft = (await _drive(tester, store.read))!;
+    expect(draft.redoMarkers, isNotEmpty);
+  });
+
   testWidgets('idle edits are written and the draft can be discarded on open', (
     WidgetTester tester,
   ) async {
@@ -481,7 +598,7 @@ void main() {
     await tester.tapAt(canvasPoint(tester, first, 100, 240));
     await settle(tester, () => first.hasPaint);
     expect(file.existsSync(), isFalse);
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 1500));
     await settle(tester, file.existsSync);
     final PageTryDraft persisted = (await _drive<PageTryDraft?>(
       tester,
@@ -936,11 +1053,13 @@ void main() {
 
     copicUnavailable = false;
     await _openMenu(tester);
+    final engineStarts = LineArtEngine.debugStartCount;
     await tester.tap(key('page-try-save'));
     await settle(
       tester,
       () => find.byKey(ArtworkEntryPage.pageKey).evaluate().isNotEmpty,
     );
+    expect(LineArtEngine.debugStartCount, engineStarts);
     await tester.pumpAndSettle();
     expect(key('diary-photo-0'), findsOneWidget);
     expect(
@@ -1027,7 +1146,38 @@ void main() {
     expect(entry.paintedPhoto, name);
     expect(session.entryId, entry.id);
     expect(session.basePaintedPhoto, name);
-    expect(await _drive(tester, () => diary.editablePage(entry.id)), isNotNull);
+    final editable = (await _drive(
+      tester,
+      () => diary.editablePage(entry.id),
+    ))!;
+    final reopened = fakeSession();
+    addTearDown(reopened.dispose);
+    await _drive(
+      tester,
+      () => reopened.openDiaryPage(entry.id, name, editable),
+    );
+    final exported = (await _drive(
+      tester,
+      () => reopened.exportPage(includeSnapshot: true),
+    ))!;
+    expect(
+      exported.draft!.markerIds,
+      unorderedEquals([owned.colorId, missing.colorId, unknown.colorId]),
+    );
+    expect(exported.draft!.entryId, entry.id);
+    expect(exported.draft!.basePaintedPhoto, name);
+    final actualImage = image.decodePng(exported.png)!;
+    final savedImage = image.decodePng(
+      (await _drive(tester, () => photos.read(name)))!,
+    )!;
+    expect(
+      (actualImage.width, actualImage.height),
+      (savedImage.width, savedImage.height),
+    );
+    expect(
+      actualImage.getBytes(order: image.ChannelOrder.rgba),
+      savedImage.getBytes(order: image.ChannelOrder.rgba),
+    );
     expect(isSafePhotoName(name), isTrue);
     expect(name, endsWith('.png'));
     final Uint8List archiveBytes = (await _drive(

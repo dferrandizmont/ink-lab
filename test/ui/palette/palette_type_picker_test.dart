@@ -47,8 +47,13 @@ void main() {
       );
       expect(find.text(l10n.paletteTypeDescTriad), findsOneWidget);
       expect(find.text(l10n.paletteTypeScenesHint), findsOneWidget);
-      // Every mode of the app is offered.
-      expect(paletteTypeModes.toSet(), PaletteMode.values.toSet());
+      expect(
+        paletteTypeModes,
+        unorderedEquals(
+          PaletteMode.values.where((mode) => mode != PaletteMode.customPalette),
+        ),
+      );
+      expect(_key('palette-mode-customPalette'), findsNothing);
     });
 
     testWidgets('only the selected type row shows a check and is announced '

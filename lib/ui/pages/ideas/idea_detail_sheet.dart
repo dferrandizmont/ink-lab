@@ -58,9 +58,8 @@ class IdeaDetailSheet extends StatefulWidget {
   /// The hearts of the ideas; without it the sheet has no heart.
   final IdeaFavoritesRepository? favorites;
 
-  /// Called with the idea's title after the sheet closed, to start a diary
-  /// entry; without it the sheet has no "Add to diary" entry in its menu.
-  final ValueChanged<String>? onAddToDiary;
+  /// Starts a diary entry with the idea's title and the displayed markers.
+  final void Function(String title, List<String> markerIds)? onAddToDiary;
 
   /// Opens the collection, where the user ticks the markers they own; it is
   /// offered when the collection has no marker of this brand yet. Without it
@@ -230,13 +229,13 @@ class _IdeaDetailSheetState extends State<IdeaDetailSheet> {
     }
   }
 
-  /// Closes the sheet, then hands the idea's title to the page that opened
-  /// it (the sheet's own context is gone by then).
   void _addToDiary() {
     final String title = context.l10n.ideaTitle(_preset);
-    final ValueChanged<String> callback = widget.onAddToDiary!;
+    final List<String> markerIds = <String>{
+      for (final suggestion in _plan.palette) suggestion.color.colorId,
+    }.toList();
     Navigator.of(context).pop();
-    callback(title);
+    widget.onAddToDiary!(title, markerIds);
   }
 
   /// Closes the sheet and opens the collection, so the user can tick the

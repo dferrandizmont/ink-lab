@@ -247,6 +247,74 @@ void main() {
     });
   });
 
+  testWidgets('an incoming palette never selects its blender as paint', (
+    tester,
+  ) async {
+    final PageTrySession session = fakeSession();
+    await _paintStage(tester, session);
+    final MarkerColor blender = session
+        .collection!
+        .catalogues[MarkerBrand.ohuhuOahu]!
+        .firstWhere((c) => c.colorId == 'ohuhu_oahu:0');
+    final MarkerColor pigment = MarkerColor(
+      brandId: MarkerBrand.custom.id,
+      newCode: '0',
+      newName: 'Red',
+      oldCode: '0',
+      oldName: 'Red',
+      hex: 'cc2222',
+      sets: const [],
+      blender: false,
+    );
+    session.loadPalette(
+      PageTryPalette(name: l10n.pageTryFromPalette, colors: [blender, pigment]),
+    );
+    expect(session.selected?.colorId, pigment.colorId);
+    expect(_ids(session.sourceColors), {pigment.colorId});
+    await tester.pumpAndSettle();
+    await _openSheet(tester);
+    expect(key('page-try-marker-ohuhu_oahu:0'), findsNothing);
+    expect(key('page-try-marker-${pigment.colorId}'), findsOneWidget);
+  });
+
+  testWidgets('a restored blender-only palette stays saved with no paint', (
+    tester,
+  ) async {
+    final PageTrySession session = fakeSession();
+    final AppScope scope = await _paintStage(tester, session);
+    final SavedPalette legacy = SavedPalette.fromJson({
+      'id': 'legacy',
+      'name': 'Legacy tools',
+      'baseCode': '0',
+      'baseName': 'Colorless Blender',
+      'mode': PaletteMode.analogous.toJson(),
+      'paletteSize': 1,
+      'createdAtEpochMs': 1,
+      'colorCodes': ['0'],
+    });
+    await scope.savedPalettes.restore({
+      MarkerBrand.ohuhuOahu.id: [legacy],
+    });
+    final PageTryPalette restored = await resolveSavedPalette(scope, legacy);
+    expect(restored.colors, isEmpty);
+
+    await _openSheet(tester);
+    await _choose(tester, l10n.pageTrySourcePalette);
+    await tester.tap(key('page-try-palette-field'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(legacy.name));
+    await tester.pumpAndSettle();
+    expect(session.palette?.id, legacy.id);
+    expect(session.sourceColors, isEmpty);
+    expect(key('page-try-empty'), findsOneWidget);
+    expect(key('page-try-marker-ohuhu_oahu:0'), findsNothing);
+    await scope.savedPalettes.load();
+    expect(
+      scope.savedPalettes.palettesOf(MarkerBrand.ohuhuOahu).single,
+      legacy,
+    );
+  });
+
   for (final ({Locale locale, double scale}) env
       in <({Locale locale, double scale})>[
         (locale: const Locale('en'), scale: 1),

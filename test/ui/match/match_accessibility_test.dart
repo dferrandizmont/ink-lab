@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/match/match_page.dart';
 import 'package:ink_lab/ui/pages/match/match_result_tile.dart';
@@ -61,6 +62,8 @@ Future<void> _pumpWithPhoto(
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('the empty state: every button has a label and 48 dp', (
     WidgetTester tester,
   ) async {
@@ -125,7 +128,7 @@ void main() {
     final MatchPageBest best = MatchPageBest.of(tester);
     final String spoken = l10n.matchSampleSpoken(
       hex,
-      best.code,
+      '${MarkerBrand.ohuhuOahu.label} ${best.code}',
       best.name,
       l10n.matchQualityLabel(best.deltaE),
     );
@@ -219,7 +222,6 @@ void main() {
       'white balance stays at the end of the actions at ${scale}x (${direction.name})',
       (WidgetTester tester) async {
         final SemanticsHandle handle = tester.ensureSemantics();
-        await tester.runAsync(loadAppFonts);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await _pumpWithPhoto(
@@ -278,7 +280,6 @@ void main() {
       testWidgets('with a photo and a sample: labels and 48 dp targets '
           '(${size.width.toInt()} dp x$scale)', (WidgetTester tester) async {
         final SemanticsHandle handle = tester.ensureSemantics();
-        await tester.runAsync(loadAppFonts);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await _pumpWithPhoto(tester, size: size);

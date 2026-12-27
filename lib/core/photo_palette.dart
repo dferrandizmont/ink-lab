@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'model/marker_color.dart';
 
 /// One dominant colour of a photo.
@@ -73,7 +74,8 @@ final class PhotoMarkerPick {
 ///
 /// If a colour's nearest marker is taken, it takes its nearest free one.
 /// Colours with no marker left are dropped. Empty [owned] gives an empty
-/// list. Markers with a malformed hex are skipped, as the Match page does.
+/// list. Markers with a malformed hex and the colourless blender are skipped,
+/// as the Match page does.
 /// A marker is free only once: the same colour listed twice in [owned] is
 /// one marker, and two brands may share a code without being the same one.
 List<PhotoMarkerPick> matchPhotoColorsToMarkers(
@@ -86,7 +88,7 @@ List<PhotoMarkerPick> matchPhotoColorsToMarkers(
   final labs = <LabColor?>[];
   for (final marker in owned) {
     try {
-      labs.add(hexToLab(marker.hex));
+      labs.add(isColourlessBlender(marker) ? null : hexToLab(marker.hex));
     } on FormatException {
       labs.add(null);
     }

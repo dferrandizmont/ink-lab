@@ -10,6 +10,7 @@ import 'package:ink_lab/core/color_utils.dart';
 import 'package:ink_lab/core/hex_search.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/icons/ink_icons.dart';
 import 'package:ink_lab/ui/pages/swatches/swatch_detail_sheet.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
@@ -19,6 +20,7 @@ import 'package:ink_lab/ui/theme/app_typography.dart';
 import 'package:ink_lab/ui/widgets/color_swatch_tile.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 import 'package:ink_lab/ui/widgets/ink_chip.dart';
+import 'package:ink_lab/ui/widgets/ink_header_page.dart';
 import 'package:ink_lab/ui/widgets/ink_overflow_menu.dart';
 import 'package:ink_lab/ui/widgets/ink_sheet.dart';
 import 'package:ink_lab/ui/widgets/page_header.dart' show InkPageHeader;
@@ -43,6 +45,8 @@ Future<AppScope> pumpSwatches(
   Size size = const Size(390, 960),
   Locale locale = const Locale('en'),
   bool showAll = true,
+  AppSettingsState? settingsState,
+  ValueChanged<MarkerColor>? onAddToPalette,
   ValueChanged<MarkerColor>? onBlendingChain,
 }) async {
   tester.view.physicalSize = size;
@@ -51,7 +55,11 @@ Future<AppScope> pumpSwatches(
 
   final AppScope scope = AppScope.inMemory(
     markers: diskMarkers(),
-    child: SwatchesPage(onBlendingChain: onBlendingChain),
+    settingsState: settingsState,
+    child: SwatchesPage(
+      onAddToPalette: onAddToPalette,
+      onBlendingChain: onBlendingChain,
+    ),
   );
   await tester.pumpWidget(
     MaterialApp(
@@ -137,6 +145,12 @@ Future<void> openSheetMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> settleWishlist(WidgetTester tester, AppScope scope) async {
+  final Future<void> idle = scope.wishlistSync!.idle;
+  await tester.pumpAndSettle();
+  await idle;
+}
+
 /// Brings the sheet to the full height, its content at the top.
 Future<void> expandSheet(WidgetTester tester) async {
   if (tester.getTopLeft(find.byType(InkSheet)).dy <= 2) return;
@@ -181,9 +195,8 @@ Future<void> openDetailSheetFor(
       supportedLocales: testSupportedLocales,
       theme: AppTheme.light(),
       builder: (BuildContext context, Widget? child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: Scaffold(
@@ -195,7 +208,10 @@ Future<void> openDetailSheetFor(
                 InkOverflowMenu(
                   key: const ValueKey<String>('swatch-overflow'),
                   items: <InkMenuItem>[
-                    InkMenuItem(label: l10nDe.swatchesCopyHex, onSelected: () {}),
+                    InkMenuItem(
+                      label: l10nDe.swatchesCopyHex,
+                      onSelected: () {},
+                    ),
                   ],
                 ),
               ],
@@ -220,6 +236,256 @@ Future<void> openDetailSheetFor(
 
 void main() {
   setUpAll(loadAppFonts);
+
+  group('Job D search', () {
+    for (final String query in <String>['B08', 'B289', 'cotton', '#82dcfa']) {
+      testWidgets('keeps $query when finding a colour outside Mine', (
+        WidgetTester tester,
+      ) async {
+        await pumpSwatches(
+          tester,
+          showAll: false,
+          settingsState: AppScope.previewSettings().copyWith(
+            settings: AppSettings(extraMarkerIds: <String>{'ohuhu_oahu:0'}),
+          ),
+        );
+        final Finder search = find.byType(TextField);
+        await tester.enterText(search, query);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.swatchesEmptySearchTitle), findsOneWidget);
+        expect(find.text(l10n.swatchesEmptySearchBody), findsNothing);
+        await tester.tap(find.text(l10n.swatchesEmptyNoFavoritesAction));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).controller!.text, query);
+        expect(find.widgetWithText(ColorSwatchTile, 'B08'), findsOneWidget);
+      });
+    }
+
+    testWidgets('only broadens Mine when the query matches the other filters', (
+      WidgetTester tester,
+    ) async {
+      final AppScope scope = await pumpSwatches(tester);
+      await scope.settings.setCollection(
+        AppSettings(extraMarkerIds: <String>{'ohuhu_oahu:B010'}),
+      );
+      await scope.settings.setFavorites(<String>{
+        'ohuhu_oahu:B08',
+        'ohuhu_oahu:B010',
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.swatchesOwnedOnly));
+      await tester.tap(find.text(l10n.swatchesFavoritesOnly));
+      await tester.pumpAndSettle();
+      await openFilters(tester);
+      await tester.tap(find.widgetWithText(InkChip, 'Honolulu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.commonClose));
+      await tester.pumpAndSettle();
+
+      final Finder search = find.byType(TextField);
+      await tester.enterText(search, 'B010');
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.swatchesClearSearchAndFilters), findsOneWidget);
+      expect(find.text(l10n.swatchesEmptyFavoritesNotMineAction), findsNothing);
+
+      await tester.enterText(search, 'cotton');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.swatchesEmptyFavoritesNotMineAction));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, 'cotton');
+      expect(find.text('B08'), findsOneWidget);
+      expect(find.text('Filters · 1'), findsOneWidget);
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(find.byType(ColorSwatchTile), findsOneWidget);
+    });
+
+    testWidgets('white hex never reaches a blender through text matching', (
+      WidgetTester tester,
+    ) async {
+      await pumpSwatches(tester);
+      final Finder search = find.byType(TextField);
+      for (final String query in <String>['#fff', 'ffffff', '#ffff']) {
+        await tester.enterText(search, query);
+        await tester.pumpAndSettle();
+        expect(find.text('0'), findsNothing);
+      }
+      await tester.enterText(search, 'blender');
+      await tester.pumpAndSettle();
+      expect(find.text('0'), findsOneWidget);
+    });
+  });
+
+  group('Job D ownership and Palette', () {
+    for (final Size size in <Size>[
+      const Size(390, 960),
+      const Size(1100, 960),
+    ]) {
+      testWidgets(
+        'acquires and removes a dried loose marker at width ${size.width}',
+        (WidgetTester tester) async {
+          final AppScope scope = await pumpSwatches(
+            tester,
+            size: size,
+            settingsState: AppScope.previewSettings().copyWith(
+              settings: AppSettings(),
+            ),
+          );
+          const String id = 'ohuhu_oahu:B08';
+          await scope.markerExtras.setLevel(id, InkLevel.dried);
+          await scope.markerExtras.setNote(id, 'Check nib');
+          await scope.wishlist.add(id);
+          await settleWishlist(tester, scope);
+          await tester.enterText(find.byType(TextField), 'B08');
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ColorSwatchTile, 'B08'));
+          await tester.pumpAndSettle();
+          await openSheetMenu(tester);
+          expect(find.text(l10n.swatchesOwnMarker), findsOneWidget);
+          await tester.tap(find.text(l10n.swatchesOwnMarker));
+          await settleWishlist(tester, scope);
+
+          final Finder detail = find.byType(SwatchDetailSheet);
+          expect(tester.widget<SwatchDetailSheet>(detail).owned, isTrue);
+          expect(scope.settings.settings.extraMarkerIds, <String>{id});
+          expect(scope.wishlist.contains(id), isFalse);
+          expect(find.text(l10n.swatchesAddToPalette), findsNothing);
+          expect(scope.markerExtras.levelOf(id), InkLevel.dried);
+
+          await scope.wishlist.add(id);
+          await settleWishlist(tester, scope);
+          expect(find.text(l10n.wishlistRemove), findsOneWidget);
+          await openSheetMenu(tester);
+          await tester.tap(find.text(l10n.swatchesRemoveOwnedMarker));
+          await settleWishlist(tester, scope);
+
+          expect(tester.widget<SwatchDetailSheet>(detail).owned, isFalse);
+          expect(scope.settings.settings.extraMarkerIds, isEmpty);
+          expect(scope.wishlist.contains(id), isTrue);
+          expect(scope.markerExtras.levelOf(id), InkLevel.dried);
+          expect(scope.markerExtras.noteOf(id), 'Check nib');
+        },
+      );
+    }
+
+    testWidgets('retail set ownership protects a redundant loose marker', (
+      WidgetTester tester,
+    ) async {
+      final AppScope scope = await pumpSwatches(tester);
+      final MarkerColor marker = (await scope.markers.loadColors(
+        MarkerBrand.ohuhuOahu,
+      )).firstWhere((MarkerColor marker) => marker.newCode == 'B08');
+      final Set<String> sets = marker.sets
+          .where(OahuSet.byId.containsKey)
+          .take(2)
+          .toSet();
+      expect(sets, hasLength(2));
+      await scope.settings.setCollection(
+        AppSettings(
+          ownedSetIds: sets,
+          extraMarkerIds: <String>{marker.colorId},
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openDetail(tester);
+      await openSheetMenu(tester);
+      final Finder item = find.widgetWithText(
+        PopupMenuItem<int>,
+        l10n.collectionInYourSets,
+      );
+      expect(item, findsOneWidget);
+      expect(tester.widget<PopupMenuItem<int>>(item).enabled, isFalse);
+      expect(find.text(l10n.swatchesRemoveOwnedMarker), findsNothing);
+      expect(scope.settings.settings.ownedSetIds, sets);
+      expect(scope.settings.settings.extraMarkerIds, <String>{marker.colorId});
+    });
+
+    testWidgets('removing the last Mine marker keeps its detail open', (
+      WidgetTester tester,
+    ) async {
+      final AppScope scope = await pumpSwatches(
+        tester,
+        showAll: false,
+        settingsState: AppScope.previewSettings().copyWith(
+          settings: AppSettings(extraMarkerIds: <String>{'ohuhu_oahu:B08'}),
+        ),
+      );
+      await openDetail(tester);
+      await openSheetMenu(tester);
+      expect(find.text(l10n.swatchesRemoveOwnedMarker), findsOneWidget);
+      await tester.tap(find.text(l10n.swatchesRemoveOwnedMarker));
+      await settleWishlist(tester, scope);
+      expect(find.byType(SwatchDetailSheet), findsOneWidget);
+      expect(find.text(l10n.wishlistAdd), findsOneWidget);
+      expect(scope.wishlist.contains('ohuhu_oahu:B08'), isFalse);
+
+      await tester.tap(find.byTooltip(l10n.commonClose));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.swatchesEmptyNoOwnedTitle), findsOneWidget);
+    });
+
+    testWidgets(
+      'a bundled blender keeps ownership but has no pigment actions',
+      (WidgetTester tester) async {
+        await pumpSwatches(
+          tester,
+          onBlendingChain: (_) {},
+          settingsState: AppScope.previewSettings().copyWith(
+            settings: AppSettings(),
+          ),
+        );
+        await tester.enterText(find.byType(TextField), 'blender');
+        await tester.pumpAndSettle();
+        await openDetail(tester, '0');
+        expect(find.text(l10n.wishlistAdd), findsOneWidget);
+        expect(find.text(l10n.swatchesAddToPalette), findsNothing);
+        await openSheetMenu(tester);
+        expect(find.text(l10n.swatchesBlendingChain), findsNothing);
+        expect(find.text(l10n.swatchesOwnMarker), findsOneWidget);
+        await tester.tap(find.text(l10n.swatchesOwnMarker));
+        await tester.pumpAndSettle();
+        await expandSheet(tester);
+        final SwatchDetailSheet detail = tester.widget(
+          find.byType(SwatchDetailSheet),
+        );
+        expect(detail.owned, isTrue);
+        expect(detail.alternatives, isEmpty);
+        expect(detail.brandEquivalents, isNull);
+        expect(find.text(l10n.swatchesClosestAlternatives), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('swatch-ink-full')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test(
+      'closest alternatives leave out a blender as source and neighbour',
+      () {
+        final MarkerColor blender = MarkerColor(
+          brandId: 'ohuhu_oahu',
+          newCode: '0',
+          oldCode: '0',
+          newName: 'Colorless Blender',
+          oldName: 'Colorless Blender',
+          hex: 'ffffff',
+          sets: const <String>[],
+        );
+        final MarkerColor pigment = MarkerColor(
+          brandId: 'custom',
+          newCode: '0',
+          oldCode: '0',
+          newName: 'White',
+          oldName: 'White',
+          hex: 'ffffff',
+          blender: false,
+          sets: const <String>[],
+        );
+        expect(closestAlternatives(blender, <MarkerColor>[pigment]), isEmpty);
+        expect(closestAlternatives(pigment, <MarkerColor>[blender]), isEmpty);
+      },
+    );
+  });
 
   testWidgets('the page shows the collection of the active brand', (
     WidgetTester tester,
@@ -305,6 +571,47 @@ void main() {
 
     expect(find.text('B08'), findsOneWidget);
     expect(find.text('B010'), findsNothing);
+  });
+
+  testWidgets('a basic colour word searches marker hex even in Spanish', (
+    WidgetTester tester,
+  ) async {
+    const Locale spanish = Locale('es');
+    final AppLocalizations strings = lookupAppLocalizations(spanish);
+    final AppScope scope = await pumpSwatches(
+      tester,
+      locale: spanish,
+      settingsState: AppScope.previewSettings().copyWith(
+        brand: MarkerBrand.copic,
+      ),
+    );
+    await scope.settings.setFavorites(<String>{
+      'copic:RV06',
+      'copic:RV14',
+      'copic:G07',
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.swatchesFavoritesOnly));
+    await tester.pumpAndSettle();
+
+    final Finder search = find.byType(TextField);
+    await tester.enterText(search, 'RÓSA');
+    await tester.pumpAndSettle();
+    expect(find.text('RV14'), findsOneWidget);
+    expect(find.text('G07'), findsNothing);
+
+    await tester.enterText(search, 'pink');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<ColorSwatchTile>(find.byType(ColorSwatchTile))
+          .map((ColorSwatchTile tile) => tile.code),
+      <String>['RV14', 'RV06'],
+    );
+
+    await tester.enterText(search, 'ros');
+    await tester.pumpAndSettle();
+    expect(find.text('RV14'), findsNothing);
   });
 
   testWidgets('the search also finds a colour by its old code', (
@@ -574,7 +881,9 @@ void main() {
       final AppLocalizations t = lookupAppLocalizations(locale);
       await pumpSwatches(tester, size: const Size(320, 700), locale: locale);
 
-      final Finder chip = find.byKey(const ValueKey<String>('swatches-filters'));
+      final Finder chip = find.byKey(
+        const ValueKey<String>('swatches-filters'),
+      );
       await tester.tap(chip);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(InkChip, 'Honolulu').first);
@@ -664,8 +973,16 @@ void main() {
       final String stem = series.substring(0, 4);
       // "Series you own" and "Which series do you have?" name the same thing
       // as the filter heading, its "all" chip, the details line and Settings.
-      expect(t.collectionSeriesTitle.toLowerCase(), contains(series), reason: lang);
-      expect(t.onboardingSeriesTitle.toLowerCase(), contains(stem), reason: lang);
+      expect(
+        t.collectionSeriesTitle.toLowerCase(),
+        contains(series),
+        reason: lang,
+      );
+      expect(
+        t.onboardingSeriesTitle.toLowerCase(),
+        contains(stem),
+        reason: lang,
+      );
       expect(t.swatchesAllLines.toLowerCase(), contains(stem), reason: lang);
       expect(t.swatchesLines.toLowerCase(), contains(stem), reason: lang);
       expect(t.settingsLinesTitle.toLowerCase(), contains(stem), reason: lang);
@@ -696,28 +1013,32 @@ void main() {
     expect(tester.getSize(none).height, greaterThanOrEqualTo(44));
   });
 
-  test('closestAlternatives never offers a colour farther than the cut-off',
-      () async {
-    final MarkerRepository repo = diskMarkers();
-    final List<MarkerColor> all = await repo.loadColors(MarkerBrand.ohuhuOahu);
-    final MarkerColor black = all.firstWhere(
-      (MarkerColor c) => c.hex.toLowerCase() == '000000',
-    );
-    final List<SwatchAlternative> found = closestAlternatives(black, all);
-    for (final SwatchAlternative a in found) {
-      expect(a.deltaE, lessThanOrEqualTo(20));
-    }
-    // With the cut-off lifted the nearest one is far, which is why it was
-    // wrongly offered before.
-    final List<SwatchAlternative> any = closestAlternatives(
-      black,
-      all,
-      maxDeltaE: double.infinity,
-    );
-    expect(any, isNotEmpty);
-    expect(any.first.deltaE, greaterThan(20));
-    expect(found, isEmpty);
-  });
+  test(
+    'closestAlternatives never offers a colour farther than the cut-off',
+    () async {
+      final MarkerRepository repo = diskMarkers();
+      final List<MarkerColor> all = await repo.loadColors(
+        MarkerBrand.ohuhuOahu,
+      );
+      final MarkerColor black = all.firstWhere(
+        (MarkerColor c) => c.hex.toLowerCase() == '000000',
+      );
+      final List<SwatchAlternative> found = closestAlternatives(black, all);
+      for (final SwatchAlternative a in found) {
+        expect(a.deltaE, lessThanOrEqualTo(20));
+      }
+      // With the cut-off lifted the nearest one is far, which is why it was
+      // wrongly offered before.
+      final List<SwatchAlternative> any = closestAlternatives(
+        black,
+        all,
+        maxDeltaE: double.infinity,
+      );
+      expect(any, isNotEmpty);
+      expect(any.first.deltaE, greaterThan(20));
+      expect(found, isEmpty);
+    },
+  );
 
   testWidgets('the filters sheet holds view filters only', (
     WidgetTester tester,
@@ -789,8 +1110,10 @@ void main() {
     await tester.tap(alternative.first);
     await tester.pumpAndSettle();
 
-    expect(find.text(l10n.swatchesAddToPalette), findsOneWidget);
-    expect(find.text(l10n.commonOldCode('B289')), findsNothing);
+    final SwatchDetailSheet detail = tester.widget(
+      find.byType(SwatchDetailSheet),
+    );
+    expect(detail.color.colorId, isNot('ohuhu_oahu:B08'));
   });
 
   testWidgets('the favorite button stores the swatch as a favorite', (
@@ -1171,58 +1494,55 @@ void main() {
       (360, 1.0),
       (360, 1.3),
     ]) {
-      testWidgets(
-        'the name is never ellipsised and the star clears the frame '
-        '(${width.toInt()}dp x$scale)',
-        (WidgetTester tester) async {
-          // The real Ohuhu B08 (Ohuhu) that was cut on the phone.
-          final MarkerColor marker = MarkerColor(
-            newCode: 'B08',
-            newName: 'Cotton Candy Blue',
-            oldCode: 'B08',
-            oldName: 'Cotton Candy Blue',
-            hex: '#82DCFA',
-            sets: <String>[],
-          );
-          await openDetailSheetFor(
-            tester,
-            marker,
-            size: Size(width, 740),
-            scale: scale,
-            locale: const Locale('en'),
-          );
+      testWidgets('the name is never ellipsised and the star clears the frame '
+          '(${width.toInt()}dp x$scale)', (WidgetTester tester) async {
+        // The real Ohuhu B08 (Ohuhu) that was cut on the phone.
+        final MarkerColor marker = MarkerColor(
+          newCode: 'B08',
+          newName: 'Cotton Candy Blue',
+          oldCode: 'B08',
+          oldName: 'Cotton Candy Blue',
+          hex: '#82DCFA',
+          sets: <String>[],
+        );
+        await openDetailSheetFor(
+          tester,
+          marker,
+          size: Size(width, 740),
+          scale: scale,
+          locale: const Locale('en'),
+        );
 
-          // Three lines are allowed so a long name is never cut when two
-          // would do; this one does not even need them.
-          final RenderParagraph name = tester.renderObject(
-            find
-                .descendant(
-                  of: find.byKey(const ValueKey<String>('swatch-header')),
-                  matching: find.text('Cotton Candy Blue'),
-                )
-                .first,
-          );
-          expect(name.didExceedMaxLines, isFalse, reason: 'the name is cut');
+        // Three lines are allowed so a long name is never cut when two
+        // would do; this one does not even need them.
+        final RenderParagraph name = tester.renderObject(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey<String>('swatch-header')),
+                matching: find.text('Cotton Candy Blue'),
+              )
+              .first,
+        );
+        expect(name.didExceedMaxLines, isFalse, reason: 'the name is cut');
 
-          final Rect star = tester.getRect(
-            find.byTooltip(l10n.swatchesAddFavorite),
-          );
-          final Rect overflow = tester.getRect(
-            find.byKey(const ValueKey<String>('swatch-overflow')),
-          );
-          final Rect close = tester.getRect(find.byTooltip(l10n.commonClose));
-          expect(
-            star.overlaps(overflow),
-            isFalse,
-            reason: 'the star is under the "⋯" of the frame',
-          );
-          expect(
-            star.overlaps(close),
-            isFalse,
-            reason: 'the star is under the ✕ of the frame',
-          );
-        },
-      );
+        final Rect star = tester.getRect(
+          find.byTooltip(l10n.swatchesAddFavorite),
+        );
+        final Rect overflow = tester.getRect(
+          find.byKey(const ValueKey<String>('swatch-overflow')),
+        );
+        final Rect close = tester.getRect(find.byTooltip(l10n.commonClose));
+        expect(
+          star.overlaps(overflow),
+          isFalse,
+          reason: 'the star is under the "⋯" of the frame',
+        );
+        expect(
+          star.overlaps(close),
+          isFalse,
+          reason: 'the star is under the ✕ of the frame',
+        );
+      });
     }
 
     testWidgets('the "⋯" menu holds the actions of this marker', (
@@ -1263,6 +1583,7 @@ void main() {
       await openDetail(tester);
       await expandSheet(tester);
       // The list of all brands, and the row of another brand.
+      await openSheetDisclosure(tester, 'swatch-equivalents-disclosure');
       await openSheetDisclosure(tester, 'swatch-equivalents-all');
       final Finder row = find.byKey(
         const ValueKey<String>('swatch-equivalents-row-copic'),
@@ -1271,12 +1592,12 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
 
-      // The palette is for the active brand only: the wishlist takes over.
+      // This marker is unowned, so the wishlist takes over.
       expect(find.text(l10n.swatchesAddToPalette), findsNothing);
       expect(find.text(l10n.wishlistAdd), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('swatch-other-brand-note')),
-        findsOneWidget,
+        findsNothing,
       );
 
       // The wishlist is the primary action, so it is not in the menu.
@@ -1370,6 +1691,8 @@ void main() {
       final Finder all = find.byKey(
         const ValueKey<String>('swatch-equivalents-all'),
       );
+      expect(all, findsNothing);
+      await openSheetDisclosure(tester, 'swatch-equivalents-disclosure');
       await scrollSheetTo(tester, all);
       // Only the summary is on screen...
       expect(all, findsOneWidget);
@@ -1619,4 +1942,21 @@ void main() {
       expect(find.text(t.swatchesCountOf(1, decoTotal)), findsOneWidget);
     });
   }
+
+  testWidgets('unrelated settings changes do not rebuild SwatchesPage', (
+    WidgetTester tester,
+  ) async {
+    final AppScope scope = await pumpSwatches(tester);
+    final Finder page = find.byKey(SwatchesPage.pageKey);
+    final InkHeaderPage before = tester.widget<InkHeaderPage>(page);
+
+    await scope.settings.setRailExpanded(true);
+    await scope.settings.setMatchSuggestUnowned(false);
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await scope.settings.setThemeMode(AppThemeMode.dark);
+    await scope.settings.setLanguage(AppLanguage.spanish);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<InkHeaderPage>(page), same(before));
+  });
 }

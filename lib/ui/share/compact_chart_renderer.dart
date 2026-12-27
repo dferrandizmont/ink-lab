@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
@@ -13,8 +12,10 @@ import '../theme/app_typography.dart';
 import '../theme/tokens.dart';
 import '../widgets/brand_label.dart';
 import '../widgets/color_swatch_tile.dart' show swatchColor;
+import 'chart_strip_renderer.dart';
 import 'image_painting.dart';
 import 'image_pdf.dart';
+import 'opaque_image_encoder.dart';
 import 'palette_card_renderer.dart' show shareFooterText;
 
 /// Everything the one-sheet chart says, already localised.
@@ -107,47 +108,69 @@ CompactChartSpec compactChartSpec(
       CompactPaper.a3 => (width: 4096, height: 2896),
     };
 
-/// Renders [spec] as one PDF, a page of the real paper size per sheet; one
-/// after the other so only one image is in memory at a time.
-Future<Uint8List> renderCompactChartPdf(CompactChartSpec spec) async {
+// On A4, the fractional outlines need a wider guard for identical coverage
+// at the seams. The full-page comparison also exercises uneven strip heights.
+@visibleForTesting
+int compactChartGuardRows(CompactPaper paper) =>
+    paper == CompactPaper.a4 ? 12 : chartStripGuardRows;
+
+/// Renders [spec] as one PDF, a page of the real paper size per sheet.
+Future<Uint8List> renderCompactChartPdf(
+  CompactChartSpec spec, {
+  bool Function()? wanted,
+}) async {
   final CompactPaper paper = spec.chart.paper;
+  final size = compactChartPixels(paper);
+  final List<Uint8List> pages = await renderChartPages(
+    pages: spec.chart.pages,
+    width: size.width,
+    height: size.height,
+    paint: (Canvas canvas, CompactPage page) =>
+        paintCompactChartPage(canvas, spec, page),
+    format: OpaqueFormat.pdfRgb,
+    wanted: wanted,
+    guardRows: compactChartGuardRows(paper),
+  );
   final ImagePdf pdf = ImagePdf(title: '${spec.title} · ${spec.subtitle}');
-  for (final CompactPage page in spec.chart.pages) {
-    await _withPage(
-      spec,
-      page,
-      (ui.Image image) =>
-          pdf.addPage(image, width: paper.width, height: paper.height),
+  for (final Uint8List page in pages) {
+    pdf.addCompressedPage(
+      width: paper.width,
+      height: paper.height,
+      columns: size.width,
+      rows: size.height,
+      data: page,
     );
   }
+  checkChartWanted(wanted);
   return pdf.build();
 }
 
-/// One page as a PNG, to look at it in tests.
+/// Full-raster reference for the compact painter in tests.
 @visibleForTesting
 Future<Uint8List> renderCompactChartPage(
   CompactChartSpec spec,
   CompactPage page,
-) => _withPage(spec, page, (ui.Image image) async {
-  final ByteData data = (await image.toByteData(
-    format: ui.ImageByteFormat.png,
-  ))!;
-  return Uint8List.sublistView(data);
-});
-
-Future<T> _withPage<T>(
-  CompactChartSpec spec,
-  CompactPage page,
-  Future<T> Function(ui.Image image) use,
 ) {
   final ({int width, int height}) size = compactChartPixels(spec.chart.paper);
-  return withPainted(
+  return renderPng(
     width: size.width,
     height: size.height,
-    paint: (Canvas canvas) =>
-        _Painter(canvas, spec, size.width / spec.chart.paper.width).paint(page),
-    use: use,
+    paint: (Canvas canvas) => paintCompactChartPage(canvas, spec, page),
   );
+}
+
+/// Paints one compact page at its paper's export resolution.
+void paintCompactChartPage(
+  Canvas canvas,
+  CompactChartSpec spec,
+  CompactPage page,
+) {
+  final CompactPaper paper = spec.chart.paper;
+  _Painter(
+    canvas,
+    spec,
+    compactChartPixels(paper).width / paper.width,
+  ).paint(page);
 }
 
 /// One entry of the legend where it goes, in millimetres. [mark] is `null`

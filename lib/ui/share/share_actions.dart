@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
 import '../../core/palette_card_layout.dart';
+import 'chart_strip_renderer.dart';
 import 'compact_chart_renderer.dart';
 import 'diary_entry_card_layout.dart';
 import 'diary_entry_renderer.dart';
@@ -31,8 +32,8 @@ Future<void> shareDiaryEntryCard(
 /// Renders every page of [spec] and opens the share sheet with all of them at
 /// once, so the user can print or save the whole chart.
 ///
-/// [wanted] is asked once the pages are ready: the person may have left the
-/// screen by then, and a sheet over another one would come out of nowhere.
+/// [wanted] is checked while rendering and just before sharing, so leaving
+/// the screen cancels preparation and suppresses the share sheet.
 /// [onReady] runs as the pages are handed to the sheet: the future itself only
 /// ends when the sheet closes. [origin] is asked then for the pressed button.
 Future<void> shareSwatchChart(
@@ -42,18 +43,24 @@ Future<void> shareSwatchChart(
   void Function()? onReady,
   Rect? Function()? origin,
 }) async {
-  final List<Uint8List> pages = await renderSwatchChart(spec);
-  if (wanted != null && !wanted()) return;
+  final List<Uint8List> pages;
+  try {
+    pages = await renderSwatchChart(spec, wanted: wanted);
+  } on ChartExportCancelled {
+    return;
+  }
   final String brand = _slug(spec.brand);
+  final List<ShareImage> images = <ShareImage>[
+    for (int i = 0; i < pages.length; i++)
+      ShareImage(
+        bytes: pages[i],
+        name: 'ink-lab-$brand-chart-${i + 1}-of-${pages.length}.png',
+      ),
+  ];
+  if (wanted != null && !wanted()) return;
   onReady?.call();
   await sink.shareImages(
-    <ShareImage>[
-      for (int i = 0; i < pages.length; i++)
-        ShareImage(
-          bytes: pages[i],
-          name: 'ink-lab-$brand-chart-${i + 1}-of-${pages.length}.png',
-        ),
-    ],
+    images,
     subject: '${spec.brand} · ${spec.title}',
     origin: origin?.call(),
   );
@@ -69,7 +76,12 @@ Future<void> shareCompactChart(
   void Function()? onReady,
   Rect? Function()? origin,
 }) async {
-  final Uint8List pdf = await renderCompactChartPdf(spec);
+  final Uint8List pdf;
+  try {
+    pdf = await renderCompactChartPdf(spec, wanted: wanted);
+  } on ChartExportCancelled {
+    return;
+  }
   if (wanted != null && !wanted()) return;
   onReady?.call();
   await sink.shareFile(

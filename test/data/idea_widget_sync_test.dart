@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/collection_selection.dart';
 import 'package:ink_lab/core/ideas_engine.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
@@ -17,7 +19,13 @@ MarkerRepository _markers() =>
     MarkerRepository(loadAsset: (String path) => File(path).readAsStringSync());
 
 /// A sync over in-memory stores that records what it writes.
-({IdeaWidgetSync sync, List<String> writes, AppSettingsRepository settings})
+({
+  IdeaWidgetSync sync,
+  List<String> writes,
+  AppSettingsRepository settings,
+  DriedMarkerRepository dried,
+  OwnColorRepository ownColors,
+})
 _rig({
   AppLanguage language = AppLanguage.english,
   bool? enabled,
@@ -33,16 +41,23 @@ _rig({
   final MarkerRepository markers = _markers();
   final StoredOwnColorRepository ownColors = StoredOwnColorRepository(store);
   markers.ownColors = OwnColorOverlay(settings: settings, colors: ownColors);
+  final StoredDriedMarkerRepository dried = StoredDriedMarkerRepository(store);
   final IdeaWidgetSync sync = IdeaWidgetSync(
     settings: settings,
     markers: markers,
-    dried: StoredDriedMarkerRepository(store),
+    dried: dried,
     writer: writer ?? (String json) async => writes.add(json),
     enabled: enabled,
     deviceLocales: () => device,
     debounce: Duration.zero,
   );
-  return (sync: sync, writes: writes, settings: settings);
+  return (
+    sync: sync,
+    writes: writes,
+    settings: settings,
+    dried: dried,
+    ownColors: ownColors,
+  );
 }
 
 Map<String, Object?> _decode(String json) =>
@@ -269,6 +284,183 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(_decode(rig.writes.last)['label'], 'Idea del día');
       await rig.sync.dispose();
+    });
+  });
+
+  group('only what the widget uses', () {
+    test('the first sync always writes', () async {
+      final rig = _rig();
+      await rig.sync.sync();
+      expect(rig.writes.length, 1);
+    });
+
+    test('ten favourite changes write nothing', () async {
+      final rig = _rig();
+      await rig.sync.sync();
+      for (int i = 0; i < 10; i++) {
+        await rig.settings.toggleFavorite('ohuhu_oahu:B0$i');
+      }
+      await rig.sync.sync();
+      expect(
+        rig.writes.length,
+        1,
+        reason: 'a favourite is not in the widget JSON',
+      );
+    });
+
+    test('a burst of favourite changes schedules no widget job', () async {
+      final rig = _rig();
+      rig.sync.start(observeLifecycle: false);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(rig.writes.length, 1, reason: 'the start-up write');
+
+      for (int i = 0; i < 10; i++) {
+        await rig.settings.toggleFavorite('ohuhu_oahu:B0$i');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(rig.writes.length, 1, reason: 'ten favourites');
+      await rig.sync.dispose();
+    });
+
+    test('the other settings outside the collection write nothing', () async {
+      final rig = _rig();
+      await rig.sync.sync();
+      await rig.settings.setThemeMode(AppThemeMode.dark);
+      await rig.settings.setRailExpanded(true);
+      await rig.settings.setNameDisplayMode(NameDisplayMode.both);
+      await rig.settings.setMatchSuggestUnowned(false);
+      await rig.settings.setOnboardingCompleted(true);
+      await rig.sync.sync();
+      expect(rig.writes.length, 1);
+    });
+
+    test('coming back to the front with the same collection writes nothing', () async {
+      final rig = _rig();
+      await rig.sync.sync();
+      rig.sync.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(rig.writes.length, 1);
+    });
+
+    test('a forced language ignores the device languages', () async {
+      final List<Locale> device = <Locale>[const Locale('en', 'US')];
+      final rig = _rig(device: device);
+      await rig.sync.sync();
+
+      device
+        ..clear()
+        ..add(const Locale('de', 'AT'));
+      await rig.sync.sync();
+
+      expect(rig.writes.length, 1, reason: 'the resolved language is en');
+    });
+
+    test('"system" language follows the device languages', () async {
+      final List<Locale> device = <Locale>[const Locale('en', 'US')];
+      final rig = _rig(language: AppLanguage.system, device: device);
+      await rig.sync.sync();
+      expect(_decode(rig.writes.single)['label'], 'Idea of the day');
+
+      device
+        ..clear()
+        ..add(const Locale('de', 'AT'));
+      await rig.sync.sync();
+
+      expect(rig.writes.length, 2);
+      expect(_decode(rig.writes.last)['label'], 'Idee des Tages');
+    });
+
+    test('every input the widget reads writes again', () async {
+      final rig = _rig();
+      await rig.sync.sync();
+      expect(rig.writes.length, 1);
+
+      // The collection: a marker the user owns.
+      await rig.settings.setOwnedMarkerCodes(<String>{'ohuhu_oahu:B08'});
+      await rig.sync.sync();
+      expect(rig.writes.length, 2, reason: 'the collection');
+
+      // The scope.
+      await rig.settings.setScope(BrandScope.mixedBrands);
+      await rig.sync.sync();
+      expect(rig.writes.length, 3, reason: 'the scope');
+
+      // The brand.
+      await rig.settings.setBrand(MarkerBrand.decoTime);
+      await rig.sync.sync();
+      expect(rig.writes.length, 4, reason: 'the brand');
+
+      // A dried-out marker.
+      await rig.dried.add('ohuhu_oahu:B08');
+      await rig.sync.sync();
+      expect(rig.writes.length, 5, reason: 'a dried-out marker');
+
+      // The colour the user stored for a marker.
+      await rig.ownColors.set('ohuhu_oahu:B08', 'ff0000');
+      await rig.sync.sync();
+      expect(rig.writes.length, 6, reason: 'an own colour');
+
+      // "Use my colours" switched off: the effective colours change.
+      await rig.settings.setUseOwnColors(false);
+      await rig.sync.sync();
+      expect(rig.writes.length, 7, reason: '"Use my colours"');
+
+      // The language.
+      await rig.settings.setLanguage(AppLanguage.spanish);
+      await rig.sync.sync();
+      expect(rig.writes.length, 8, reason: 'the language');
+
+      // Nothing changed since: no further write.
+      await rig.sync.sync();
+      expect(rig.writes.length, 8);
+    });
+
+    test('a write that failed is tried again', () async {
+      final List<String> writes = <String>[];
+      var fail = true;
+      final rig = _rig(
+        writer: (String json) async {
+          if (fail) throw StateError('no widget');
+          writes.add(json);
+        },
+      );
+      await rig.sync.sync();
+      expect(writes, isEmpty);
+      fail = false;
+      await rig.sync.sync();
+      expect(writes.length, 1);
+      // And the same inputs do not write a second time.
+      await rig.sync.sync();
+      expect(writes.length, 1);
+    });
+
+    test('what the worker picks is what the engine makes', () async {
+      final rig = _rig();
+      await rig.settings.setOwnedMarkerCodes(<String>{
+        'ohuhu_oahu:B08',
+        'ohuhu_oahu:B09',
+      });
+      await rig.sync.sync();
+
+      final List<MarkerColor> catalog = await _markers().loadCollectionCatalog(
+        brand: rig.settings.brand,
+        settings: rig.settings.settings,
+        scope: rig.settings.scope,
+      );
+      final List<MarkerColor> candidates = paletteCandidateColors(
+        colors: catalog,
+        scope: rig.settings.scope,
+        brand: rig.settings.brand,
+        activeSetIds: rig.settings.settings.effectiveSetIds(),
+        ownedMarkerCodes: rig.settings.settings.ownedMarkerCodes,
+        driedColorIds: rig.dried.ids,
+      );
+      expect(candidates, isNotEmpty);
+      expect(
+        rig.writes.single,
+        buildIdeaWidgetJson(l10n: l10n, candidates: candidates),
+      );
     });
   });
 

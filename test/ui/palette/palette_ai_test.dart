@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ink_lab/ai/ai.dart';
@@ -421,6 +422,22 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Combinations ('), findsOneWidget);
+    final markerIds = [
+      'ohuhu_oahu:B08',
+      for (final code in rowCodes(tester)) 'ohuhu_oahu:$code',
+    ];
+    await tapResultItem(tester, 'palette-diary');
+    expect(
+      tester
+          .widget<ArtworkEntryPage>(find.byType(ArtworkEntryPage))
+          .initialMarkerIds,
+      markerIds,
+    );
+    await closeSheet(tester);
+    expect(
+      find.byKey(const ValueKey<String>('palette-ai-badge')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an AI failure falls back to the local result with its message', (
@@ -538,7 +555,16 @@ void main() {
     expect(find.text('A darker, more saturated tone'), findsOneWidget);
     expect(find.textContaining('Highlight:'), findsNothing);
     // The old role-from-reason guess ("darker" means shadow) is not used.
-    expect(find.text('SHADOW'), findsNothing);
+    // The rows that complete the answer keep their own roles.
+    final Finder row = find.ancestor(
+      of: find.text('A darker, more saturated tone'),
+      matching: find.byType(PaletteSuggestionRow),
+    );
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('SHADOW')),
+      findsNothing,
+    );
   });
 
   testWidgets('long reasons wrap to three lines and expand on tap', (

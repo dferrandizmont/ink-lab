@@ -10,12 +10,14 @@ import 'package:ink_lab/app.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/core/palette_advisor.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/icons/ink_icons.dart';
 import 'package:ink_lab/ui/pages/palette/palette_draft.dart';
 import 'package:ink_lab/ui/pages/ideas/ideas_page.dart';
 import 'package:ink_lab/ui/pages/match/match_page.dart';
 import 'package:ink_lab/ui/pages/palette/palette_page.dart';
+import 'package:ink_lab/ui/pages/palette/palette_suggestion_row.dart';
 import 'package:ink_lab/ui/pages/settings/settings_page.dart';
 import 'package:ink_lab/ui/pages/swatches/swatch_detail_sheet.dart';
 import 'package:ink_lab/ui/pages/swatches/swatches_page.dart';
@@ -54,6 +56,151 @@ Finder navItem(String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('Match hands a mixed-brand base to Palette and honours refusal', (
+    tester,
+  ) async {
+    addTearDown(() {
+      paletteBaseDraft.value = null;
+      paletteBaseMode.value = null;
+    });
+    final scope = AppScope.inMemory(
+      markers: MarkerRepository(
+        loadAsset: (path) => File(path).readAsStringSync(),
+      ),
+      child: const InkLabApp(),
+    );
+    await scope.settings.setOwnedMarkerCodes({'decotime:01'});
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    tester.view.physicalSize = const Size(450, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    useEnglishDevice(tester);
+    await tester.pumpWidget(scope);
+    await tester.pumpAndSettle();
+    final marker = (await scope.markers.loadColors(MarkerBrand.decoTime))
+        .firstWhere((c) => c.newCode == '01');
+    final ohuhu = (await scope.markers.loadColors(MarkerBrand.ohuhuOahu))
+        .firstWhere((c) => c.newCode == 'B08');
+    await tester.tap(navItem('Match'));
+    await tester.pumpAndSettle();
+    final useAsBase = tester
+        .widget<MatchPage>(find.byType(MatchPage))
+        .onUseAsPaletteBase!;
+    paletteBaseMode.value = PaletteMode.blendingChain;
+    useAsBase(marker);
+    await tester.pumpAndSettle();
+    final base = find.byKey(const ValueKey('palette-base-value'));
+    expect(tester.widget<Text>(base).data, contains('DecoTime 01'));
+    expect(paletteBaseMode.value, isNull);
+    expect(scope.settings.brand, MarkerBrand.ohuhuOahu);
+    expect(scope.matchHistory.entries, isEmpty);
+
+    tester
+        .widgetList<PaletteSuggestionRow>(find.byType(PaletteSuggestionRow))
+        .first
+        .onToggleLock!();
+    await tester.pumpAndSettle();
+    await tester.tap(navItem('Match'));
+    await tester.pumpAndSettle();
+    useAsBase(ohuhu);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.paletteReplaceTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.settingsCancel));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(base).data, contains('DecoTime 01'));
+  });
+
+  for (final bool accept in [false, true]) {
+    testWidgets('Ideas palette handoff is ${accept ? 'accepted' : 'refused'} '
+        'with a lock on screen', (tester) async {
+      addTearDown(() => paletteDraft.value = null);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      useEnglishDevice(tester);
+      final scope = AppScope.inMemory(
+        markers: MarkerRepository(
+          loadAsset: (path) => File(path).readAsStringSync(),
+        ),
+        child: const InkLabApp(),
+      );
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      await tester.tap(navItem('Palette'));
+      await tester.pumpAndSettle();
+
+      final markers = await scope.markers.loadColors(MarkerBrand.ohuhuOahu);
+      final original = [
+        for (final code in ['B08', 'B09'])
+          markers.firstWhere((marker) => marker.newCode == code).colorId,
+      ];
+      paletteDraft.value = PaletteDraft(
+        suggestions: [
+          for (final id in original)
+            PaletteSuggestion(
+              color: markers.firstWhere((marker) => marker.colorId == id),
+              reason: '',
+            ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      List<PaletteSuggestionRow> rows() => tester
+          .widgetList<PaletteSuggestionRow>(find.byType(PaletteSuggestionRow))
+          .toList();
+      List<String> displayedIds() =>
+          rows().map((row) => row.suggestion.color.colorId).toList();
+      final Finder lock = find.byTooltip(l10n.paletteLockButton).first;
+      await tester.ensureVisible(lock);
+      await tester.tap(lock);
+      await tester.pumpAndSettle();
+      expect(rows().first.locked, isTrue);
+
+      await tester.tap(navItem('Ideas'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('ideas-search')),
+        'Three-marker blend',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('ideas-preset-three_marker_blend')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('ideas-apply-three_marker_blend')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.paletteReplaceTitle), findsOneWidget);
+      expect(displayedIds(), original);
+      final Finder premature = find.byKey(
+        const ValueKey<String>('ideas-palette-sent'),
+      );
+      expect(premature, findsNothing);
+      final Finder applied = find.text(
+        l10n.paletteIdeaApplied('Three-marker blend', 3),
+      );
+      expect(applied, findsNothing);
+
+      await tester.tap(
+        find.text(accept ? l10n.paletteReplaceButton : l10n.settingsCancel),
+      );
+      await tester.pumpAndSettle();
+      expect(premature, findsNothing);
+      if (accept) {
+        expect(displayedIds(), hasLength(3));
+        expect(rows().every((row) => !row.locked), isTrue);
+        expect(applied, findsOneWidget);
+        await tester.tap(find.text(l10n.paletteUndoButton));
+        await tester.pumpAndSettle();
+      } else {
+        expect(applied, findsNothing);
+        expect(find.text(l10n.paletteUndoButton), findsNothing);
+      }
+      expect(displayedIds(), original);
+      expect(rows().first.locked, isTrue);
+    });
+  }
+
   testWidgets('a phone shows the five labelled destinations in the G bar', (
     WidgetTester tester,
   ) async {
@@ -1280,5 +1427,63 @@ void main() {
       expect(railWidth(tester), unfolded);
       expect(find.byType(NavigationRail), findsNothing);
     });
+  });
+
+  testWidgets('InkLabApp rebuilds only for theme, language and onboarding', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    useEnglishDevice(tester);
+
+    final AppScope scope = AppScope.inMemory(
+      markers: MarkerRepository(
+        loadAsset: (String path) => File(path).readAsStringSync(),
+      ),
+      settingsState: AppSettingsState(onboardingCompleted: true),
+      child: const InkLabApp(),
+    );
+    await tester.pumpWidget(scope);
+    await tester.pumpAndSettle();
+
+    final MaterialApp before = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+
+    // Unrelated settings changes must not rebuild InkLabApp's MaterialApp.
+    await scope.settings.toggleFavorite('ohuhu_oahu:B08');
+    await scope.settings.setRailExpanded(true);
+    await scope.settings.setMatchSuggestUnowned(false);
+    await scope.settings.setPageTryEntryHidden(true);
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await scope.settings.setNameDisplayMode(NameDisplayMode.both);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)), same(before));
+
+    // Theme, language and onboarding DO rebuild InkLabApp.
+    await scope.settings.setThemeMode(AppThemeMode.dark);
+    await tester.pumpAndSettle();
+    final MaterialApp afterTheme = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+    expect(afterTheme, isNot(same(before)));
+    expect(afterTheme.themeMode, ThemeMode.dark);
+
+    await scope.settings.setLanguage(AppLanguage.spanish);
+    await tester.pumpAndSettle();
+    final MaterialApp afterLanguage = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+    expect(afterLanguage, isNot(same(afterTheme)));
+    expect(afterLanguage.locale, const Locale('es'));
+
+    await scope.settings.setOnboardingCompleted(false);
+    await tester.pumpAndSettle();
+    final MaterialApp afterOnboarding = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+    expect(afterOnboarding, isNot(same(afterLanguage)));
   });
 }

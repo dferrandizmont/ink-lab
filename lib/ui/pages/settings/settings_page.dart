@@ -33,7 +33,10 @@ import '../../../l10n/l10n.dart';
 /// collection settings, the favorites, the saved palettes and the AI
 /// settings all live in the local store.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.restoreFileOnOpen = false});
+
+  /// Starts restoring a backup file as soon as the page is up.
+  final bool restoreFileOnOpen;
 
   /// Key of the page body, handy for tests and for state restoration.
   static const Key pageKey = Key('settings-page');
@@ -201,7 +204,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         SettingsGroup(
                           title: context.l10n.settingsDataGroup,
                           children: <Widget>[
-                            BackupSection(scope: scope),
+                            BackupSection(
+                              scope: scope,
+                              restoreFileOnOpen: widget.restoreFileOnOpen,
+                            ),
                             SavedPalettesSection(
                               scope: scope,
                               state: state,

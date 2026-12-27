@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/brand_equivalents.dart';
 import '../../../core/collection_selection.dart';
 import '../../../core/marker_repository.dart';
@@ -13,8 +15,15 @@ import '../../../core/models.dart';
 final class BrandEquivalentsIndex {
   BrandEquivalentsIndex._(this._finder, this._byBrand);
 
+  @visibleForTesting
+  static void Function()? debugOnLoad;
+
   /// Reads the catalogue of every brand and prepares the finder.
   static Future<BrandEquivalentsIndex> load(MarkerRepository markers) async {
+    assert(() {
+      debugOnLoad?.call();
+      return true;
+    }());
     final List<List<MarkerColor>> lists = await Future.wait(
       <Future<List<MarkerColor>>>[
         for (final MarkerBrand brand in MarkerBrand.values)
@@ -47,24 +56,6 @@ final class BrandEquivalentsIndex {
       ))
         color.colorId,
   };
-
-  /// The markers of every brand the user owns and can use, in the order of
-  /// the brands: the ones in [driedIds] are left out. The user's own colours
-  /// are already in the hex of each marker.
-  List<MarkerColor> ownedUsable(
-    AppSettings settings, {
-    Set<String> driedIds = const <String>{},
-  }) => <MarkerColor>[
-    for (final MapEntry<MarkerBrand, List<MarkerColor>> entry
-        in _byBrand.entries)
-      ...ownedColors(
-        colors: entry.value,
-        brand: entry.key,
-        ownedSetIds: settings.ownedSetIds,
-        ownedMarkerCodes: settings.extraMarkerIds,
-        driedColorIds: driedIds,
-      ),
-  ];
 
   /// The ids of the brands the user owns at least one marker of.
   Set<String> ownedBrandIds(AppSettings settings) => <String>{

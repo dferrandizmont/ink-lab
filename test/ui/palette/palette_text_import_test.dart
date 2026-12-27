@@ -8,6 +8,7 @@ import 'package:ink_lab/core/palette_text.dart';
 import 'package:ink_lab/core/review_policy.dart';
 import 'package:ink_lab/core/value_view.dart';
 import 'package:ink_lab/data/data.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/palette/palette_easel_page.dart';
 import 'package:ink_lab/ui/pages/palette/saved_palettes_sheet.dart';
 import 'package:ink_lab/ui/widgets/ink_chip.dart';
@@ -72,7 +73,7 @@ class _FakeStore implements StoreReviewer {
 }
 
 void main() {
-  for (final String text in ['120', '120, 120', '120, UNKNOWN999']) {
+  for (final String text in ['120', '120, 120', '120, UNKNOWN999', '120, 0']) {
     testWidgets(
       'a single recognised code is rejected without replacing the palette: $text',
       (tester) async {
@@ -127,6 +128,54 @@ void main() {
     },
   );
 
+  testWidgets('a legacy blender base is replaced only in the working palette', (
+    tester,
+  ) async {
+    final scope = await pumpPalette(
+      tester,
+      setup: (scope) async {
+        await scope.savedPalettes.save(
+          SavedPalette(
+            id: 'legacy',
+            name: 'Legacy',
+            baseCode: '0',
+            baseName: 'Blender',
+            mode: PaletteMode.customPalette,
+            paletteSize: 3,
+            createdAtEpochMs: 0,
+            colorCodes: ['B08', 'R16'],
+          ),
+        );
+        await scope.savedPalettes.save(
+          SavedPalette(
+            id: 'insufficient',
+            name: 'Insufficient',
+            baseCode: '0',
+            baseName: 'Blender',
+            mode: PaletteMode.customPalette,
+            paletteSize: 3,
+            createdAtEpochMs: 0,
+            colorCodes: ['B08'],
+          ),
+        );
+        await scope.dried.add('ohuhu_oahu:R16');
+      },
+    );
+    await openSavedPalettesSheet(tester);
+    await tester.tap(_key('palette-load-legacy'));
+    await tester.pumpAndSettle();
+    expect(_stripCodes(tester), ['B08', 'R16']);
+    expect(
+      scope.savedPalettes.all.firstWhere((p) => p.id == 'legacy').baseCode,
+      '0',
+    );
+    await openSavedPalettesSheet(tester);
+    await tester.tap(_key('palette-load-insufficient'));
+    await tester.pumpAndSettle();
+    expect(_stripCodes(tester), ['B08', 'R16']);
+    expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+  });
+
   testWidgets(
     'v2 imports shared codes from different brands without losing a colour',
     (tester) async {
@@ -143,6 +192,13 @@ void main() {
         'inklab:palette:v2:ohuhu_oahu:120,decotime:120,ohuhu_oahu:B08',
       );
       expect(_stripCodes(tester), ['Ohuhu 120', 'DecoTime 120', 'Ohuhu B08']);
+      await tapResultItem(tester, 'palette-diary');
+      expect(
+        tester
+            .widget<ArtworkEntryPage>(find.byType(ArtworkEntryPage))
+            .initialMarkerIds,
+        ['ohuhu_oahu:120', 'decotime:120', 'ohuhu_oahu:B08'],
+      );
     },
   );
   testWidgets(
@@ -469,8 +525,91 @@ void main() {
       expect(find.text(l10n.paletteSubtitleCustom(3)), findsOneWidget);
       expect(find.text(l10n.paletteResultTitle(3)), findsOneWidget);
       // It is a custom palette: the page says so and can save it.
-      expect(find.text(l10n.paletteCustomModeHint), findsOneWidget);
+      expect(
+        find.text(l10n.modeLabel(PaletteMode.customPalette)),
+        findsOneWidget,
+      );
       expect(_key('palette-save'), findsOneWidget);
+    });
+
+    testWidgets('a blender is skipped before choosing the imported base', (
+      tester,
+    ) async {
+      await pumpPalette(tester);
+      await _openImport(tester);
+      await _importText(tester, 'inklab:palette:v1:ohuhu_oahu:0,R16,B08');
+      expect(_stripCodes(tester), ['R16', 'B08']);
+      expect(find.textContaining(l10n.paletteImportDone(2)), findsOneWidget);
+      expect(
+        find.textContaining(l10n.paletteImportUnknown('0')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Clear leaves Custom and Undo restores its full result', (
+      tester,
+    ) async {
+      await pumpPalette(tester);
+      await _openImport(tester);
+      await _importText(tester, 'B08,R16,Y02');
+      final before = _stripCodes(tester);
+      await tapResultItem(tester, 'palette-clear');
+      expect(find.text(l10n.modeRecommended), findsOneWidget);
+      expect(_key('palette-base-field'), findsOneWidget);
+      expect(_key('palette-generate'), findsOneWidget);
+      expect(find.byType(PaletteStrip), findsNothing);
+      await tester.tap(find.text(l10n.paletteUndoButton));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.modeLabel(PaletteMode.customPalette)),
+        findsOneWidget,
+      );
+      expect(_stripCodes(tester), before);
+    });
+
+    testWidgets('refusing Scenes keeps the Custom result and its lock', (
+      tester,
+    ) async {
+      await pumpPalette(tester);
+      await _openImport(tester);
+      await _importText(tester, 'B08,R16,Y02');
+      final before = _stripCodes(tester);
+      await toggleRowLock(tester, 'R16');
+      await choosePaletteType(tester, 'palette-scenario-toggle');
+      expect(find.text(l10n.paletteReplaceTitle), findsOneWidget);
+      await closeSheet(tester);
+      expect(_stripCodes(tester), before);
+      expect(find.byTooltip(l10n.paletteUnlockButton), findsOneWidget);
+      expect(_key('palette-scene-field'), findsNothing);
+    });
+
+    testWidgets('Scenes replaces Custom and its type sheet has no check', (
+      tester,
+    ) async {
+      await pumpPalette(tester);
+      await _openImport(tester);
+      await _importText(tester, 'B08,R16,Y02');
+      final before = _stripCodes(tester);
+      await openPaletteTypeSheet(tester);
+      expect(_key('palette-mode-customPalette'), findsNothing);
+      final selected = tester.widgetList<Semantics>(
+        find.descendant(
+          of: _key('palette-type-sheet'),
+          matching: find.byType(Semantics),
+        ),
+      );
+      expect(
+        selected.any((semantics) => semantics.properties.selected == true),
+        isFalse,
+      );
+      await closeSheet(tester);
+      await choosePaletteType(tester, 'palette-scenario-toggle');
+      expect(_key('palette-scene-field'), findsOneWidget);
+      expect(_stripCodes(tester), isNot(before));
+      await openPaletteTypeSheet(tester);
+      await tester.tap(_key('palette-mode-recommended'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.modeRecommended), findsOneWidget);
     });
 
     testWidgets('loads a plain list of codes for the current brand', (
@@ -646,7 +785,11 @@ void main() {
       await _openImport(tester);
       await _importText(tester, 'inklab:palette:v1:copic:E08,E09,0');
 
-      expect(_stripCodes(tester), <String>['E08', 'E09', '0']);
+      expect(_stripCodes(tester), <String>['E08', 'E09']);
+      expect(
+        find.textContaining(l10n.paletteImportUnknown('0')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the Load button waits for some text', (

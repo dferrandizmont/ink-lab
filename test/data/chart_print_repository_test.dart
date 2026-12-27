@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,61 @@ ChartManifest _print(String id, String setId, int at, {int markers = 3}) =>
     );
 
 void main() {
+  test('overlapping adds, prune and load run in order', () async {
+    final store = InMemoryKeyValueStore();
+    final repository = StoredChartPrintRepository(store);
+    await Future.wait([
+      repository.add(_print('aaaaaaaaaaaa', otherSetId, 1)),
+      repository.add(_print('bbbbbbbbbbbb', fixtureSetId, 2)),
+      repository.prune({fixtureSetId}),
+      repository.add(_print('cccccccccccc', fixtureSetId, 3)),
+      repository.load(),
+    ]);
+    const expected = ['cccccccccccc', 'bbbbbbbbbbbb'];
+    expect(repository.manifests.map((m) => m.id), expected);
+    final reopened = StoredChartPrintRepository(store);
+    await reopened.load();
+    expect(reopened.manifests.map((m) => m.id), expected);
+  });
+
+  test(
+    'a failed add preserves the previous state and lets the next add run',
+    () async {
+      final store = _GatedStore();
+      final repository = StoredChartPrintRepository(store);
+      await repository.add(_print('aaaaaaaaaaaa', fixtureSetId, 1));
+      final gate = store.nextWrite = Completer<void>();
+      final failed = expectLater(
+        repository.add(_print('bbbbbbbbbbbb', fixtureSetId, 2)),
+        throwsStateError,
+      );
+      await pumpEventQueue();
+      final next = repository.add(_print('cccccccccccc', fixtureSetId, 3));
+      expect(repository.manifests.single.id, 'aaaaaaaaaaaa');
+      gate.completeError(StateError('write failed'));
+      await Future.wait([failed, next]);
+      expect(repository.manifests.map((m) => m.id), [
+        'cccccccccccc',
+        'aaaaaaaaaaaa',
+      ]);
+      final reopened = StoredChartPrintRepository(store);
+      await reopened.load();
+      expect(reopened.manifests, repository.manifests);
+    },
+  );
+
+  test('new ids skip an add that has not finished writing', () async {
+    final repository = StoredChartPrintRepository(
+      InMemoryKeyValueStore(),
+      random: _RepeatingRandom(),
+    );
+    final first = repository.newId();
+    final pending = repository.add(_print(first, fixtureSetId, 1));
+    final next = repository.newId();
+    await pending;
+    expect(next, isNot(first));
+  });
+
   test('what is added is there after a restart, newest first', () async {
     final InMemoryKeyValueStore store = InMemoryKeyValueStore();
     final StoredChartPrintRepository a = StoredChartPrintRepository(store);
@@ -132,3 +188,35 @@ String _json(ChartManifest m) {
 
 String _pages(ChartManifest m) =>
     '[${m.pages.map((List<ChartBoxRef> p) => '[${p.map((ChartBoxRef b) => '["${b.code}","${b.uid}"]').join(',')}]').join(',')}]';
+
+class _RepeatingRandom implements math.Random {
+  int _digits = 0;
+
+  @override
+  int nextInt(int max) => _digits++ < 24 ? 0 : 1;
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+
+  @override
+  double nextDouble() => throw UnimplementedError();
+}
+
+class _GatedStore implements KeyValueStore {
+  final _memory = InMemoryKeyValueStore();
+  Completer<void>? nextWrite;
+
+  @override
+  Future<String?> getString(String key) => _memory.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    final gate = nextWrite;
+    nextWrite = null;
+    if (gate != null) await gate.future;
+    await _memory.setString(key, value);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

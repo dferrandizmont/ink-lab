@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'model/marker_color.dart';
 
 // The "colour map" of a collection: every marker placed by hue and lightness
@@ -118,13 +119,15 @@ final class WheelDot {
 final class CollectionWheel {
   CollectionWheel._(this.coloured, this.greys, this._cells);
 
-  /// Places [markers]; those with an unreadable hex are left out.
+  /// Places [markers]; those with an unreadable hex and the colourless blender
+  /// are left out.
   factory CollectionWheel.of(Iterable<MarkerColor> markers) {
     final List<WheelDot> coloured = <WheelDot>[];
     final List<WheelDot> greys = <WheelDot>[];
     final Map<(HueFamily, LightnessBand), int> cells =
         <(HueFamily, LightnessBand), int>{};
     for (final MarkerColor marker in markers) {
+      if (isColourlessBlender(marker)) continue;
       final WheelDot? dot = WheelDot.of(marker);
       if (dot == null) continue;
       if (dot.isGrey) {

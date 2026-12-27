@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'blending_chain.dart' show BlendingNode;
 import 'color_utils.dart';
+import 'colourless_blender.dart';
 import 'model/marker_color.dart';
 import 'model/scene.dart';
 import 'natural_sort.dart';
+import 'palette_generator.dart';
 
 // "What should I buy next?": ranks the markers a user does not have by how
 // much each would improve what they can draw.
@@ -70,6 +73,7 @@ final class PurchaseSuggestion {
     required this.totalGain,
     required this.gap,
     required this.topScenes,
+    this.creditedScenes = const [],
   });
 
   /// The marker.
@@ -88,6 +92,20 @@ final class PurchaseSuggestion {
 
   /// The scenes it helps most, most first (up to [PurchaseAdvisor.maxTopScenes]).
   final List<Scene> topScenes;
+
+  /// All theoretically improved scenes, in descending gain order.
+  final List<Scene> creditedScenes;
+}
+
+/// The separate simulation used for the purchase wording.
+final class VerifiedPurchaseSuggestion {
+  const VerifiedPurchaseSuggestion(this.ranked, this.sceneCount, this.examples);
+
+  final PurchaseSuggestion ranked;
+  final int sceneCount;
+  final List<Scene> examples;
+
+  MarkerColor get color => ranked.color;
 }
 
 /// The knobs of the ranking, for tests and tuning.
@@ -208,6 +226,9 @@ List<PurchaseSuggestion> suggestPurchases({
           for (final int s in improved.take(PurchaseAdvisor.maxTopScenes))
             scenes[s],
         ],
+        creditedScenes: List<Scene>.unmodifiable(
+          improved.map((i) => scenes[i]),
+        ),
       ),
     );
   }
@@ -233,6 +254,60 @@ List<PurchaseSuggestion> suggestPurchases({
     if (!twin) picked.add(s);
   }
   return List<PurchaseSuggestion>.unmodifiable(picked);
+}
+
+/// Ranks purchases and checks the credited scenes of the final ten only.
+List<VerifiedPurchaseSuggestion> suggestVerifiedPurchases({
+  required List<MarkerColor> range,
+  required List<MarkerColor> owned,
+  required List<Scene> scenes,
+}) {
+  final ranked = suggestPurchases(range: range, owned: owned, scenes: scenes);
+  final usable = owned.where((c) => _Lab.of(c) != null).toList();
+  // Match Palette's stable natural sort, including ties on leading zeroes.
+  final inputOrder = {
+    for (final (i, c) in [...usable, ...range].indexed) c.colorId: i,
+  };
+  int compare(MarkerColor a, MarkerColor b) {
+    final byCode = naturalCodeComparator(a.newCode, b.newCode);
+    return byCode != 0
+        ? byCode
+        : inputOrder[a.colorId]!.compareTo(inputOrder[b.colorId]!);
+  }
+
+  return List.unmodifiable([
+    for (final suggestion in ranked)
+      _verifyPurchase(suggestion, usable, compare),
+  ]);
+}
+
+VerifiedPurchaseSuggestion _verifyPurchase(
+  PurchaseSuggestion suggestion,
+  List<MarkerColor> owned,
+  Comparator<MarkerColor> compare,
+) {
+  final colors = [...owned, suggestion.color]..sort(compare);
+  final id = suggestion.color.colorId;
+  var count = 0;
+  final examples = <Scene>[];
+  for (final scene in suggestion.creditedScenes) {
+    final base = findScenarioDefaultBase(colors, scene)!;
+    if (base.colorId == id ||
+        buildScenarioPalette(
+          base,
+          colors,
+          scene,
+          size: 4,
+        ).any((s) => s.color.colorId == id)) {
+      count++;
+      if (examples.length < 2) examples.add(scene);
+    }
+  }
+  return VerifiedPurchaseSuggestion(
+    suggestion,
+    count,
+    List.unmodifiable(examples),
+  );
 }
 
 /// Compares to a tenth of a ΔE (or 1/[scale]); rounding noise never decides.
@@ -268,6 +343,8 @@ final class _Lab {
   final double l, a, b;
 
   static _Lab? of(MarkerColor color) {
+    // The blender is neither a colour to buy nor one the user has.
+    if (isColourlessBlender(color)) return null;
     try {
       final LabColor lab = hexToLab(color.hex);
       return _Lab(color, lab.l, lab.a, lab.b);
@@ -314,29 +391,91 @@ final class NearDuplicate {
 /// [candidate], closest first; ties by natural code order.
 ///
 /// Meant for a marker the user does NOT own, before they buy it. [candidate]
-/// itself is never in the answer, and neither is a marker whose hex cannot
-/// be read. The caller leaves out the markers that cannot be used (dried
+/// itself is never in the answer, and neither is the colourless blender or a
+/// marker whose hex cannot be read; the blender has no duplicates. The caller leaves out the markers that cannot be used (dried
 /// out): a dried marker does not make a new one redundant.
 List<NearDuplicate> findNearDuplicates(
   MarkerColor candidate,
   Iterable<MarkerColor> owned, {
   double threshold = DuplicateRules.threshold,
 }) {
+  return _findNearDuplicates(
+    candidate,
+    _duplicateColors(
+      owned.where((color) => color.colorId != candidate.colorId),
+    ),
+    threshold,
+  );
+}
+
+/// Prepares the usable owned colours for repeated wishlist lookups.
+final class NearDuplicateIndex {
+  NearDuplicateIndex(Iterable<MarkerColor> owned)
+    : _owned = _duplicateColors(owned).toList();
+
+  NearDuplicateIndex.prepared(Iterable<BlendingNode> owned)
+    : _owned = <_DuplicateColor>[
+        for (final BlendingNode node in owned)
+          if (!isColourlessBlender(node.color))
+            (color: node.color, lab: node.lab),
+      ];
+
+  final List<_DuplicateColor> _owned;
+
+  List<NearDuplicate> find(MarkerColor candidate) => _owned.isEmpty
+      ? const <NearDuplicate>[]
+      : _findNearDuplicates(candidate, _owned, DuplicateRules.threshold);
+
+  List<NearDuplicate> findPrepared(BlendingNode candidate) {
+    if (isColourlessBlender(candidate.color)) return const <NearDuplicate>[];
+    return _compareNearDuplicates(
+      candidate.color,
+      candidate.lab,
+      _owned,
+      DuplicateRules.threshold,
+    );
+  }
+}
+
+typedef _DuplicateColor = ({MarkerColor color, OklabColor lab});
+
+Iterable<_DuplicateColor> _duplicateColors(Iterable<MarkerColor> colors) sync* {
+  for (final MarkerColor color in colors) {
+    if (isColourlessBlender(color)) continue;
+    try {
+      yield (color: color, lab: hexToOklab(color.hex));
+    } on FormatException {
+      // A malformed entry is simply not compared.
+    }
+  }
+}
+
+List<NearDuplicate> _findNearDuplicates(
+  MarkerColor candidate,
+  Iterable<_DuplicateColor> owned,
+  double threshold,
+) {
+  if (isColourlessBlender(candidate)) return const <NearDuplicate>[];
   final OklabColor origin;
   try {
     origin = hexToOklab(candidate.hex);
   } on FormatException {
     return const <NearDuplicate>[];
   }
+  return _compareNearDuplicates(candidate, origin, owned, threshold);
+}
+
+List<NearDuplicate> _compareNearDuplicates(
+  MarkerColor candidate,
+  OklabColor origin,
+  Iterable<_DuplicateColor> owned,
+  double threshold,
+) {
   final List<NearDuplicate> found = <NearDuplicate>[];
-  for (final MarkerColor other in owned) {
-    if (other.colorId == candidate.colorId) continue;
-    try {
-      final double d = deltaEOklab(origin, hexToOklab(other.hex));
-      if (d < threshold) found.add(NearDuplicate(color: other, deltaE: d));
-    } on FormatException {
-      // A malformed entry is simply not compared.
-    }
+  for (final _DuplicateColor other in owned) {
+    if (other.color.colorId == candidate.colorId) continue;
+    final double d = deltaEOklab(origin, other.lab);
+    if (d < threshold) found.add(NearDuplicate(color: other.color, deltaE: d));
   }
   found.sort((NearDuplicate a, NearDuplicate b) {
     final int byDistance = _compareRounded(a.deltaE, b.deltaE, scale: 10000);

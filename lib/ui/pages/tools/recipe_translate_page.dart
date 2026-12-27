@@ -39,6 +39,8 @@ String recipeTranslationText(
     for (final RecipeLine line in lines)
       if (line.unknown)
         '${line.code} → ${l10n.toolsTranslateUnknown(brandLabel(l10n, source))}'
+      else if (line.blender)
+        '${line.code} → ${l10n.customBlenderLabel}'
       else
         <String>[
           '${line.code} →',
@@ -318,10 +320,12 @@ class _LineCard extends StatelessWidget {
                         style: AppTypography.code.copyWith(color: ink.fg),
                       ),
                       Text(
-                        marker?.newName ??
-                            l10n.toolsTranslateUnknown(
-                              brandLabel(l10n, source),
-                            ),
+                        line.blender
+                            ? l10n.customBlenderLabel
+                            : marker?.newName ??
+                                  l10n.toolsTranslateUnknown(
+                                    brandLabel(l10n, source),
+                                  ),
                         style: AppTypography.secondary.copyWith(color: ink.fg2),
                       ),
                     ],
@@ -329,7 +333,7 @@ class _LineCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (!line.unknown) ...<Widget>[
+            if (!line.unknown && !line.blender) ...<Widget>[
               const SizedBox(height: InkSpacing.block),
               _caps(context, l10n.toolsTranslateMine),
               const SizedBox(height: InkSpacing.group),

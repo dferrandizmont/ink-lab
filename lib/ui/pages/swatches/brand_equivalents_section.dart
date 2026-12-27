@@ -49,6 +49,8 @@ class BrandEquivalentsSection extends StatefulWidget {
     this.ownedBrands,
     this.catalogChanges,
     this.catalogRevision,
+    this.collectionSignature,
+    this.driedRevision,
   });
 
   /// The marker the section is about.
@@ -72,25 +74,29 @@ class BrandEquivalentsSection extends StatefulWidget {
   /// The catalogue revision now (`MarkerRepository.catalogRevision`).
   final int Function()? catalogRevision;
 
+  /// Changes when the owned or usable markers used by the section change.
+  final Object? collectionSignature;
+
+  /// Changes when a marker runs dry or becomes usable again.
+  final int? driedRevision;
+
   @override
   State<BrandEquivalentsSection> createState() =>
       _BrandEquivalentsSectionState();
 }
 
-class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
+class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection>
+    with AutomaticKeepAliveClientMixin {
+  bool _expanded = false;
   bool _onlyMine = false;
-  late Future<_Loaded> _future;
+  Future<_Loaded?>? _future;
 
   /// The catalogue revision [_future] was started at.
   int? _revision;
   StreamSubscription<void>? _catalogWatch;
 
   @override
-  void initState() {
-    super.initState();
-    _measure();
-    _watchCatalog();
-  }
+  bool get wantKeepAlive => _expanded;
 
   /// Starts measuring, and remembers the catalogue revision it starts from.
   void _measure() {
@@ -108,9 +114,24 @@ class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
     unawaited(_catalogWatch?.cancel());
     _catalogWatch = widget.catalogChanges?.listen((_) {
       final int? revision = widget.catalogRevision?.call();
-      if (!mounted || revision == _revision) return;
+      if (!mounted || !_expanded || revision == _revision) return;
       setState(_measure);
     });
+  }
+
+  void _toggleExpanded() {
+    setState(() {
+      _expanded = !_expanded;
+      if (_expanded) {
+        _measure();
+        _watchCatalog();
+      } else {
+        unawaited(_catalogWatch?.cancel());
+        _catalogWatch = null;
+        _future = null;
+      }
+    });
+    updateKeepAlive();
   }
 
   /// The brands whose group is open.
@@ -119,38 +140,50 @@ class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
   /// Whether the list of all brands is open.
   bool _allOpen = false;
 
-  Future<_Loaded> _load() async {
-    final Future<Set<String>> owned =
-        widget.ownedBrands?.call() ?? Future<Set<String>>.value(<String>{});
-    final List<BrandEquivalentGroup> groups = await widget.loader(
-      widget.marker,
-      onlyMine: _onlyMine,
-    );
-    Set<String> ownedIds;
+  Future<Set<String>> _loadOwnedBrands() async {
     try {
-      ownedIds = await owned;
+      return await widget.ownedBrands?.call() ?? <String>{};
     } catch (_) {
-      ownedIds = <String>{};
+      return <String>{};
     }
-    return _Loaded(groups, ownedIds);
+  }
+
+  Future<_Loaded?> _load() async {
+    final Future<Set<String>> owned = _loadOwnedBrands();
+    try {
+      final List<BrandEquivalentGroup> groups = await widget.loader(
+        widget.marker,
+        onlyMine: _onlyMine,
+      );
+      return _Loaded(groups, await owned);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
   void didUpdateWidget(BrandEquivalentsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.catalogChanges, widget.catalogChanges)) {
-      // Another source: what was measured may belong to the old one.
-      _watchCatalog();
-      _measure();
-    }
-    // Another marker, or the same one with another colour (its own colour was
-    // set or dropped): measure again. Anything else keeps the answer.
-    if (oldWidget.marker.colorId != widget.marker.colorId ||
-        oldWidget.marker.hex != widget.marker.hex) {
-      _measure();
+    final bool markerChanged =
+        oldWidget.marker.colorId != widget.marker.colorId ||
+        oldWidget.marker.hex != widget.marker.hex;
+    if (markerChanged) {
       // The groups of the old marker are closed: the new ones start closed.
       _open.clear();
       _allOpen = false;
+    }
+    if (!_expanded) return;
+    final bool sourceChanged = !identical(
+      oldWidget.catalogChanges,
+      widget.catalogChanges,
+    );
+    if (sourceChanged) _watchCatalog();
+    if (markerChanged ||
+        sourceChanged ||
+        _revision != widget.catalogRevision?.call() ||
+        oldWidget.collectionSignature != widget.collectionSignature ||
+        (_onlyMine && oldWidget.driedRevision != widget.driedRevision)) {
+      _measure();
     }
   }
 
@@ -169,49 +202,47 @@ class _BrandEquivalentsSectionState extends State<BrandEquivalentsSection> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    return InkDisclosure(
+      headerKey: const ValueKey<String>('swatch-equivalents-disclosure'),
+      title: context.l10n.swatchesOtherBrandsTitle,
+      expanded: _expanded,
+      onToggle: _toggleExpanded,
+      padding: EdgeInsets.zero,
+      child: _expanded ? _buildContent(context) : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     return Column(
       key: const ValueKey<String>('swatch-brand-equivalents'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // The switch shares the line of the heading while both fit; in a
-        // long translation it drops below it, and the heading never wraps.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: InkSpacing.group,
-          runSpacing: InkSpacing.s8,
-          children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text(
-                context.l10n.swatchesOtherBrandsTitle,
-                style: AppTypography.section.copyWith(color: ink.fg),
-              ),
-            ),
-            InkChip(
-              key: const ValueKey<String>('swatch-equivalents-only-mine'),
-              label: context.l10n.swatchesOtherBrandsOnlyMine,
-              selected: _onlyMine,
-              onSelected: _setOnlyMine,
-            ),
-          ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: InkChip(
+            key: const ValueKey<String>('swatch-equivalents-only-mine'),
+            label: context.l10n.swatchesOtherBrandsOnlyMine,
+            selected: _onlyMine,
+            onSelected: _setOnlyMine,
+          ),
         ),
         const SizedBox(height: InkSpacing.block),
-        FutureBuilder<_Loaded>(
+        FutureBuilder<_Loaded?>(
           future: _future,
-          builder: (BuildContext context, AsyncSnapshot<_Loaded> snapshot) {
-            if (snapshot.hasError) {
+          builder: (BuildContext context, AsyncSnapshot<_Loaded?> snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SkeletonBlock(height: InkGeometry.skeletonList);
+            }
+            final _Loaded? loaded = snapshot.data;
+            if (loaded == null) {
               return _note(
                 context,
                 ink,
                 'swatch-equivalents-failed',
                 context.l10n.swatchesOtherBrandsFailed,
               );
-            }
-            final _Loaded? loaded = snapshot.data;
-            if (loaded == null) {
-              return const SkeletonBlock(height: InkGeometry.skeletonList);
             }
             final List<BrandEquivalentGroup> groups = <BrandEquivalentGroup>[
               for (final BrandEquivalentGroup g in loaded.groups)

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/blending_chain.dart' show isColourlessBlender;
 import 'package:ink_lab/core/collection_wheel.dart';
 import 'package:ink_lab/core/models.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/tools/collection_snapshot.dart';
 import 'package:ink_lab/ui/pages/tools/colour_map_page.dart';
 import 'package:ink_lab/ui/pages/tools/colour_map_painter.dart';
@@ -130,6 +132,82 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('ColourMapPage', () {
+    testWidgets('a blender stays in inventory without making map coverage', (
+      tester,
+    ) async {
+      const String blender = 'ohuhu_oahu:0';
+      final AppScope scope = await pumpTools(
+        tester,
+        const ColourMapPage(),
+        settingsState: AppSettingsState(
+          onboardingCompleted: true,
+          settings: AppSettings(extraMarkerIds: const {blender}),
+        ),
+      );
+      final CollectionSnapshot snapshot = await snapshotOf(tester, scope);
+      expect(snapshot.ownedIds, {blender});
+      expect(snapshot.ownedCounts, {MarkerBrand.ohuhuOahu: 1});
+      expect(snapshot.usablePigments, isEmpty);
+      expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+      expect(find.text(l10n.allMarkersDried), findsNothing);
+      expect(key('colour-map-chart'), findsNothing);
+
+      await scope.dried.add(blender);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+      expect(find.text(l10n.allMarkersDried), findsNothing);
+    });
+
+    testWidgets('a usable blender does not hide that every colour is dried', (
+      tester,
+    ) async {
+      const String blender = 'ohuhu_oahu:0';
+      final AppScope scope = await pumpTools(
+        tester,
+        const ColourMapPage(),
+        settingsState: AppSettingsState(
+          onboardingCompleted: true,
+          settings: AppSettings(ownedSetIds: const {'classic_40'}),
+        ),
+      );
+      final CollectionSnapshot snapshot = await snapshotOf(tester, scope);
+      for (final MarkerColor c in snapshot.owned) {
+        if (!isColourlessBlender(c)) await scope.dried.add(c.colorId);
+      }
+      expect(scope.dried.contains(blender), isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.allMarkersDried), findsOneWidget);
+      expect(find.text(l10n.errNoAvailableColors), findsNothing);
+    });
+
+    testWidgets('whole-range dots exclude a blender with a colour override', (
+      tester,
+    ) async {
+      const String blender = 'ohuhu_oahu:0';
+      final scope = await pumpTools(
+        tester,
+        const ColourMapPage(),
+        // An older own-colour override can make a bundled blender chromatic.
+        setup: (AppScope scope) => scope.ownColors.set(blender, 'cc2222'),
+      );
+      final snapshot = await snapshotOf(tester, scope);
+      expect(
+        snapshot
+            .rangeOf(MarkerBrand.ohuhuOahu)
+            .singleWhere((c) => c.colorId == blender)
+            .hex,
+        'cc2222',
+      );
+      await tester.tap(key('colour-map-range-switch'));
+      await tester.pumpAndSettle();
+      final ColourMapPainter painter = mapPainter(tester);
+      expect(painter.range, isNotEmpty);
+      expect(
+        painter.range.map((dot) => dot.color.colorId),
+        isNot(contains(blender)),
+      );
+    });
+
     testWidgets('lists every hue band with the counts of the collection', (
       WidgetTester tester,
     ) async {
@@ -158,7 +236,11 @@ void main() {
         shown += wheel.familyCount(family);
       }
       expect(shown, wheel.coloured.length);
-      expect(shown + wheel.greys.length, snapshot.usable.length);
+      // The colourless blender is owned and has no dot.
+      expect(
+        shown + wheel.greys.length,
+        snapshot.usable.where((c) => !isColourlessBlender(c)).length,
+      );
       expect(
         find.descendant(
           of: key('colour-map-family-greys'),
@@ -509,7 +591,7 @@ void main() {
       final CollectionSnapshot snapshot = await snapshotOf(tester, scope);
       final CollectionWheel wheel = CollectionWheel.of(snapshot.usable);
       final String summary = l10n.toolsMapSummary(
-        l10n.collectionMarkers(snapshot.usable.length),
+        l10n.collectionMarkers(wheel.coloured.length + wheel.greys.length),
         wheel.emptyCells,
         CollectionWheel.cellCount,
       );

@@ -1,5 +1,6 @@
 import '../../../app_scope.dart';
 import '../../../core/collection_selection.dart';
+import '../../../core/colourless_blender.dart';
 import '../../../core/models.dart';
 
 /// The user's whole collection across every brand, read once for a tools page.
@@ -71,7 +72,7 @@ final class CollectionSnapshot {
   /// Every brand's colours.
   final Map<MarkerBrand, List<MarkerColor>> catalogues;
 
-  /// Every marker the user owns, in every brand (dried-out ones included).
+  /// Every owned marker in the loaded scope, including tools and dried markers.
   final List<MarkerColor> owned;
 
   /// The `brandId:CODE` ids of the owned markers that ran dry.
@@ -80,11 +81,16 @@ final class CollectionSnapshot {
   /// The brand chosen in Settings.
   final MarkerBrand activeBrand;
 
-  /// The owned markers that still have ink: what Match, Palette and Ideas
-  /// offer, and what the tools suggest.
+  /// The owned markers that have not been marked as dried out.
   List<MarkerColor> get usable => <MarkerColor>[
     for (final MarkerColor c in owned)
       if (!driedIds.contains(c.colorId)) c,
+  ];
+
+  /// The usable owned pigments, for colour calculations.
+  List<MarkerColor> get usablePigments => <MarkerColor>[
+    for (final MarkerColor c in usable)
+      if (!isColourlessBlender(c)) c,
   ];
 
   /// The ids of every owned marker.

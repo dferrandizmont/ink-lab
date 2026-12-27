@@ -31,6 +31,11 @@ abstract interface class KeyValueStore {
   Future<Set<String>> keys();
 }
 
+/// Access to the actual preference value when the stored type is damaged.
+abstract interface class RawKeyValueReader {
+  Future<Object?> getRawValue(String key);
+}
+
 /// [KeyValueStore] on top of the legacy `SharedPreferences` API.
 ///
 /// This is the default production store and the one tests can prepare with
@@ -95,52 +100,129 @@ final class SharedPreferencesStore implements KeyValueStore {
 ///
 /// Provided so the app can migrate to the async API without changing any
 /// repository. It shares the same backing store as [SharedPreferencesStore].
-final class SharedPreferencesAsyncStore implements KeyValueStore {
+final class SharedPreferencesAsyncStore
+    implements KeyValueStore, RawKeyValueReader {
   SharedPreferencesAsyncStore([SharedPreferencesAsync? preferences])
     : _preferences = preferences ?? SharedPreferencesAsync();
 
   final SharedPreferencesAsync _preferences;
 
+  /// The values read by [readAhead], for the keys in [_aheadKeys].
+  Map<String, Object?>? _ahead;
+  Set<String> _aheadKeys = const <String>{};
+  Future<void>? _aheadRead;
+
+  /// Reads [keys] in one trip and answers from that copy until
+  /// [endReadAhead]. Every single read makes Android walk its whole file, so
+  /// opening the app key by key was slow. Writes keep the copy current.
+  ///
+  /// Nothing has to wait for it: a read or write of one of [keys] made
+  /// meanwhile waits for the copy by itself. A failure leaves no copy, and
+  /// the reads that follow report it themselves.
+  Future<void> readAhead(Set<String> keys) {
+    _aheadKeys = Set<String>.of(keys);
+    return _aheadRead = _readAhead(_aheadKeys);
+  }
+
+  Future<void> _readAhead(Set<String> keys) async {
+    try {
+      _ahead = Map<String, Object?>.of(
+        await _preferences.getAll(allowList: keys),
+      );
+    } catch (_) {
+      endReadAhead();
+    }
+  }
+
+  /// Whether [readAhead] worked and found none of its keys.
+  bool get aheadIsEmpty => _ahead?.isEmpty ?? false;
+
+  void endReadAhead() {
+    _ahead = null;
+    _aheadKeys = const <String>{};
+    _aheadRead = null;
+  }
+
+  /// Whether the copy answers for [key], once it is there.
+  Future<bool> _isAhead(String key) async {
+    if (!_aheadKeys.contains(key)) return false;
+    if (_ahead == null) await _aheadRead;
+    return _ahead != null && _aheadKeys.contains(key);
+  }
+
+  Future<T?> _get<T>(String key, Future<T?> Function(String) read) async =>
+      await _isAhead(key) ? _ahead![key] as T? : await read(key);
+
+  Future<void> _set(
+    String key,
+    Object? value,
+    Future<void> Function() write,
+  ) async {
+    // Never while the copy is being made: it could keep the old value.
+    await _isAhead(key);
+    await write();
+    if (!await _isAhead(key)) return;
+    if (value == null) {
+      _ahead!.remove(key);
+    } else {
+      _ahead![key] = value;
+    }
+  }
+
   @override
-  Future<String?> getString(String key) => _preferences.getString(key);
+  Future<Object?> getRawValue(String key) => _get<Object>(
+    key,
+    (String key) async => (await _preferences.getAll(allowList: {key}))[key],
+  );
+
+  @override
+  Future<String?> getString(String key) => _get(key, _preferences.getString);
 
   @override
   Future<void> setString(String key, String value) =>
-      _preferences.setString(key, value);
+      _set(key, value, () => _preferences.setString(key, value));
 
   @override
-  Future<bool?> getBool(String key) => _preferences.getBool(key);
+  Future<bool?> getBool(String key) => _get(key, _preferences.getBool);
 
   @override
   Future<void> setBool(String key, bool value) =>
-      _preferences.setBool(key, value);
+      _set(key, value, () => _preferences.setBool(key, value));
 
   @override
-  Future<int?> getInt(String key) => _preferences.getInt(key);
+  Future<int?> getInt(String key) => _get(key, _preferences.getInt);
 
   @override
-  Future<void> setInt(String key, int value) => _preferences.setInt(key, value);
+  Future<void> setInt(String key, int value) =>
+      _set(key, value, () => _preferences.setInt(key, value));
 
   @override
-  Future<double?> getDouble(String key) => _preferences.getDouble(key);
+  Future<double?> getDouble(String key) => _get(key, _preferences.getDouble);
 
   @override
   Future<void> setDouble(String key, double value) =>
-      _preferences.setDouble(key, value);
+      _set(key, value, () => _preferences.setDouble(key, value));
 
   @override
-  Future<List<String>?> getStringList(String key) =>
-      _preferences.getStringList(key);
+  Future<List<String>?> getStringList(String key) async => await _isAhead(key)
+      ? (_ahead![key] as List<Object?>?)?.cast<String>().toList()
+      : await _preferences.getStringList(key);
 
   @override
-  Future<void> setStringList(String key, List<String> value) =>
-      _preferences.setStringList(key, value);
+  Future<void> setStringList(String key, List<String> value) => _set(
+    key,
+    List<String>.of(value),
+    () => _preferences.setStringList(key, value),
+  );
 
   @override
-  Future<bool> containsKey(String key) => _preferences.containsKey(key);
+  Future<bool> containsKey(String key) async => await _isAhead(key)
+      ? _ahead![key] != null
+      : await _preferences.containsKey(key);
 
   @override
-  Future<void> remove(String key) => _preferences.remove(key);
+  Future<void> remove(String key) =>
+      _set(key, null, () => _preferences.remove(key));
 
   @override
   Future<Set<String>> keys() => _preferences.getKeys();
@@ -150,11 +232,14 @@ final class SharedPreferencesAsyncStore implements KeyValueStore {
 ///
 /// Values keep the same types as the platform stores (`String`, `bool`, `int`,
 /// `double`, `List<String>`), so a mismatch throws exactly like the real store.
-final class InMemoryKeyValueStore implements KeyValueStore {
+final class InMemoryKeyValueStore implements KeyValueStore, RawKeyValueReader {
   InMemoryKeyValueStore([Map<String, Object>? initial])
     : _values = {...?initial};
 
   final Map<String, Object> _values;
+
+  @override
+  Future<Object?> getRawValue(String key) async => _values[key];
 
   @override
   Future<String?> getString(String key) async => _values[key] as String?;

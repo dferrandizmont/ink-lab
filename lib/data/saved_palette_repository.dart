@@ -5,22 +5,20 @@ import '../core/models.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// Saved palettes, scoped by brand.
 ///
 /// Each brand keeps its own list, newest first. A palette is de-duplicated by
-/// id and by its content signature (name, base, mode, size and codes), then the
-/// list is capped at [SavedPaletteRepository.maxPerBrand] entries with the
-/// oldest dropped.
+/// id and by its content signature (name, base, mode, size and codes). A new
+/// save at capacity is refused. Restore keeps the newest entries that fit.
 ///
 /// A palette is stored once, under its `brandId` (the brand in use when it
 /// was saved). One that mixes brands is still *listed* under every brand it
 /// holds a marker of ([listedFor]), so it does not vanish when the user
 /// changes brand; [delete] takes the brand it is stored under.
 abstract class SavedPaletteRepository {
-  /// Kotlin kept a bounded history; the cap and the de-duplication rule are
-  /// re-stated here as named constants so they are easy to audit and adjust.
-  static const int maxPerBrand = 100;
+  static const int maxPerBrand = 500;
 
   List<SavedPalette> palettesOf(MarkerBrand brand);
 
@@ -42,6 +40,8 @@ abstract class SavedPaletteRepository {
   Stream<void> get changes;
 
   Future<void> load();
+
+  /// Throws [SavedPaletteLimitException] if a new entry would exceed the cap.
   Future<void> save(SavedPalette palette);
   Future<void> delete(MarkerBrand brand, String id);
   Future<void> clearBrand(MarkerBrand brand);
@@ -51,6 +51,10 @@ abstract class SavedPaletteRepository {
 
   /// Replaces the stored palettes for every brand, as a backup restore does.
   Future<void> restore(Map<String, List<SavedPalette>> byBrandId);
+}
+
+final class SavedPaletteLimitException implements Exception {
+  const SavedPaletteLimitException();
 }
 
 /// [SavedPaletteRepository] on top of a [KeyValueStore].
@@ -67,6 +71,7 @@ final class StoredSavedPaletteRepository implements SavedPaletteRepository {
   final StreamController<MarkerBrand> _brands =
       StreamController<MarkerBrand>.broadcast();
   final Map<MarkerBrand, List<SavedPalette>> _byBrand = {};
+  Future<void> _pending = Future<void>.value();
 
   @override
   List<SavedPalette> palettesOf(MarkerBrand brand) =>
@@ -128,33 +133,50 @@ final class StoredSavedPaletteRepository implements SavedPaletteRepository {
   Stream<void> get changes => _brands.stream.map<void>((_) {});
 
   @override
-  Future<void> load() async {
-    for (final brand in MarkerBrand.values) {
-      _byBrand[brand] = _decode(
-        await _store.getString(keyFor(brand)),
-        keyFor(brand),
-      );
+  Future<void> load() => _serial(() async {
+    const brands = MarkerBrand.values;
+    final keys = brands.map(keyFor).toList();
+    final documents = await Future.wait(keys.map(_store.getString));
+    final loaded = <MarkerBrand, List<SavedPalette>>{};
+    for (var index = 0; index < brands.length; index++) {
+      final key = keys[index];
+      final raw = documents[index];
+      try {
+        loaded[brands[index]] = _decode(raw, key);
+      } on DataStoreException {
+        if (_store case RecoveringKeyValueStore(:final sections)
+            when raw != null && sections.containsKey(key)) {
+          await _store.preservePreference(key, raw);
+          loaded[brands[index]] = const [];
+        } else {
+          rethrow;
+        }
+      }
     }
-  }
+    _byBrand.addAll(loaded);
+  });
 
   @override
-  Future<void> save(SavedPalette palette) async {
+  Future<void> save(SavedPalette palette) => _serial(() async {
     final brand = MarkerBrand.fromId(palette.brandId);
-    final next = [palette, ...palettesOf(brand)];
-    await _storePalettes(brand, next);
-  }
+    final current = palettesOf(brand);
+    if (current.length >= SavedPaletteRepository.maxPerBrand) {
+      throw const SavedPaletteLimitException();
+    }
+    await _storePalettes(brand, _normalize([palette, ...current]));
+  });
 
   @override
-  Future<void> delete(MarkerBrand brand, String id) async {
-    final next = palettesOf(brand).where((p) => p.id != id).toList();
-    if (next.length == palettesOf(brand).length) return;
-    await _storePalettes(brand, next);
-  }
+  Future<void> delete(MarkerBrand brand, String id) => _serial(() async {
+    final current = palettesOf(brand);
+    final next = current.where((p) => p.id != id).toList();
+    if (next.length == current.length) return;
+    await _storePalettes(brand, _normalize(next));
+  });
 
   @override
-  Future<void> clearBrand(MarkerBrand brand) async {
-    await _storePalettes(brand, const []);
-  }
+  Future<void> clearBrand(MarkerBrand brand) =>
+      _serial(() => _storePalettes(brand, const []));
 
   @override
   Map<String, List<SavedPalette>> exportByBrand() => {
@@ -163,26 +185,41 @@ final class StoredSavedPaletteRepository implements SavedPaletteRepository {
   };
 
   @override
-  Future<void> restore(Map<String, List<SavedPalette>> byBrandId) async {
-    // A brand this build does not offer (custom markers while they are off)
-    // is not restored, as before it existed.
-    for (final brand in MarkerBrand.pickable) {
-      final source = byBrandId[brand.id] ?? byBrandId[brand.id.toLowerCase()];
-      await _storePalettes(brand, source ?? const []);
-    }
-  }
+  Future<void> restore(Map<String, List<SavedPalette>> byBrandId) => _serial(
+    () async {
+      // A brand this build does not offer (custom markers while they are off)
+      // is not restored, as before it existed.
+      if (_store case final RecoveringKeyValueStore store) {
+        store.checkWritable(MarkerBrand.pickable.map(keyFor));
+      }
+      for (final brand in MarkerBrand.pickable) {
+        final source = byBrandId[brand.id] ?? byBrandId[brand.id.toLowerCase()];
+        final normalized = _normalize(source ?? const []);
+        await _storePalettes(
+          brand,
+          normalized.take(SavedPaletteRepository.maxPerBrand),
+        );
+      }
+    },
+  );
 
   Future<void> _storePalettes(
     MarkerBrand brand,
-    List<SavedPalette> palettes,
+    Iterable<SavedPalette> palettes,
   ) async {
-    final normalized = _normalize(palettes);
-    _byBrand[brand] = normalized;
+    final next = List<SavedPalette>.unmodifiable(palettes);
     await _store.setString(
       keyFor(brand),
-      jsonEncode(normalized.map((p) => p.toJson()).toList()),
+      jsonEncode(next.map((p) => p.toJson()).toList()),
     );
+    _byBrand[brand] = next;
     _brands.add(brand);
+  }
+
+  Future<void> _serial(Future<void> Function() action) {
+    final result = _pending.then((_) => action());
+    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
   }
 
   List<SavedPalette> _normalize(List<SavedPalette> palettes) {
@@ -193,9 +230,8 @@ final class StoredSavedPaletteRepository implements SavedPaletteRepository {
       if (palette.id.isNotEmpty && !byId.add(palette.id)) continue;
       if (!bySignature.add(_signature(palette))) continue;
       result.add(palette);
-      if (result.length == SavedPaletteRepository.maxPerBrand) break;
     }
-    return List.unmodifiable(result);
+    return result;
   }
 
   String _signature(SavedPalette palette) => [

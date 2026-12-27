@@ -7,6 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/app.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/app_version.dart';
 import 'package:ink_lab/core/marker_repository.dart';
@@ -15,6 +16,7 @@ import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
 import 'package:ink_lab/ui/pages/settings/backup_section.dart';
+import 'package:ink_lab/ui/pages/settings/settings_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 
 import '../../support/fake_backup_file_io.dart';
@@ -90,6 +92,7 @@ Future<_Env> _pump(
   double width = 390,
   double textScale = 1.0,
   CustomMarkerRepository? customMarkers,
+  UserDataRecovery? recovery,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1.0;
@@ -106,6 +109,7 @@ Future<_Env> _pump(
       storage: InMemoryArtworkDiaryStorage(),
     ),
     customMarkers: customMarkers,
+    dataRecovery: recovery,
     child: MaterialApp(
       locale: locale,
       localizationsDelegates: testLocalizationsDelegates,
@@ -150,6 +154,91 @@ ButtonStyleButton _button(WidgetTester tester, String key) =>
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets(
+    'a backup during recovery warns and does not advance the backup date',
+    (tester) async {
+      final recovery = UserDataRecovery();
+      await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
+      final env = await _pump(tester, recovery: recovery);
+      await tester.tap(_key('settings-backup-file-save'));
+      await tester.pumpAndSettle();
+      expect(env.io.sharedBytes, isNotNull);
+      expect(find.text(l10n.settingsBackupDamagedData), findsOneWidget);
+      expect(env.scope.settings.lastBackupAt, isNull);
+    },
+  );
+
+  testWidgets(
+    'startup combines damage and an interrupted restore in one notice',
+    (tester) async {
+      final recovery = UserDataRecovery();
+      await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
+      tester.platformDispatcher.localeTestValue = const Locale('en');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      final scope = AppScope.inMemory(
+        markers: _markers(),
+        dataRecovery: recovery,
+        interruptedRestore: true,
+        child: const InkLabApp(),
+      );
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.textContaining(l10n.startupDataDamaged(l10n.ideasDiarySegment)),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.startupRestoreInterrupted),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.settingsRestoreBackupFile), findsOneWidget);
+      // Two ways out only; the copy by text stays in Settings.
+      expect(find.text(l10n.settingsImportBackup), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+        findsNWidgets(2),
+      );
+      await tester.tap(find.text(l10n.pageTryContinue));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+
+  testWidgets('restoring from the startup notice opens a whole page', (
+    tester,
+  ) async {
+    final recovery = UserDataRecovery();
+    await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
+    tester.platformDispatcher.localeTestValue = const Locale('en');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await tester.pumpWidget(
+      AppScope.inMemory(
+        markers: _markers(),
+        dataRecovery: recovery,
+        child: const InkLabApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsRestoreBackupFile));
+    await tester.pumpAndSettle();
+    final Finder page = find.byType(SettingsPage);
+    expect(page, findsOneWidget);
+    expect(ScaffoldMessenger.maybeOf(tester.element(page)), isNotNull);
+    expect(
+      Scaffold.maybeOf(tester.element(page))?.hasAppBar,
+      isTrue,
+      reason: 'the page has a surface, a way back and room for messages',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+  });
 
   test('the backup file is named after the day', () {
     expect(

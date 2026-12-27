@@ -16,7 +16,8 @@ enum WhiteBalanceRejection {
 sealed class WhiteBalanceFit {
   const WhiteBalanceFit();
 
-  /// Builds the balance that turns the sRGB colour [reference] into white.
+  /// Builds the balance that turns the sRGB colour [reference] into white
+  /// or a neutral near-white when the gain cap binds.
   ///
   /// Returns [WhiteBalanceRejected] when the point is not plausibly paper,
   /// so the caller can say so and leave the photo as it is.
@@ -32,17 +33,23 @@ sealed class WhiteBalanceFit {
     if (luminance < WhiteBalance.minReferenceLuminance) {
       return const WhiteBalanceRejected(WhiteBalanceRejection.tooDark);
     }
-    // The gain a channel needs is 1 / channel; one that would pass the limit
-    // means the point is far from neutral.
-    final double smallest = linear.reduce(math.min);
-    if (smallest <= 0 || 1 / smallest > WhiteBalance.maxGain) {
+    final lab = rgbToOklab(rgb);
+    final chroma = math.sqrt(lab.a * lab.a + lab.b * lab.b);
+    if (chroma >= WhiteBalance.maxReferenceChroma) {
       return const WhiteBalanceRejected(WhiteBalanceRejection.tooColourful);
     }
+    final double smallest = linear.reduce(math.min);
+    if (smallest == 0 ||
+        (smallest < 1 / WhiteBalance.maxGain &&
+            chroma >= WhiteBalance.shadedNeutralChroma)) {
+      return const WhiteBalanceRejected(WhiteBalanceRejection.tooColourful);
+    }
+    final target = math.min(1.0, WhiteBalance.maxGain * smallest);
     return WhiteBalanceApplied(
       WhiteBalance._(
-        _clampGain(1 / linear[0]),
-        _clampGain(1 / linear[1]),
-        _clampGain(1 / linear[2]),
+        _clampGain(target / linear[0]),
+        _clampGain(target / linear[1]),
+        _clampGain(target / linear[2]),
       ),
     );
   }
@@ -51,7 +58,7 @@ sealed class WhiteBalanceFit {
       gain.clamp(WhiteBalance.minGain, WhiteBalance.maxGain).toDouble();
 }
 
-/// The point is paper: [balance] makes it white.
+/// The point is paper. [balance] makes it white or neutral near-white.
 final class WhiteBalanceApplied extends WhiteBalanceFit {
   const WhiteBalanceApplied(this.balance);
 
@@ -66,7 +73,7 @@ final class WhiteBalanceRejected extends WhiteBalanceFit {
 }
 
 /// A von Kries style white balance: one gain per channel, applied in linear
-/// RGB, that turns the point the user tapped into neutral white.
+/// RGB, that turns the tapped point white or neutral near-white.
 ///
 /// Pure arithmetic on sRGB integers, so it is cheap to test. Photos are never
 /// rewritten: the balance is applied to the colours that are sampled (and, on
@@ -80,6 +87,12 @@ final class WhiteBalance {
   /// Smallest linear luminance a point may have to count as paper: a middle
   /// grey (sRGB about 137) or lighter.
   static const double minReferenceLuminance = 0.25;
+
+  /// Reference chroma at or above this limit is too colourful for paper.
+  static const double maxReferenceChroma = 0.08;
+
+  /// A shaded reference that hits the gain cap must have chroma below this.
+  static const double shadedNeutralChroma = 0.025;
 
   /// Gains are kept within this range, so a bad tap can never blow a photo up.
   static const double minGain = 0.5, maxGain = 4;

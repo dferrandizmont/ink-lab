@@ -169,6 +169,7 @@ void main() {
       storage.failNextLiveRead = true;
       final String name = await diary.repaint('a1', _jpeg(2), page, []);
       final reloaded = repository();
+      await expectLater(reloaded.load(), throwsA(isA<FileSystemException>()));
       await reloaded.load();
       expect(storage.failNextLiveRead, isFalse);
       expect(reloaded.byId('a1')?.paintedPhoto, name);
@@ -207,17 +208,16 @@ void main() {
       storage.failBackupWrite = false;
       storage.failNextLiveRead = true;
       final recovered = repository();
-      await recovered.load();
-      expect(recovered.byId('a1')?.paintedPhoto, 'old.jpg');
-      expect(await recovered.photoBytes('old.jpg'), _jpeg(1));
-      expect((await recovered.editablePage('a1'))?.markers, page.markers);
-
-      storage.failBackupWrite = true;
-      await recovered.repaint('a1', _jpeg(3), page, []);
+      final backup = await storage.read(backup: true);
+      await expectLater(recovered.load(), throwsA(isA<FileSystemException>()));
+      expect(await storage.read(backup: true), backup);
       expect(await photos.read('old.jpg'), _jpeg(1));
       expect(await pages.read('old.jpg'), isNotNull);
-      storage.failBackupWrite = false;
-      await recovered.save(_entry(id: 'another'));
+
+      await recovered.load();
+      expect(recovered.byId('a1')?.paintedPhoto, name);
+      expect(await recovered.photoBytes(name), _jpeg(2));
+      await diary.save(_entry(id: 'another'));
       expect(await photos.read('old.jpg'), isNull);
       expect(await pages.read('old.jpg'), isNull);
     },
@@ -283,8 +283,6 @@ void main() {
       );
       failBackup = true;
       final replacement = await diary.repaint('a1', _jpeg(2), page, []);
-      failBackup = false;
-
       await diary.retryPendingDeletes();
       expect(await diary.photoBytes(original), _jpeg(1));
       expect(await diary.editablePageStore.read(original), isNotNull);
@@ -292,6 +290,10 @@ void main() {
       // The queue lived in memory only: the old files stay after a restart.
       final reloaded = repository();
       await reloaded.load();
+      await ArtworkPhotoReferences.of(reloaded.photoStore)
+          .deleteUnused([original]);
+      await ArtworkPhotoReferences.of(reloaded.photoStore)
+          .deleteUnusedPages([original], reloaded.editablePageStore);
       expect(reloaded.byId('a1')?.paintedPhoto, replacement);
       expect(await reloaded.photoBytes(replacement), _jpeg(2));
       expect(await reloaded.photoBytes(original), _jpeg(1));
@@ -327,11 +329,9 @@ void main() {
 
       // The recipe drops the photo, but its recovery copy is not refreshed.
       recipeStorage.failBackupWrite = true;
-      await expectLater(
-        recipes.save(recipe(null)),
-        throwsA(isA<FileSystemException>()),
-      );
+      await recipes.save(recipe(null));
       expect(recipes.byId('r1')?.photo, isNull);
+      expect(await recipeStorage.read(backup: true), contains('shared.jpg'));
 
       await diary.delete('a1');
       expect(await photos.read('shared.jpg'), _jpeg(1));
@@ -665,6 +665,125 @@ void main() {
     });
     tearDown(() => temp.deleteSync(recursive: true));
 
+    test('healthy startup leaves an identical recovery copy alone', () async {
+      final documents = _FaultyDiaryStorage();
+      await documents.write(json());
+      await documents.write(json(), backup: true);
+      documents.backupWrites = 0;
+      await preferences.setString('artwork_diary', json());
+      final diary = StoredArtworkDiaryRepository(
+        preferences,
+        photos: InMemoryArtworkPhotoStore(),
+        storage: documents,
+        decodeJson: documents.decode,
+      );
+      await diary.load();
+
+      expect(diary.entries.single.title, 'Forest page');
+      expect(documents.reads, [false, true]);
+      expect(documents.decodes, 1);
+      expect(documents.backupWrites, 0);
+      expect(await preferences.containsKey('artwork_diary'), isFalse);
+    });
+
+    for (final (label, contents, unreadable) in [
+      ('missing', null, false),
+      ('stale', '[]', false),
+      ('corrupt', '[unfinished', false),
+      ('unreadable', '[]', true),
+    ]) {
+      test('healthy startup repairs the $label recovery copy', () async {
+        final documents = _FaultyDiaryStorage();
+        final live = ' ${json()}\n';
+        await documents.write(live);
+        if (contents != null) await documents.write(contents, backup: true);
+        documents.backupWrites = 0;
+        documents.failNextBackupRead = unreadable;
+
+        final diary = repository(documents: documents);
+        await diary.load();
+
+        expect(diary.entries.single.title, 'Forest page');
+        expect(documents.backupWrites, 1);
+        expect(await documents.read(backup: true), live);
+        if (label == 'corrupt') expect(documents.preserved, [contents]);
+      });
+    }
+
+    for (final canPreserve in [true, false]) {
+      test(
+        'deferred repair checks preservation success ($canPreserve)',
+        () async {
+          final documents = _FaultyDiaryStorage()..failPreserve = !canPreserve;
+          const damaged = '[unfinished';
+          await documents.write(json());
+          await documents.write(damaged, backup: true);
+          documents.backupWrites = 0;
+          final recovery = UserDataRecovery(deferStartupWrites: true);
+          final prefs = RecoveringKeyValueStore(preferences, recovery, {
+            StoredArtworkDiaryRepository.storageKey: UserData.diary,
+          });
+
+          await repository(store: prefs, documents: documents).load();
+          expect(documents.backupWrites, 0);
+          expect(documents.preserved, isEmpty);
+          await recovery.finishStartup();
+
+          expect(recovery.damaged, contains(UserData.diary));
+          expect(recovery.allCopiesKept, canPreserve);
+          expect(documents.preserved, canPreserve ? [damaged] : isEmpty);
+          expect(
+            await documents.read(backup: true),
+            canPreserve ? json() : damaged,
+          );
+        },
+      );
+    }
+
+    test('desktop benchmark', () async {
+      final documents = _FaultyDiaryStorage();
+      final live = jsonEncode([
+        for (var index = 0; index < 100; index++)
+          _entry(id: 'diary-$index').toJson(),
+      ]);
+      await documents.write(live);
+      await documents.write(live, backup: true);
+      documents.backupWrites = 0;
+      final diary = StoredArtworkDiaryRepository(
+        preferences,
+        photos: InMemoryArtworkPhotoStore(),
+        storage: documents,
+        decodeJson: documents.decode,
+      );
+      final timer = Stopwatch()..start();
+      for (var index = 0; index < 30; index++) {
+        await diary.load();
+      }
+      timer.stop();
+      stdout.writeln(
+        'Diary healthy loads: ${timer.elapsedMilliseconds} ms, '
+        '${documents.reads.length} reads, ${documents.decodes} decodes, '
+        '${documents.backupWrites} backup writes',
+      );
+      expect(documents.reads, hasLength(60));
+      expect(documents.decodes, 30);
+      expect(documents.backupWrites, 0);
+
+      await documents.write('[]', backup: true);
+      documents.backupWrites = 0;
+      documents.decodes = 0;
+      timer
+        ..reset()
+        ..start();
+      await diary.load();
+      timer.stop();
+      stdout.writeln(
+        'Diary stale backup: ${timer.elapsedMicroseconds} µs, '
+        '${documents.decodes} decodes, ${documents.backupWrites} backup writes',
+      );
+      expect(documents.backupWrites, 1);
+    }, skip: !const bool.fromEnvironment('INK_LAB_BENCHMARK'));
+
     test(
       'migrates SharedPreferences once, verifies the file and removes the key',
       () async {
@@ -741,6 +860,39 @@ void main() {
       },
     );
 
+    test(
+      'a rejected diary record and its photos survive later saves',
+      () async {
+        final backup = json('Deleted');
+        final raw = jsonEncode([
+          _entry(id: 'kept').toJson(),
+          {
+            'id': 'broken',
+            'photos': ['rejected.jpg'],
+          },
+        ]);
+        await storage.write(backup, backup: true);
+        await storage.write(raw);
+        final diary = repository();
+        await diary.load();
+        expect(diary.entries.map((entry) => entry.id), ['kept']);
+        await diary.save(_entry(id: 'another'));
+        expect(await storage.read(backup: true), backup);
+        expect(await File('${document().path}.damaged').readAsString(), raw);
+
+        final reopened = repository();
+        await reopened.load();
+        expect(
+          reopened.entries.map((entry) => entry.id),
+          unorderedEquals(['kept', 'another']),
+        );
+        await reopened.photoStore.restore('rejected.jpg', _jpeg(1));
+        await ArtworkPhotoReferences.of(reopened.photoStore)
+            .deleteUnused(['rejected.jpg']);
+        expect(await reopened.photoBytes('rejected.jpg'), _jpeg(1));
+      },
+    );
+
     test('uses the backup even when the legacy key is also corrupt', () async {
       await storage.write(json(), backup: true);
       await document().writeAsString('bad file');
@@ -750,19 +902,24 @@ void main() {
       expect(repo.entries.single.title, 'Forest page');
     });
 
-    test(
-      'reports unrecoverable corruption without replacing files or memory',
-      () async {
-        final repo = repository();
-        await repo.save(_entry());
-        await document().writeAsString('bad file');
-        await document(true).writeAsString('bad backup');
-        await expectLater(repo.load(), throwsA(isA<DataStoreException>()));
-        expect(repo.entries.single.title, 'Forest page');
-        expect(await document().readAsString(), 'bad file');
-        expect(await document(true).readAsString(), 'bad backup');
-      },
-    );
+    test('loads an empty diary while keeping both damaged documents', () async {
+      final repo = repository();
+      await repo.save(_entry());
+      await document().writeAsString('bad file');
+      await document(true).writeAsString('bad backup');
+      await repo.load();
+      expect(repo.entries, isEmpty);
+      expect(
+        await File('${document().path}.damaged').readAsString(),
+        'bad file',
+      );
+      expect(
+        await File('${document(true).path}.damaged').readAsString(),
+        'bad backup',
+      );
+      expect(await document().readAsString(), 'bad file');
+      expect(await document(true).readAsString(), 'bad backup');
+    });
 
     test(
       'a failed rename retains the migration key and removes temporary files',
@@ -998,14 +1155,12 @@ void main() {
       await r.repo.load();
       expect(r.repo.entries.map((e) => e.id), ['a1']);
 
-      await expectLater(
-        _repo({'artwork_diary': '{"a": 1}'}).repo.load(),
-        throwsA(isA<DataStoreException>()),
-      );
-      await expectLater(
-        _repo({'artwork_diary': 'not json'}).repo.load(),
-        throwsA(isA<DataStoreException>()),
-      );
+      for (final raw in ['{"a": 1}', 'not json']) {
+        final damaged = _repo({'artwork_diary': raw});
+        await damaged.repo.load();
+        expect(damaged.repo.entries, isEmpty);
+        expect(await damaged.store.getString('artwork_diary'), raw);
+      }
     });
 
     test('an entry without a date falls back to when it was created', () {
@@ -1209,14 +1364,32 @@ final class _DeleteDeniedFile implements File {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final class _FaultyDiaryStorage implements ArtworkDiaryStorage {
+final class _FaultyDiaryStorage
+    implements ArtworkDiaryStorage, ArtworkRecoveryCopies {
   final _inner = InMemoryArtworkDiaryStorage();
+  final preserved = <String>[];
+  final reads = <bool>[];
+  int decodes = 0;
+  int backupWrites = 0;
   bool failNextLiveRead = false;
+  bool failNextBackupRead = false;
   bool failLiveWrite = false;
   bool failBackupWrite = false;
+  bool failPreserve = false;
+
+  Object? decode(String raw) {
+    final value = jsonDecode(raw);
+    decodes++;
+    return value;
+  }
 
   @override
   Future<String?> read({bool backup = false}) async {
+    reads.add(backup);
+    if (backup && failNextBackupRead) {
+      failNextBackupRead = false;
+      throw const FileSystemException('cannot read the diary backup');
+    }
     if (!backup && failNextLiveRead) {
       failNextLiveRead = false;
       throw const FileSystemException('cannot read the live diary');
@@ -1226,9 +1399,20 @@ final class _FaultyDiaryStorage implements ArtworkDiaryStorage {
 
   @override
   Future<void> write(String json, {bool backup = false}) async {
+    if (backup) backupWrites++;
     if (backup ? failBackupWrite : failLiveWrite) {
       throw const FileSystemException('cannot verify the staged diary');
     }
     await _inner.write(json, backup: backup);
   }
+
+  @override
+  Future<void> preserveDocument(List<int> bytes, {bool backup = false}) async {
+    if (failPreserve) throw const FileSystemException('cannot set aside copy');
+    preserved.add(utf8.decode(bytes));
+    await _inner.preserveDocument(bytes, backup: backup);
+  }
+
+  @override
+  Future<List<String>> readPartialCopies() => _inner.readPartialCopies();
 }

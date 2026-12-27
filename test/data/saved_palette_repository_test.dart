@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
@@ -5,6 +8,37 @@ import 'package:ink_lab/data/data.dart';
 import 'fixtures.dart';
 
 void main() {
+  test('all brand reads overlap and results keep enum order', () async {
+    final store = _GatedStore();
+    const brands = MarkerBrand.values;
+    final keys = brands.map(StoredSavedPaletteRepository.keyFor).toList();
+    for (final brand in brands) {
+      await store.setString(
+        StoredSavedPaletteRepository.keyFor(brand),
+        jsonEncode([
+          {...palette(id: brand.id).toJson(), 'brandId': brand.id},
+        ]),
+      );
+    }
+    for (final key in keys) {
+      store.readGates[key] = Completer<void>();
+    }
+    final repository = StoredSavedPaletteRepository(store);
+    final loading = repository.load();
+    await Future<void>.delayed(Duration.zero);
+    final pending = store.reads.toList();
+    for (final key in keys.reversed) {
+      store.readGates[key]!.complete();
+    }
+    await loading;
+
+    expect(pending, keys);
+    expect(
+      repository.all.map((palette) => palette.id),
+      brands.map((b) => b.id),
+    );
+  });
+
   test(
     'legacy palette JSON loads unchanged and mixed IDs survive storage',
     () async {
@@ -140,15 +174,102 @@ void main() {
     expect(palettes.single.name, 'Renamed');
   });
 
-  test('caps the list per brand, dropping the oldest', () async {
+  test('refuses a 501st palette and keeps the oldest diary link', () async {
     final h = await harness();
-    for (var i = 0; i < SavedPaletteRepository.maxPerBrand + 5; i++) {
-      await h.savedPalettes.save(palette(id: 'p$i', name: 'P$i'));
-    }
-    final palettes = h.savedPalettes.palettesOf(MarkerBrand.ohuhuOahu);
-    expect(palettes, hasLength(SavedPaletteRepository.maxPerBrand));
-    expect(palettes.first.id, 'p${SavedPaletteRepository.maxPerBrand + 4}');
-    expect(palettes.last.id, 'p5');
+    final originals = [
+      for (var i = 499; i >= 0; i--)
+        palette(id: 'p$i', name: 'P$i', createdAtEpochMs: i),
+    ];
+    await h.savedPalettes.restore({'ohuhu_oahu': originals});
+    await h.artworkDiary.save(
+      ArtworkEntry(
+        id: 'art',
+        title: 'Linked art',
+        date: DateTime(2026),
+        createdAtEpochMs: 1,
+        paletteId: 'p0',
+      ),
+    );
+    await expectLater(
+      h.savedPalettes.save(palette(id: 'extra', name: 'Extra')),
+      throwsA(isA<SavedPaletteLimitException>()),
+    );
+    final reopened = StoredSavedPaletteRepository(h.store);
+    await reopened.load();
+    expect(reopened.palettesOf(MarkerBrand.ohuhuOahu), originals);
+    expect(
+      reopened.all.any((p) => p.id == h.artworkDiary.entries.single.paletteId),
+      isTrue,
+    );
+    await reopened.save(palette(id: 'deco', brandId: 'decotime'));
+    await reopened.delete(MarkerBrand.ohuhuOahu, 'p499');
+    await reopened.save(palette(id: 'extra', name: 'Extra'));
+    expect(reopened.palettesOf(MarkerBrand.ohuhuOahu).first.id, 'extra');
+  });
+
+  test('restores oversized backups with the 500 newest palettes', () async {
+    final h = await harness();
+    final originals = [
+      for (var i = 504; i >= 0; i--)
+        palette(id: 'p$i', name: 'P$i', createdAtEpochMs: i),
+    ];
+    await h.backup().importJson(
+      jsonEncode({
+        'version': 1,
+        'savedPalettes': {
+          'ohuhu_oahu': originals.map((p) => p.toJson()).toList(),
+        },
+      }),
+    );
+    expect(
+      h.savedPalettes.palettesOf(MarkerBrand.ohuhuOahu),
+      originals.take(500).toList(),
+    );
+  });
+
+  test('publishes a save only after a successful write', () async {
+    final store = _GatedStore();
+    final repository = StoredSavedPaletteRepository(store);
+    final seen = <List<SavedPalette>>[];
+    final subscription = repository
+        .watch(MarkerBrand.ohuhuOahu)
+        .listen(seen.add);
+    addTearDown(subscription.cancel);
+    final item = palette();
+    final gate = store.nextWrite = Completer<void>();
+    final failed = expectLater(repository.save(item), throwsStateError);
+    await pumpEventQueue();
+    expect(store.started, 1);
+    expect(repository.all, isEmpty);
+    expect(seen, [isEmpty]);
+    gate.completeError(StateError('disk full'));
+    await failed;
+    await pumpEventQueue();
+    expect(repository.all, isEmpty);
+    expect(seen, [isEmpty]);
+    await repository.save(item);
+    await pumpEventQueue();
+    expect(seen, [
+      isEmpty,
+      [item],
+    ]);
+  });
+
+  test('queues overlapping palette writes', () async {
+    final store = _GatedStore();
+    final repository = StoredSavedPaletteRepository(store);
+    final first = palette(id: 'first', name: 'First');
+    final second = palette(id: 'second', name: 'Second');
+    final gate = store.nextWrite = Completer<void>();
+    final firstSave = repository.save(first);
+    final secondSave = repository.save(second);
+    await pumpEventQueue();
+    expect(store.started, 1);
+    gate.complete();
+    await Future.wait([firstSave, secondSave]);
+    final reopened = StoredSavedPaletteRepository(store);
+    await reopened.load();
+    expect(reopened.palettesOf(MarkerBrand.ohuhuOahu), [second, first]);
   });
 
   test('scopes palettes per brand and keeps them independent', () async {
@@ -214,4 +335,57 @@ void main() {
     final repository = StoredSavedPaletteRepository(store);
     await expectLater(repository.load(), throwsA(isA<DataStoreException>()));
   });
+
+  test('a corrupt brand is set aside while the other palettes load', () async {
+    final badKey = StoredSavedPaletteRepository.keyFor(MarkerBrand.ohuhuOahu);
+    final goodKey = StoredSavedPaletteRepository.keyFor(MarkerBrand.copic);
+    final store = InMemoryKeyValueStore({
+      badKey: 'not json',
+      goodKey: jsonEncode([
+        {...palette(id: 'good').toJson(), 'brandId': MarkerBrand.copic.id},
+      ]),
+    });
+    final recovery = UserDataRecovery(deferStartupWrites: true);
+    final repository = StoredSavedPaletteRepository(
+      RecoveringKeyValueStore(store, recovery, {
+        badKey: UserData.palettes,
+        goodKey: UserData.palettes,
+      }),
+    );
+
+    await repository.load();
+    expect(repository.palettesOf(MarkerBrand.ohuhuOahu), isEmpty);
+    expect(repository.palettesOf(MarkerBrand.copic).single.id, 'good');
+    expect(await store.getString('$badKey.damaged'), isNull);
+    await recovery.finishStartup();
+    expect(await store.getString('$badKey.damaged'), 'not json');
+    expect(await store.getString(badKey), 'not json');
+  });
+}
+
+class _GatedStore implements KeyValueStore {
+  final _memory = InMemoryKeyValueStore();
+  final reads = <String>[];
+  final readGates = <String, Completer<void>>{};
+  Completer<void>? nextWrite;
+  int started = 0;
+
+  @override
+  Future<String?> getString(String key) async {
+    reads.add(key);
+    await readGates[key]?.future;
+    return _memory.getString(key);
+  }
+
+  @override
+  Future<void> setString(String key, String value) async {
+    started++;
+    final gate = nextWrite;
+    nextWrite = null;
+    await gate?.future;
+    await _memory.setString(key, value);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

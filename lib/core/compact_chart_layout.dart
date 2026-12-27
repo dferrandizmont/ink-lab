@@ -96,8 +96,6 @@ abstract final class CompactGeometry {
   /// The largest cell on A4; A3 scales it by [CompactPaper.capScale].
   static const double maxCellWidth = 24, maxCellHeight = 19;
 
-  static const int maxBands = 3;
-
   /// The advance of a JetBrains Mono character, per unit of type size.
   static const double charAdvance = 0.6;
 

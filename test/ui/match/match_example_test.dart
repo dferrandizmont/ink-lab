@@ -21,6 +21,7 @@ import 'package:ink_lab/ui/widgets/ink_button.dart';
 import '../../support/l10n.dart';
 import '../../support/layout_stability.dart';
 import '../../support/truncation.dart';
+import 'match_page_test.dart' show matchCatalog;
 import 'match_test_support.dart';
 
 const ValueKey<String> _button = ValueKey<String>('match-example');
@@ -111,6 +112,48 @@ String _chipName(WidgetTester tester) => tester
     .data!;
 
 void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('the example chip follows the effective brand scope', (
+    tester,
+  ) async {
+    final photo = Completer<Uint8List>();
+    final scope = await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(const PhotoPickCancelled()),
+      image: sampledImage(32, 32, [255, 0, 0]),
+      exampleLoader: () => photo.future,
+      markers: matchCatalog(
+        decoTime: [('01', '0000ff')],
+        copic: [('01', 'ff0000')],
+      ),
+      brand: MarkerBrand.decoTime,
+      ownedMarkerCodes: {'decotime:01', 'copic:01'},
+    );
+    final brand = find.descendant(
+      of: find.byKey(_chip),
+      matching: find.text('Copic'),
+    );
+    expect(brand, findsNothing);
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+    final before = tester.getRect(find.byKey(_button));
+    photo.complete(tinyPng);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(_button)), before);
+    expect(brand, findsOneWidget);
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<BestMatchTile>(find.byType(BestMatchTile))
+          .match
+          .color
+          .colorId,
+      'copic:01',
+    );
+  });
+
   testWidgets('the example ring waits for the image frame', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -149,7 +192,6 @@ void main() {
   testWidgets('a one-line example name uses only one line of chip height', (
     tester,
   ) async {
-    await tester.runAsync(loadAppFonts);
     tester.platformDispatcher.textScaleFactorTestValue = 3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpMatch(
@@ -263,7 +305,12 @@ void main() {
       // No collection: Match uses the whole range of the brand.
       await scope.settings.setOwnedSetIds(<String>{});
       await tester.pumpAndSettle();
-      expect(find.text(l10n.matchSubtitleEmpty), findsOneWidget);
+      expect(
+        find.text(
+          '${MarkerBrand.ohuhuOahu.label} · ${l10n.matchSubtitleEmpty}',
+        ),
+        findsOneWidget,
+      );
       // The chip of the empty state...
       expect(_chipCode(tester), closest.newCode);
       expect(
@@ -277,7 +324,7 @@ void main() {
       await tester.tap(find.byKey(_button));
       await tester.pumpAndSettle();
       expect(
-        find.byKey(ValueKey<String>('match-best-${closest.newCode}')),
+        find.byKey(ValueKey<String>('match-best-${closest.colorId}')),
         findsOneWidget,
       );
       final BestMatchTile best = tester.widget<BestMatchTile>(
@@ -297,7 +344,7 @@ void main() {
       for (int i = 1; i < 6; i++) {
         expect(
           find.byKey(
-            ValueKey<String>('match-result-${ranked[i].color.newCode}'),
+            ValueKey<String>('match-result-${ranked[i].color.colorId}'),
           ),
           findsOneWidget,
           reason: 'alternative $i',
@@ -567,7 +614,6 @@ void main() {
   testWidgets('a long chip name at 300% reserves only the lines it needs', (
     WidgetTester tester,
   ) async {
-    await tester.runAsync(loadAppFonts);
     tester.platformDispatcher.textScaleFactorTestValue = 3.0;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     const String longName = 'Greyish Green Sage Light';
@@ -662,7 +708,6 @@ void main() {
   // label of the empty state may be cut, and the example finishing its load
   // may not move anything.
   group('text scale 2.0 in every language', () {
-    setUpAll(loadAppFonts);
     for (final Locale locale in AppLocalizations.supportedLocales) {
       final StabilityEnv env = StabilityEnv(locale, 360, 2.0);
 

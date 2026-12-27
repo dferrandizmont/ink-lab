@@ -1,16 +1,323 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/blending_chain.dart';
 import 'package:ink_lab/core/collection_selection.dart';
+import 'package:ink_lab/core/color_utils.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/palette_advisor.dart';
 import 'package:ink_lab/core/palette_generator.dart';
 import 'package:ink_lab/core/scene_catalog.dart';
+import 'package:ink_lab/core/shading_set.dart';
 
 import 'fixtures.dart';
 
 void main() {
+  group('catalogue colour quality', () {
+    late Map<String, List<MarkerColor>> pools;
+    late SceneCatalog scenes;
+
+    setUpAll(() async {
+      final repo = MarkerRepository(
+        loadAsset: (path) => File(path).readAsStringSync(),
+      );
+      final ohuhu = await repo.loadColors(MarkerBrand.ohuhuOahu);
+      pools = {
+        '40': ownedColors(
+          colors: ohuhu,
+          brand: MarkerBrand.ohuhuOahu,
+          ownedSetIds: {'classic_40'},
+        ),
+        '120': ownedColors(
+          colors: ohuhu,
+          brand: MarkerBrand.ohuhuOahu,
+          ownedSetIds: {'classic_120'},
+        ),
+        'Ohuhu': brandRangeColors(colors: ohuhu, brand: MarkerBrand.ohuhuOahu),
+        'Copic': brandRangeColors(
+          colors: await repo.loadColors(MarkerBrand.copic),
+          brand: MarkerBrand.copic,
+        ),
+      };
+      scenes = await repo.loadScenes();
+    });
+
+    for (final (pool, code, mode, expected) in const [
+      ('Ohuhu', 'B015', PaletteMode.shadow, 'B114 B115 BV312 BV311'),
+      ('Ohuhu', 'E615', PaletteMode.shadow, 'E915 E515 E415 YR215'),
+      ('Copic', 'E99', PaletteMode.shadow, 'E29 E79 E19 E87'),
+      ('Ohuhu', 'B015', PaletteMode.recommended, 'B114 BV310 Y19 BV18'),
+      ('Ohuhu', 'E615', PaletteMode.recommended, 'E415 R58 G113 R68'),
+      ('120', 'E615', PaletteMode.recommended, 'E415 R510 G215 WG27'),
+      ('Copic', 'E99', PaletteMode.recommended, 'E29 Y08 BG57 B23'),
+      ('40', '120', PaletteMode.monochrome, 'B415 BGY05 WG27 GG10'),
+      ('120', '120', PaletteMode.monochrome, 'E515 WG36 B415 E514'),
+      ('Ohuhu', 'CG01', PaletteMode.monochrome, 'WG26 YGY05 CG16 YGY17'),
+      ('Ohuhu', 'CG01', PaletteMode.shadow, 'CG26 WG27 CG18 BGY15'),
+      ('Copic', '100', PaletteMode.monochrome, 'C-10 N-10 T-10 W-10'),
+    ]) {
+      test('$pool $code ${mode.name} uses perceptual tones', () {
+        final colors = pools[pool]!;
+        final base = colors.firstWhere((c) => c.newCode == code);
+        final result = buildPalette(base, colors, mode, size: 4);
+        expect(result.map((s) => s.color.newCode), expected.split(' '));
+      });
+    }
+
+    for (final name in ['40', '120', 'Ohuhu', 'Copic']) {
+      test('$name tonal palettes keep direction and role priority while regenerating', () {
+        const roles = [
+          'Shadow depth',
+          'Soft nearby hue',
+          'Controlled contrast',
+          'Neutral balance',
+          'Highlight lift',
+          'Balanced pairing',
+        ];
+        final colors = pools[name]!
+            .where((c) => !isColourlessBlender(c))
+            .toList();
+        final nodes = {for (final c in colors) c.colorId: BlendingNode(c)};
+        for (final base in colors) {
+          final origin = nodes[base.colorId]!;
+          final neutral = origin.c < ShadingRules.neutralBaseChroma;
+          final neutralOptions = nodes.values
+              .where(
+                (n) => n.color != base && n.c <= BlendingRules.neutralChroma,
+              )
+              .length;
+          for (final mode in [
+            PaletteMode.shadow,
+            PaletteMode.monochrome,
+            PaletteMode.recommended,
+          ]) {
+            final orders = <String>{};
+            for (var size = 3; size <= 5; size++) {
+              String? initial;
+              for (var token = 0; token <= 8; token++) {
+                final result = buildPalette(
+                  base,
+                  colors,
+                  mode,
+                  size: size,
+                  variationToken: token,
+                );
+                final context =
+                    '$name ${base.newCode} ${mode.name} size $size token $token';
+                final ids = result.map((s) => s.color.colorId).toSet();
+                if (ids.length != size || ids.contains(base.colorId)) {
+                  fail(context);
+                }
+                var priorities = -1;
+                var countNeutral = 0;
+                for (final s in result) {
+                  final node = nodes[s.color.colorId]!;
+                  final neutralCompanion =
+                      node.c <= BlendingRules.neutralChroma;
+                  if (neutralCompanion) countNeutral++;
+                  final d = origin.l - node.l;
+                  if (mode == PaletteMode.recommended) {
+                    final priority = roles.indexOf(s.reason);
+                    if (priority < 0 ||
+                        priority < priorities ||
+                        (priority == priorities && priority != 5)) {
+                      fail(context);
+                    }
+                    priorities = priority;
+                    if (priority == 0 &&
+                        (d <= BlendingRules.minStep ||
+                            (neutral && !neutralCompanion))) {
+                      fail(context);
+                    }
+                    if (priority == 4 &&
+                        (d >= -BlendingRules.minStep ||
+                            (neutral && !neutralCompanion))) {
+                      fail(context);
+                    }
+                  } else {
+                    final expected = neutral && !neutralCompanion || d == 0
+                        ? 'Support tone'
+                        : mode == PaletteMode.shadow
+                        ? (d > 0 ? 'Shadow depth' : 'Support tone')
+                        : (d > 0
+                              ? 'Same family, deeper tone'
+                              : 'Same family, lighter tone');
+                    if (s.reason != expected) {
+                      fail('$context: ${s.color.newCode} has ${s.reason}');
+                    }
+                  }
+                }
+                if (mode != PaletteMode.recommended &&
+                    neutral &&
+                    countNeutral != neutralOptions.clamp(0, size)) {
+                  fail(context);
+                }
+                if (size == 4) {
+                  final order = result.map((s) => s.color.colorId).join(',');
+                  if (token == 0) initial = order;
+                  if (token == 1 && order == initial) fail(context);
+                  orders.add(order);
+                }
+              }
+            }
+            if (orders.length < 5) {
+              fail(
+                '$name ${base.newCode} ${mode.name} has ${orders.length} regenerations',
+              );
+            }
+          }
+        }
+      }, timeout: const Timeout(Duration(minutes: 5)));
+    }
+
+    test('equal Copic blacks are support tones in both directions', () {
+      final colors = pools['Copic']!;
+      for (final (a, b) in [('100', '110'), ('110', '100')]) {
+        final base = colors.firstWhere((c) => c.newCode == a);
+        final same = colors.firstWhere((c) => c.newCode == b);
+        for (final mode in [PaletteMode.monochrome, PaletteMode.shadow]) {
+          expect(
+            buildPalette(base, [same], mode).single.reason,
+            'Support tone',
+          );
+        }
+      }
+    });
+
+    for (final (pool, name, code, token, expected) in const [
+      ('40', 'Deep Skin', 'E613', 0, 'YR04 R510 GG10 RV316'),
+      ('120', 'Villain', 'RV316', 0, 'G310 V010 Y315 WG10'),
+      ('Copic', 'Villain', 'V09', 0, 'G21 V99 E37 V000'),
+      ('Copic', 'Villain', 'V09', 1, 'G85 RV99 YR24 V000'),
+      ('120', 'Candy Stripes', 'FY03', 0, 'RV111 YG012 BG311 BV38'),
+    ]) {
+      test('$pool $name scene token $token', () {
+        final colors = pools[pool]!;
+        final scene = scenes.scenes.firstWhere((s) => s.label == name);
+        final base = findScenarioDefaultBase(colors, scene)!;
+        expect(base.newCode, code);
+        final result = buildScenarioPalette(
+          base,
+          colors,
+          scene,
+          size: 4,
+          variationToken: token,
+        );
+        expect(result.map((s) => s.color.newCode), expected.split(' '));
+        if (token != 0) return;
+        final unused = colors
+            .where((c) => c != base && c.newCode != '0')
+            .toSet();
+        final hsv = hexToHsv(base.hex);
+        for (var i = 0; i < result.length; i++) {
+          final winner = result[i].color;
+          final target = scene.targets[i];
+          final score = scoreScenarioTarget(hsv, hexToHsv(winner.hex), target);
+          expect(
+            unused.any(
+              (c) => scoreScenarioTarget(hsv, hexToHsv(c.hex), target) < score,
+            ),
+            isFalse,
+          );
+          unused.remove(winner);
+        }
+      });
+    }
+
+    for (final (pool, code, warm, cool) in const [
+      ('Ohuhu', 'B015', 'BV310', 'BG011'),
+      ('Ohuhu', 'B115', 'B115', 'B115'),
+      ('Ohuhu', 'CG01', 'YGY21', 'BV31'),
+      ('120', 'GG10', 'YGY11', 'GG03'),
+      ('40', 'GG10', 'YGY11', 'GG10'),
+      ('120', 'RV111', 'FY02', 'RV313'),
+      ('120', 'R28', 'R210', 'RV08'),
+    ]) {
+      test('$pool $code temperature choices', () {
+        final colors = pools[pool]!;
+        final source = colors.firstWhere((c) => c.newCode == code);
+        for (final (variation, expected) in [
+          (QuickPaletteVariation.warmer, warm),
+          (QuickPaletteVariation.cooler, cool),
+        ]) {
+          final result = remixPaletteWithVariation(
+            [PaletteSuggestion(color: source, reason: 'Accent')],
+            colors,
+            {},
+            null,
+            variation,
+            size: 3,
+          );
+          expect(result.first.color.newCode, expected, reason: variation.name);
+        }
+      });
+    }
+
+    test('Candy Stripes warming preserves later companions', () {
+      final colors = pools['120']!;
+      final scene = scenes.find('candyStripes')!;
+      final base = findScenarioDefaultBase(colors, scene)!;
+      final initial = buildScenarioPalette(base, colors, scene, size: 4);
+      final result = remixPaletteWithVariation(
+        initial,
+        colors,
+        {},
+        base.colorId,
+        QuickPaletteVariation.warmer,
+        size: 4,
+      );
+      expect(base.newCode, 'FY03');
+      expect(result.map((s) => s.color.newCode), [
+        'FY02',
+        'Y08',
+        'BG311',
+        'BV38',
+      ]);
+    });
+
+    test('base exclusion covers locked and fallback companions by brand', () {
+      final base = color('A', 'ff0000');
+      final other = color('A', 'ff0000', brandId: 'copic');
+      final current = [PaletteSuggestion(color: base, reason: 'Accent')];
+      for (final variation in QuickPaletteVariation.values) {
+        expect(
+          remixPaletteWithVariation(
+            current,
+            [base],
+            {base.colorId},
+            base.colorId,
+            variation,
+            size: 3,
+          ),
+          isEmpty,
+        );
+        expect(
+          remixPaletteWithVariation(
+            current,
+            [base, other],
+            {base.colorId},
+            base.colorId,
+            variation,
+            size: 3,
+          ).single.color,
+          other,
+        );
+        expect(
+          remixPaletteWithVariation(
+            current,
+            [base, other],
+            {},
+            'A',
+            variation,
+            size: 3,
+          ),
+          isEmpty,
+        );
+      }
+    });
+  });
+
   test('resolves a localized brand prefix', () {
     final custom = color('C1', '123456', brandId: 'custom', sets: []);
     String label(MarkerBrand brand) =>
@@ -246,7 +553,7 @@ void main() {
     PaletteMode.triad: 'triadA',
     PaletteMode.square: 'squareA',
     PaletteMode.rectangle: 'rectangleA',
-    PaletteMode.monochrome: 'mono',
+    PaletteMode.monochrome: 'shadow',
     PaletteMode.shadow: 'shadow',
   };
   for (final entry in expectedFirst.entries) {
@@ -264,23 +571,26 @@ void main() {
       },
     );
   }
-  test('recommended preserves role priority, fallback and duplicate-role overwrite', () {
-    final base = color('B', 'ff8080');
-    final shadow = color('S', '803f3f');
-    final highlight = color('H', 'ffcccc');
-    final result = buildPalette(base, [
-      base,
-      shadow,
-      highlight,
-    ], PaletteMode.recommended);
-    expect(result.map((s) => s.color.newCode).toSet(), {'S', 'H'});
-    expect(result.first.reason, 'Controlled contrast');
-    expect(result.last.reason, 'Neutral balance');
-    expect(
-      result,
-      buildPalette(base, [base, shadow, highlight], PaletteMode.recommended),
-    );
-  });
+  test(
+    'recommended preserves role priority, and retains each first assignment',
+    () {
+      final base = color('B', 'ff8080');
+      final shadow = color('S', '803f3f');
+      final highlight = color('H', 'ffcccc');
+      final result = buildPalette(base, [
+        base,
+        shadow,
+        highlight,
+      ], PaletteMode.recommended);
+      expect(result.map((s) => s.color.newCode).toSet(), {'S', 'H'});
+      expect(result.first.reason, 'Shadow depth');
+      expect(result.last.reason, 'Soft nearby hue');
+      expect(
+        result,
+        buildPalette(base, [base, shadow, highlight], PaletteMode.recommended),
+      );
+    },
+  );
   test('stable ties retain input order and tiny candidate pools do not invent colors', () {
     final same = [
       color('first', '00ffff'),

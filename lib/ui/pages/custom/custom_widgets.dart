@@ -165,8 +165,8 @@ class HatchPainter extends CustomPainter {
   bool shouldRepaint(HatchPainter old) => old.color != color || old.gap != gap;
 }
 
-/// The first colours of a set side by side, as a 36 high strip; hatched while
-/// none of its markers has a colour.
+/// The first pigments of a set side by side, as a 36 high strip; hatched when
+/// the set has no pigments.
 class CustomSetStrip extends StatelessWidget {
   const CustomSetStrip({
     super.key,
@@ -185,7 +185,8 @@ class CustomSetStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> colours = <String>[
       for (final String code in set.codes)
-        if (catalog.markers[code]?.hex case final String hex) hex,
+        if (catalog.markers[code] case final CustomMarker m when m.isPigment)
+          m.hex!,
     ].take(segments).toList(growable: false);
     if (colours.isEmpty) {
       return CustomSwatch(hex: null, size: InkGeometry.swatchRow, width: width);

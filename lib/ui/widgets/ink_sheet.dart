@@ -135,6 +135,7 @@ Future<T?> showInkDraggableSheet<T>({
   double max = 1.0,
   double min = 0.25,
   List<Widget> actions = const <Widget>[],
+  bool opaqueActions = false,
   bool showClose = true,
   String? closeTooltip,
   DraggableScrollableController? controller,
@@ -163,6 +164,7 @@ Future<T?> showInkDraggableSheet<T>({
         showClose: showClose,
         closeTooltip: closeTooltip,
         actions: actions,
+        opaqueActions: opaqueActions,
         dragController: scroll,
         child: Builder(
           builder: (BuildContext context) => builder(context, scroll),
@@ -200,6 +202,7 @@ class InkSheet extends StatelessWidget {
     this.closeTooltip,
     this.onClose,
     this.actions = const <Widget>[],
+    this.opaqueActions = false,
     this.dragController,
   });
 
@@ -210,6 +213,9 @@ class InkSheet extends StatelessWidget {
   /// the close button, in the same top-right corner, 4 dp apart. Give the
   /// sheet's own header room for them: each takes 44 dp plus the gap.
   final List<Widget> actions;
+
+  /// Paints the sheet surface behind the controls over scrolling content.
+  final bool opaqueActions;
 
   /// A scroll controller of the content that the grabber area (the top 32 dp
   /// of the sheet) forwards vertical drags to. [showInkDraggableSheet] sets
@@ -278,21 +284,24 @@ class InkSheet extends StatelessWidget {
             Positioned(
               top: InkSpacing.s10,
               right: InkSpacing.s8,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final Widget action in actions) ...<Widget>[
-                    action,
-                    const SizedBox(width: InkSpacing.s4),
+              child: Container(
+                color: opaqueActions ? ink.raised : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final Widget action in actions) ...<Widget>[
+                      action,
+                      const SizedBox(width: InkSpacing.s4),
+                    ],
+                    if (showClose)
+                      InkIconButton(
+                        icon: InkIcons.x,
+                        tooltip: closeTooltip ?? context.l10n.commonClose,
+                        onPressed:
+                            onClose ?? () => Navigator.of(context).maybePop(),
+                      ),
                   ],
-                  if (showClose)
-                    InkIconButton(
-                      icon: InkIcons.x,
-                      tooltip: closeTooltip ?? context.l10n.commonClose,
-                      onPressed:
-                          onClose ?? () => Navigator.of(context).maybePop(),
-                    ),
-                ],
+                ),
               ),
             ),
         ],

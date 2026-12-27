@@ -10,6 +10,7 @@ import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'page_try_draft.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// The artwork diary: a log of finished or in-progress artworks, newest first.
 ///
@@ -66,7 +67,7 @@ abstract class ArtworkDiaryRepository {
   Future<String> addPhoto(Uint8List bytes);
 
   /// The bytes of the photo [name], or `null` when the file is missing.
-  Future<Uint8List?> photoBytes(String name);
+  Future<Uint8List?> photoBytes(String name, {bool strict = false});
 
   /// The store the photos live in, for the backup file that carries them.
   ArtworkPhotoStore get photoStore;
@@ -84,6 +85,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     ArtworkDiaryStorage? storage,
     ArtworkPhotoStore? editablePages,
     PageTryDraftStore? draftStore,
+    this._decodeJson = jsonDecode,
   }) : _storage = storage ?? FileArtworkDiaryStorage(),
        editablePageStore =
            editablePages ??
@@ -91,6 +93,11 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
              final DirectoryArtworkPhotoStore photos => photos.editablePages(),
              _ => InMemoryArtworkPhotoStore(),
            } {
+    _damage = ArtworkDocumentRecovery(
+      _storage,
+      UserData.diary,
+      _store.userDataRecovery,
+    );
     _photoReferences.register(
       ArtworkPhotoOwner.diary,
       () => _entries.expand((entry) => entry.photos),
@@ -99,8 +106,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
         _entries.map((entry) => entry.paintedPhoto).nonNulls;
     _photoReferences.registerRecovery(
       ArtworkPhotoOwner.diary,
-      () => readRecoveryAttachmentNames(
-        _storage,
+      () => _damage.attachmentNames(
         photosField: 'photos',
         paintedPhotoField: 'paintedPhoto',
       ),
@@ -116,6 +122,8 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   final ArtworkPhotoStore _photos;
   late final _photoReferences = ArtworkPhotoReferences.of(_photos);
   final ArtworkDiaryStorage _storage;
+  final Object? Function(String) _decodeJson;
+  late final ArtworkDocumentRecovery _damage;
   @override
   final ArtworkPhotoStore editablePageStore;
   Future<void> _pending = Future<void>.value();
@@ -144,47 +152,65 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
 
   @override
   Future<void> load() => _serial(() async {
-    String? raw;
-    Object? failure;
-    // Never publish an empty diary over an unreadable document. Try the
-    // legacy key first, then the last verified file, leaving failures intact.
-    try {
-      raw = await _storage.read();
-      if (raw != null) _decode(raw);
-    } on Exception catch (error) {
-      failure = error;
-      raw = null;
-    }
-    if (raw == null) {
-      final legacy = await _store.getString(storageKey);
-      if (legacy != null) {
-        try {
-          _decode(legacy);
+    final live = await _damage.read(_decode);
+    String? raw = live?.raw;
+    var document = live?.document;
+
+    final legacy = await _store.getString(storageKey);
+    bool removeLegacy = false;
+    if (legacy != null) {
+      try {
+        final decoded = live != null && legacy == live.raw
+            ? live.document
+            : _decode(legacy);
+        removeLegacy = decoded.rejected == 0;
+        if (raw == null) {
+          if (!removeLegacy) {
+            _damage.keepPartial(legacy);
+            await _store.preservePreference(storageKey, legacy);
+          }
           raw = legacy;
-        } on DataStoreException catch (error) {
-          failure ??= error;
+          document = decoded;
+        } else if (!removeLegacy) {
+          _damage.protectPartialReferences(legacy);
         }
+      } on DataStoreException {
+        if (raw == null) await _store.preservePreference(storageKey, legacy);
       }
-      if (raw == null) {
-        try {
-          raw = await _storage.read(backup: true);
-          if (raw != null) _decode(raw);
-        } on Exception catch (error) {
-          failure ??= error;
-          raw = null;
-        }
+    }
+
+    final canRepairBackup = live?.document.rejected == 0 && !_damage.damaged;
+    ({String raw, ArtworkDocument<ArtworkEntry> document})? backup;
+    try {
+      backup = await _damage.read(
+        (raw) => live != null && raw == live.raw ? live.document : _decode(raw),
+        backup: true,
+      );
+    } on Exception {
+      // With a verified live document, an unreadable copy can be refreshed.
+      if (!canRepairBackup) rethrow;
+    }
+    if (raw == null && backup?.document.rejected == 0) {
+      raw = backup?.raw;
+      document = backup?.document;
+    }
+
+    final selected = raw;
+    await _store.afterStartupReads(() async {
+      if (selected == null || document?.rejected != 0) return;
+      final matchesBackup = backup?.raw == selected;
+      if (matchesBackup || canRepairBackup) _backupCurrent = matchesBackup;
+      if (!_damage.writable) return;
+      if (live == null) await _writeLiveVerified(selected, document: document);
+      if (!matchesBackup && (canRepairBackup || !_damage.damaged)) {
+        // Repair runs after any damaged backup has been set aside.
+        await _refreshBackup(selected);
       }
-      if (raw == null && failure != null) throw failure;
-      if (raw != null) await _writeVerified(raw);
-    } else {
-      // Also repairs a missing/stale backup after an interrupted save.
-      await _refreshBackup(raw);
-    }
-    // A previous migration may have stopped after rename and before remove.
-    if (raw != null && await _store.containsKey(storageKey)) {
-      await _store.remove(storageKey);
-    }
-    _entries = _normalize(_decode(raw));
+      if (removeLegacy && (live != null || _backupCurrent)) {
+        await _store.remove(storageKey);
+      }
+    });
+    _entries = _normalize(document?.records ?? const []);
     _controller.add(_entries);
   });
 
@@ -193,13 +219,14 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       _serial(() => _save(entry, editablePage));
 
   Future<void> _save(ArtworkEntry entry, PageTryDraft? page) async {
+    _damage.checkWritable();
     final ArtworkEntry? previous = byId(entry.id);
     final ArtworkEntry next = _normalizeEntry(entry);
     final String? name = next.paintedPhoto;
     Uint8List? previousPage;
     if (page != null) {
       if (name == null) throw StateError('The painted photo is missing');
-      previousPage = await editablePageStore.read(name);
+      previousPage = await readAttachmentOrThrow(editablePageStore, name);
     }
     try {
       if (page != null) {
@@ -234,6 +261,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     Iterable<String> markerIds, {
     String? expectedPaintedPhoto,
   }) => _serial(() async {
+    _damage.checkWritable();
     final ArtworkEntry? entry = byId(id);
     final String? oldPhoto = entry?.paintedPhoto;
     if (entry == null || oldPhoto == null) {
@@ -309,7 +337,8 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   Future<String> addPhoto(Uint8List bytes) => _photos.save(bytes);
 
   @override
-  Future<Uint8List?> photoBytes(String name) => _photos.read(name);
+  Future<Uint8List?> photoBytes(String name, {bool strict = false}) =>
+      strict ? readAttachmentOrThrow(_photos, name) : _photos.read(name);
 
   @override
   ArtworkPhotoStore get photoStore => _photos;
@@ -365,7 +394,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     ]);
     await _writeLiveVerified(raw);
     _entries = normalized;
-    await _refreshBackup(raw);
+    if (!_damage.damaged) await _refreshBackup(raw);
     _controller.add(_entries);
   }
 
@@ -380,14 +409,17 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     }
   }
 
-  Future<void> _writeVerified(String raw) async {
-    await _writeLiveVerified(raw);
-    await _storage.write(raw, backup: true);
-    _backupCurrent = true;
-  }
-
-  Future<void> _writeLiveVerified(String raw) async {
-    _decode(raw);
+  Future<void> _writeLiveVerified(
+    String raw, {
+    ArtworkDocument<ArtworkEntry>? document,
+  }) async {
+    _damage.checkWritable();
+    if (_store case final RecoveringKeyValueStore store) {
+      store.checkWritable([storageKey]);
+    }
+    if ((document ?? _decode(raw)).rejected != 0) {
+      throw const DataStoreException('the diary document did not verify');
+    }
     await _storage.write(raw);
   }
 
@@ -429,11 +461,10 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     );
   }
 
-  List<ArtworkEntry> _decode(String? raw) {
-    if (raw == null) return const <ArtworkEntry>[];
+  ArtworkDocument<ArtworkEntry> _decode(String raw) {
     final Object? decoded;
     try {
-      decoded = jsonDecode(raw);
+      decoded = _decodeJson(raw);
     } on FormatException catch (error) {
       throw DataStoreException(
         'could not parse the artwork diary: ${error.message}',
@@ -457,6 +488,6 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
         continue;
       }
     }
-    return entries;
+    return (records: entries, rejected: decoded.length - entries.length);
   }
 }

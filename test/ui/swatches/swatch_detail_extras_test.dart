@@ -728,6 +728,11 @@ void main() {
       await _open(tester, 'B08');
       await _expand(tester);
       // Deep into the sheet: the list of all brands.
+      final Finder section = _key('swatch-equivalents-disclosure');
+      await tester.scrollUntilVisible(section, 200, scrollable: _sheetScroll());
+      await tester.pumpAndSettle();
+      await tester.tap(section);
+      await tester.pumpAndSettle();
       final Finder all = _key('swatch-equivalents-all');
       await tester.scrollUntilVisible(all, 200, scrollable: _sheetScroll());
       await tester.pumpAndSettle();

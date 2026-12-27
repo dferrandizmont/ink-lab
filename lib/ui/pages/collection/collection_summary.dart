@@ -99,11 +99,13 @@ final class CollectionSummary {
   /// Summarises [state]'s collection of its active brand over [colors] (the
   /// catalogue of that brand). For the custom brand the numbers are the
   /// user's: their sets and all their markers, with and without colour, from
-  /// [custom].
+  /// [custom]. A caller that has already counted the owned catalogue colours
+  /// can pass [ownedMarkerCount].
   factory CollectionSummary.of(
     AppSettingsState state,
     List<MarkerColor> colors, {
     CustomCatalog? custom,
+    int? ownedMarkerCount,
   }) {
     final MarkerBrand brand = state.brand;
     if (brand.isCustom) {
@@ -130,12 +132,14 @@ final class CollectionSummary {
             ]
           : const <MarkerLine>[],
       setCount: sets.length,
-      markerCount: ownedColors(
-        colors: colors,
-        brand: brand,
-        ownedSetIds: state.settings.ownedSetIds,
-        ownedMarkerCodes: state.settings.extraMarkerIds,
-      ).length,
+      markerCount:
+          ownedMarkerCount ??
+          ownedColors(
+            colors: colors,
+            brand: brand,
+            ownedSetIds: state.settings.ownedSetIds,
+            ownedMarkerCodes: state.settings.extraMarkerIds,
+          ).length,
     );
   }
 

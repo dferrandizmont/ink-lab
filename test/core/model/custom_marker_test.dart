@@ -417,7 +417,14 @@ void main() {
         catalog.setsHolding('3572').map((CustomMarkerSet s) => s.id),
         <String>['s00000001', 's00000002'],
       );
-      expect(catalog.coloredCount, 3);
+      // The blender '0' stores white, and is not a colour: it stays in the
+      // catalogue and leaves the count.
+      expect(catalog.coloredCount, 2);
+      final CustomMarker blender = catalog.markers['0']!;
+      expect(blender.hasColor, isTrue);
+      expect(blender.isPigment, isFalse);
+      expect(CustomMarker.fromJson(blender.toJson()).isPigment, isFalse);
+      expect(catalog.toMarkerColors().map((c) => c.newCode), contains('0'));
       expect(catalog.membershipCount, 5);
       expect(catalog.clash('3572')!.code, '3572');
       expect(catalog.clash('X-1')!.code, 'X1');

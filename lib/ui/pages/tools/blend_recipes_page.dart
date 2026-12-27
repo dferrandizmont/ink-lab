@@ -44,7 +44,7 @@ class BlendRecipesPage extends StatelessWidget {
           initialData: scope.blendRecipes.recipes,
           builder: (BuildContext context, AsyncSnapshot<List<BlendRecipe>> s) {
             final List<BlendRecipe> recipes = s.data ?? const <BlendRecipe>[];
-            return ListView(
+            return ListView.builder(
               key: pageKey,
               padding: EdgeInsets.fromLTRB(
                 InkSpacing.gutter,
@@ -52,29 +52,35 @@ class BlendRecipesPage extends StatelessWidget {
                 InkSpacing.gutter,
                 InkSpacing.pageBottomOf(context),
               ),
-              children: <Widget>[
-                InkButton(
-                  key: const ValueKey<String>('recipes-add'),
-                  label: l10n.toolsBlendsNew,
-                  icon: InkIcons.plus,
-                  expand: true,
-                  onPressed: () =>
-                      BlendRecipePage.open(context, picker: picker),
-                ),
-                const SizedBox(height: InkSpacing.block),
-                if (recipes.isEmpty)
-                  EmptyState(
+              itemCount: 2 + (recipes.isEmpty ? 1 : recipes.length),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return InkButton(
+                    key: const ValueKey<String>('recipes-add'),
+                    label: l10n.toolsBlendsNew,
+                    icon: InkIcons.plus,
+                    expand: true,
+                    onPressed: () =>
+                        BlendRecipePage.open(context, picker: picker),
+                  );
+                }
+                if (index == 1) return const SizedBox(height: InkSpacing.block);
+                if (recipes.isEmpty) {
+                  return EmptyState(
                     key: const ValueKey<String>('recipes-empty'),
                     title: l10n.toolsBlendsEmptyTitle,
                     message: l10n.toolsBlendsEmptyBody,
                     icon: InkIcons.droplet,
-                  )
-                else
-                  for (final BlendRecipe recipe in recipes) ...<Widget>[
-                    _RecipeCard(recipe: recipe, picker: picker),
-                    const SizedBox(height: InkSpacing.buttonGap),
-                  ],
-              ],
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: InkSpacing.buttonGap),
+                  child: _RecipeCard(
+                    recipe: recipes[index - 2],
+                    picker: picker,
+                  ),
+                );
+              },
             );
           },
         ),

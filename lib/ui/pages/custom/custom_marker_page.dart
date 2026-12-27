@@ -287,107 +287,57 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
     final _CodeIssue issue = _issue(catalog);
     final String? canonical = issue.canonical ?? canonicalCustomCode(_rawCode);
     if (canonical == null || !issue.saveable || _sets.isEmpty) return;
+    final oldCode = widget.code;
+    final name = _name.text.trim();
+    final hex = _hex;
+    final source = _source;
+    final blender = _blenderNow();
+    final sets = Set<String>.of(_sets);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (_creating) {
-        if (!confirmedReuse && _reuseWarned != canonical) {
-          final CustomUsage usage = await service.usageOf(<String>[canonical]);
-          if (usage.inHistory) {
-            if (!mounted) return;
-            setState(() {
-              _busy = false;
-              _reuseWarned = canonical;
-            });
-            return;
-          }
+      if (canonical != oldCode &&
+          !confirmedReuse &&
+          _reuseWarned != canonical) {
+        final CustomUsage usage = await service.usageOf(<String>[canonical]);
+        if (usage.inHistory) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _reuseWarned = canonical;
+          });
+          return;
         }
-        await _create(service, canonical);
-      } else {
-        await _update(service, canonical);
       }
-      if (navigator.mounted) navigator.pop();
-    } on CustomMarkerOperationException catch (e) {
+      await service.saveMarkerEdit(
+        oldCode: oldCode,
+        code: canonical,
+        name: name,
+        hex: hex,
+        source: source,
+        blender: blender,
+        setIds: sets,
+      );
+      if (mounted) navigator.pop();
+    } catch (e) {
+      if (e is! Exception && e is! ArgumentError) rethrow;
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = switch (e.failure) {
-          CustomMarkerFailure.limitReached => context.l10n.importLimit(
-            customMaxMarkers,
-          ),
-          CustomMarkerFailure.lastSet => context.l10n.customErrorLastSet,
+        _error = switch (e) {
+          CustomMarkerOperationException(
+            failure: CustomMarkerFailure.limitReached,
+          ) =>
+            context.l10n.importLimit(customMaxMarkers),
+          CustomMarkerOperationException(
+            failure: CustomMarkerFailure.lastSet,
+          ) =>
+            context.l10n.customErrorLastSet,
           _ => context.l10n.customOperationFailed,
         };
       });
-    } on ArgumentError {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = context.l10n.customOperationFailed;
-      });
-    }
-  }
-
-  Future<void> _create(CustomMarkerService service, String code) async {
-    final List<String> order = <String>[
-      if (widget.setId != null && _sets.contains(widget.setId)) widget.setId!,
-      for (final String id in _sets)
-        if (id != widget.setId) id,
-    ];
-    final bool blender = _blenderNow();
-    await service.addMarker(
-      order.first,
-      code: code,
-      name: _name.text.trim(),
-      hex: blender ? 'ffffff' : _hex,
-      source: blender ? CustomColorSource.typed : _source,
-      blender: blender,
-    );
-    for (final String id in order.skip(1)) {
-      await service.addToSet(id, code);
-    }
-  }
-
-  Future<void> _update(CustomMarkerService service, String newCode) async {
-    final String old = widget.code!;
-    final CustomMarker before = service.repository.snapshot.markers[old]!;
-    String code = old;
-    if (newCode != old && !_locked) {
-      await service.renameCode(old, newCode);
-      code = newCode;
-    }
-    final String name = _name.text.trim();
-    final bool nameChanged = name != before.name;
-    final bool blenderChanged = _blender != before.blender;
-    if (nameChanged || blenderChanged) {
-      await service.updateMarker(
-        code,
-        name: nameChanged ? name : null,
-        blender: blenderChanged ? _blender : null,
-      );
-    }
-    final String? hex = _blender ? null : _hex;
-    if (hex == null && before.hasColor && !_blender) {
-      final CustomUndo undo = await service.clearColor(code);
-      await service.discard(undo);
-    } else if (hex != null && (hex != before.hex || _source != before.source)) {
-      await service.setColor(code, hex, _source ?? CustomColorSource.typed);
-    }
-    final CustomCatalog now = service.repository.snapshot;
-    final Set<String> had = <String>{
-      for (final CustomMarkerSet s in now.setsHolding(code)) s.id,
-    };
-    for (final String id in _sets.difference(had)) {
-      await service.addToSet(id, code);
-    }
-    for (final String id in had.difference(_sets)) {
-      final CustomDeleteResult result = await service.removeFromSet(
-        id,
-        <String>{code},
-      );
-      await service.discard(result.undo);
     }
   }
 
@@ -395,7 +345,7 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
   Widget build(BuildContext context) {
     return CustomCatalogBuilder(
       builder: (BuildContext context, CustomCatalog catalog) {
-        if (!_creating && catalog.markers[widget.code] == null) {
+        if (!_busy && !_creating && catalog.markers[widget.code] == null) {
           // The marker was deleted (here or by an Undo elsewhere).
           if (!_gone) {
             _gone = true;
@@ -410,7 +360,10 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
           onPopInvokedWithResult: (bool didPop, Object? result) async {
             if (!didPop && !_busy) await _confirmDiscard(context);
           },
-          child: _scaffold(context, catalog),
+          child: AbsorbPointer(
+            absorbing: _busy,
+            child: _scaffold(context, catalog),
+          ),
         );
       },
     );
@@ -439,7 +392,7 @@ class _CustomMarkerPageState extends State<CustomMarkerPage> {
         ? widget.setId
         : null;
     final bool reuseNotice =
-        _creating && _reuseWarned != null && _reuseWarned == issue.canonical;
+        _reuseWarned != null && _reuseWarned == issue.canonical;
     final String noticeText =
         _error ??
         switch (issue.kind) {

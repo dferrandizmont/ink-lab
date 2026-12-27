@@ -20,9 +20,9 @@ AiSettings settings({
   String textModel = 'model-a',
 }) => AiSettings(enabled: enabled, provider: provider, textModel: textModel);
 
-StoredAiSettingsRepository repository({AiSettings? value}) {
+Future<StoredAiSettingsRepository> repository({AiSettings? value}) async {
   final repo = StoredAiSettingsRepository(InMemoryKeyValueStore());
-  if (value != null) repo.replace(value);
+  if (value != null) await repo.replace(value);
   return repo;
 }
 
@@ -57,7 +57,7 @@ void main() {
         );
       });
       final service = serviceFor(
-        repository(value: settings(enabled: false)),
+        await repository(value: settings(enabled: false)),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         client,
       );
@@ -72,7 +72,7 @@ void main() {
 
     test('returns the local advisor when the provider is local', () async {
       final service = serviceFor(
-        repository(value: settings(provider: AiProvider.local)),
+        await repository(value: settings(provider: AiProvider.local)),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => completionResponse('{}')),
       );
@@ -87,7 +87,7 @@ void main() {
         return completionResponse('{}');
       });
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore(),
         client,
       );
@@ -110,7 +110,7 @@ void main() {
           ),
         );
         final service = serviceFor(
-          repository(value: settings(textModel: 'model-a')),
+          await repository(value: settings(textModel: 'model-a')),
           InMemorySecretStore({openRouterApiKeyName: _key}),
           client,
         );
@@ -143,7 +143,7 @@ void main() {
             ]),
           );
         });
-        final repo = repository(value: settings(textModel: 'model-a'));
+        final repo = await repository(value: settings(textModel: 'model-a'));
         final service = serviceFor(
           repo,
           InMemorySecretStore({openRouterApiKeyName: _key}),
@@ -169,7 +169,7 @@ void main() {
     );
 
     test('key availability is checked on every call', () async {
-      final repo = repository(value: settings());
+      final repo = await repository(value: settings());
       final secrets = InMemorySecretStore();
       final service = serviceFor(
         repo,
@@ -185,21 +185,21 @@ void main() {
 
     test('is not available while disabled, local or keyless', () async {
       final enabled = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => completionResponse('{}')),
       );
       expect(await enabled.isAiAvailable(), isTrue);
 
       final disabled = serviceFor(
-        repository(value: settings(enabled: false)),
+        await repository(value: settings(enabled: false)),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => completionResponse('{}')),
       );
       expect(await disabled.isAiAvailable(), isFalse);
 
       final keyless = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore(),
         MockClient((_) async => completionResponse('{}')),
       );
@@ -224,7 +224,7 @@ void main() {
         }),
       );
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         client,
       );
@@ -246,7 +246,7 @@ void main() {
         return jsonResponse({'data': <Object>[]});
       });
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: 'sk-or-v1-fake'}),
         client,
       );
@@ -279,7 +279,7 @@ void main() {
         });
       });
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         client,
       );
@@ -292,7 +292,7 @@ void main() {
 
     test('maps a 401 without leaking the key', () async {
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => errorResponse('invalid key $_key', 401)),
       );
@@ -307,7 +307,7 @@ void main() {
 
     test('maps a transport failure to a network error', () async {
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => throw http.ClientException('down')),
       );
@@ -327,7 +327,7 @@ void main() {
         return jsonResponse({'data': <Object>[]});
       });
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore(),
         client,
       );
@@ -346,7 +346,7 @@ void main() {
     test('testConnection and loadModels make no request', () async {
       var requests = 0;
       final service = serviceFor(
-        repository(value: settings(enabled: false)),
+        await repository(value: settings(enabled: false)),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async {
           requests++;
@@ -367,7 +367,7 @@ void main() {
 
     test('they read no key either', () async {
       final service = serviceFor(
-        repository(value: settings(enabled: false)),
+        await repository(value: settings(enabled: false)),
         _CountingSecretStore(),
         MockClient((_) async => jsonResponse({'data': <Object>[]})),
       );
@@ -379,7 +379,7 @@ void main() {
     });
 
     test('they work again once the AI is turned on', () async {
-      final repo = repository(value: settings(enabled: false));
+      final repo = await repository(value: settings(enabled: false));
       var requests = 0;
       final service = serviceFor(
         repo,
@@ -401,7 +401,9 @@ void main() {
 
   group('turning the AI off during a model download', () {
     test('cancels the tracker and tells the platform', () async {
-      final repo = repository(value: settings(provider: AiProvider.onDevice));
+      final repo = await repository(
+        value: settings(provider: AiProvider.onDevice),
+      );
       final live = StreamController<OnDeviceDownloadEvent>();
       addTearDown(live.close);
       final platform = FakeOnDevicePlatform(
@@ -435,7 +437,9 @@ void main() {
     });
 
     test('cancelling with no download asks ML Kit nothing', () async {
-      final repo = repository(value: settings(provider: AiProvider.onDevice));
+      final repo = await repository(
+        value: settings(provider: AiProvider.onDevice),
+      );
       final platform = FakeOnDevicePlatform();
       final service = AiService(
         aiSettings: repo,
@@ -458,7 +462,7 @@ void main() {
   group('loadModels', () {
     test('returns the filtered catalog', () async {
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient(
           (_) async => jsonResponse({
@@ -486,7 +490,7 @@ void main() {
     test('reports a missing key without a request', () async {
       var called = false;
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore(),
         MockClient((_) async {
           called = true;
@@ -505,7 +509,7 @@ void main() {
 
     test('maps a server error', () async {
       final service = serviceFor(
-        repository(value: settings()),
+        await repository(value: settings()),
         InMemorySecretStore({openRouterApiKeyName: _key}),
         MockClient((_) async => errorResponse('boom', 503)),
       );

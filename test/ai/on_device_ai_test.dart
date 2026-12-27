@@ -438,15 +438,15 @@ void main() {
   });
 
   group('AiService with the on-device provider', () {
-    AiService serviceOver(
+    Future<AiService> serviceOver(
       FakeOnDevicePlatform platform, {
       bool enabled = true,
       AiProvider provider = AiProvider.onDevice,
-    }) {
+    }) async {
       final StoredAiSettingsRepository repo = StoredAiSettingsRepository(
         InMemoryKeyValueStore(),
       );
-      repo.replace(AiSettings(enabled: enabled, provider: provider));
+      await repo.replace(AiSettings(enabled: enabled, provider: provider));
       return AiService(
         aiSettings: repo,
         // No key anywhere and no HTTP: anything that touches either fails.
@@ -458,9 +458,9 @@ void main() {
 
     test('is available only when the model is downloaded', () async {
       expect(
-        await serviceOver(
+        await (await serviceOver(
           FakeOnDevicePlatform(currentStatus: OnDeviceStatus.available),
-        ).isAiAvailable(),
+        )).isAiAvailable(),
         isTrue,
       );
       for (final OnDeviceStatus status in <OnDeviceStatus>[
@@ -469,17 +469,17 @@ void main() {
         OnDeviceStatus.downloading,
       ]) {
         expect(
-          await serviceOver(FakeOnDevicePlatform(currentStatus: status))
+          await (await serviceOver(FakeOnDevicePlatform(currentStatus: status)))
               .isAiAvailable(),
           isFalse,
           reason: status.name,
         );
       }
       expect(
-        await serviceOver(
+        await (await serviceOver(
           FakeOnDevicePlatform(),
           enabled: false,
-        ).isAiAvailable(),
+        )).isAiAvailable(),
         isFalse,
       );
     });
@@ -491,7 +491,8 @@ void main() {
         ]),
       );
 
-      final PaletteAdvisor advisor = await serviceOver(platform).buildAdvisor();
+      final PaletteAdvisor advisor = await (await serviceOver(platform))
+          .buildAdvisor();
       final PaletteAdvice advice = await advisor.advise(
         _request(base: collection.first),
       );
@@ -509,7 +510,8 @@ void main() {
         output: 'not json at all',
       );
 
-      final PaletteAdvisor advisor = await serviceOver(platform).buildAdvisor();
+      final PaletteAdvisor advisor = await (await serviceOver(platform))
+          .buildAdvisor();
       final PaletteAdvice advice = await advisor.advise(
         _request(base: collection.first),
       );
@@ -525,7 +527,8 @@ void main() {
         failure: OnDeviceGenerateFailure.failed,
       );
 
-      final PaletteAdvisor advisor = await serviceOver(platform).buildAdvisor();
+      final PaletteAdvisor advisor = await (await serviceOver(platform))
+          .buildAdvisor();
       final PaletteAdvice advice = await advisor.advise(
         _request(base: collection.first),
       );
@@ -538,7 +541,8 @@ void main() {
         currentStatus: OnDeviceStatus.downloadable,
       );
 
-      final PaletteAdvisor advisor = await serviceOver(platform).buildAdvisor();
+      final PaletteAdvisor advisor = await (await serviceOver(platform))
+          .buildAdvisor();
       final PaletteAdvice advice = await advisor.advise(
         _request(base: collection.first),
       );
@@ -550,7 +554,7 @@ void main() {
   });
 
   group('AiSettingsController on-device state', () {
-    AiSettingsController controllerOver(
+    Future<AiSettingsController> controllerOver(
       FakeOnDevicePlatform platform, {
       bool enabled = true,
       bool downloadAlreadyRunning = false,
@@ -561,12 +565,12 @@ void main() {
         Duration.zero,
         Duration.zero,
       ],
-    }) {
+    }) async {
       final StoredAiSettingsRepository repo = StoredAiSettingsRepository(
         InMemoryKeyValueStore(),
       );
       // The platform is only asked while the AI is on.
-      if (enabled) unawaited(repo.setEnabled(true));
+      if (enabled) await repo.setEnabled(true);
       final InMemorySecretStore secrets = InMemorySecretStore();
       final AiService service = AiService(
         aiSettings: repo,
@@ -585,7 +589,7 @@ void main() {
     }
 
     test('hides the provider while unavailable', () async {
-      final AiSettingsController controller = controllerOver(
+      final AiSettingsController controller = await controllerOver(
         FakeOnDevicePlatform(currentStatus: OnDeviceStatus.unavailable),
       );
       addTearDown(controller.dispose);
@@ -602,7 +606,7 @@ void main() {
           OnDeviceDownloadCompleted(),
         ],
       );
-      final AiSettingsController controller = controllerOver(platform);
+      final AiSettingsController controller = await controllerOver(platform);
       addTearDown(controller.dispose);
       await controller.initialize();
       expect(controller.onDeviceSupported, isTrue);
@@ -626,7 +630,7 @@ void main() {
             OnDeviceDownloadFailed('network'),
           ],
         );
-        final AiSettingsController controller = controllerOver(platform);
+        final AiSettingsController controller = await controllerOver(platform);
         addTearDown(controller.dispose);
         await controller.initialize();
 
@@ -652,7 +656,7 @@ void main() {
               OnDeviceStatus.available,
             ],
           );
-          final AiSettingsController controller = controllerOver(
+          final AiSettingsController controller = await controllerOver(
             platform,
             downloadAlreadyRunning: reattached,
           );
@@ -696,7 +700,7 @@ void main() {
               OnDeviceStatus.available,
             ],
           );
-          final AiSettingsController controller = controllerOver(
+          final AiSettingsController controller = await controllerOver(
             platform,
             settleDelays: const <Duration>[Duration.zero, Duration.zero],
           );
@@ -730,7 +734,7 @@ void main() {
           OnDeviceStatus.available,
         ],
       );
-      final AiSettingsController controller = controllerOver(platform);
+      final AiSettingsController controller = await controllerOver(platform);
       addTearDown(controller.dispose);
       await controller.initialize();
       final int before = platform.statusCalls;
@@ -756,7 +760,7 @@ void main() {
           OnDeviceStatus.available,
         ],
       );
-      final AiSettingsController controller = controllerOver(
+      final AiSettingsController controller = await controllerOver(
         platform,
         settleDelays: const <Duration>[Duration(seconds: 1)],
       );
@@ -787,7 +791,7 @@ void main() {
             OnDeviceDownloadCompleted(),
           ],
         );
-        final AiSettingsController controller = controllerOver(platform);
+        final AiSettingsController controller = await controllerOver(platform);
         addTearDown(controller.dispose);
         await controller.initialize();
         bool triedAgain = false;
@@ -820,7 +824,7 @@ void main() {
           OnDeviceStatus.available,
         ],
       );
-      final AiSettingsController controller = controllerOver(
+      final AiSettingsController controller = await controllerOver(
         platform,
         settleDelays: const <Duration>[
           Duration(seconds: 1),
@@ -856,7 +860,7 @@ void main() {
         ],
         statusAfterDownload: OnDeviceStatus.downloadable,
       );
-      final AiSettingsController controller = controllerOver(
+      final AiSettingsController controller = await controllerOver(
         platform,
         settleDelays: const <Duration>[Duration(seconds: 1)],
       );
@@ -886,7 +890,7 @@ void main() {
             OnDeviceDownloadFailed('AICore download failed'),
           ],
         );
-        final AiSettingsController controller = controllerOver(platform);
+        final AiSettingsController controller = await controllerOver(platform);
         addTearDown(controller.dispose);
         await controller.initialize();
         final int before = platform.statusCalls;
@@ -904,7 +908,7 @@ void main() {
       'AI off: initialize makes no call and reports it unavailable',
       () async {
         final FakeOnDevicePlatform platform = FakeOnDevicePlatform();
-        final AiSettingsController controller = controllerOver(
+        final AiSettingsController controller = await controllerOver(
           platform,
           enabled: false,
         );

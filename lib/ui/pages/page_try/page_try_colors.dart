@@ -71,10 +71,16 @@ final class PageTryFilter {
   int get hashCode => Object.hash(brand, group);
 }
 
-/// A palette to paint with: its name and its markers in order.
+/// A palette to paint with: its name and its pigments in order.
 @immutable
 final class PageTryPalette {
-  const PageTryPalette({this.id, required this.name, required this.colors});
+  PageTryPalette({
+    this.id,
+    required this.name,
+    required List<MarkerColor> colors,
+  }) : colors = List<MarkerColor>.unmodifiable(
+         colors.where((MarkerColor c) => !isColourlessBlender(c)),
+       );
 
   /// The saved palette id, or `null` for the one that came from the Palette
   /// tab.
@@ -264,8 +270,8 @@ List<MarkerColor> pageTryFilterColors(
 /// one), with no change at all.
 int pageTryColorInt(MarkerColor color) => hexToRgb(color.hex).colorInt;
 
-/// The saved [palette] with its markers read from the catalogue; a marker the
-/// catalogue no longer has is left out.
+/// The saved [palette] as paint colours. Only pigments that still resolve in
+/// the catalogue are offered for painting.
 Future<PageTryPalette> resolveSavedPalette(
   AppScope scope,
   SavedPalette palette,

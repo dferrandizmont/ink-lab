@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/core/color_vision.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_reveal.dart';
@@ -34,6 +35,36 @@ Future<void> openPreview(WidgetTester tester, PageTrySession session) async {
 void main() {
   setUpAll(loadAppFonts);
   tearDown(() => PageTrySession.shared = null);
+
+  testWidgets('colour-blindness labels stay whole at 1.3 text scale', (
+    WidgetTester tester,
+  ) async {
+    final PageTrySession session = fakeSession();
+    await pumpPageTry(
+      tester,
+      session,
+      size: const Size(320, 844),
+      textScale: 1.3,
+    );
+    await openPaintStage(tester, session);
+    await frames(tester);
+    await tester.tap(key('page-try-view-open'));
+    await frames(tester);
+
+    for (final String label in <String>[
+      l10n.paletteVisionProtanopia,
+      l10n.paletteVisionDeuteranopia,
+      l10n.paletteVisionTritanopia,
+    ]) {
+      final RenderParagraph text = tester.renderObject<RenderParagraph>(
+        find.text(label),
+      );
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: label.length),
+      );
+      expect(boxes.map((box) => box.top).toSet(), hasLength(1), reason: label);
+    }
+  });
 
   testWidgets('the colour-blindness types switch the simulation on', (
     WidgetTester tester,

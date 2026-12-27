@@ -293,7 +293,7 @@ final RegExp _colourToken = RegExp(
 final RegExp _titleColourToken = RegExp(
   r'(?<![0-9A-Za-z])#(?:[0-9A-Fa-f]{6}|none)(?![0-9A-Za-z])',
 );
-final RegExp _trailingNoneToken = RegExp(r'\s+#none$');
+final RegExp _trailingNoneToken = RegExp(r'[\s,;]#none$', caseSensitive: false);
 final RegExp _headerStart = RegExp(r'^ink lab set\b', caseSensitive: false);
 final RegExp _strictHeader = RegExp(r'^Ink Lab set v(\d+):(?:[ \t](.*))?$');
 
@@ -476,6 +476,13 @@ _RawRecord _readRecord(String segment) {
   if (s.startsWith('"')) return _readQuoted(s);
   final String codeToken = _codeToken.firstMatch(s)?.group(0) ?? '';
   String rest = s.substring(codeToken.length);
+  final RegExpMatch? noColour = _trailingNoneToken.firstMatch(rest);
+  if (noColour != null) {
+    return _RawRecord(
+      codeToken: codeToken,
+      name: _cleanName(rest.substring(0, noColour.start)),
+    );
+  }
   String? hex;
   final RegExpMatch? token = _trailingColourToken.firstMatch(rest);
   final RegExpMatch? field = token == null
@@ -524,7 +531,9 @@ _RawRecord _readQuoted(String s) {
   String? hex;
   if (fields.length >= 2) {
     hex = normalizeCustomHex(fields.last);
-    if (hex != null) fields.removeLast();
+    if (hex != null || fields.last.toLowerCase() == '#none') {
+      fields.removeLast();
+    }
   }
   return _RawRecord(
     codeToken: fields.first,

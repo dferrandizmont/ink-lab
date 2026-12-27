@@ -180,6 +180,63 @@ void main() {
   });
 
   group('a quick variation', () {
+    for (final explicit in [false, true]) {
+      testWidgets(
+        'every chip excludes the ${explicit ? 'explicit' : 'scene default'} base',
+        (tester) async {
+          await pumpPalette(
+            tester,
+            setup: (scope) => scope.settings.setCollection(
+              AppSettings(ownedSetIds: {'classic_40'}),
+            ),
+          );
+          tester.view.physicalSize = const Size(1280, 920);
+          await tester.pumpAndSettle();
+          await choosePaletteType(tester, 'palette-scenario-toggle');
+          await openPaletteSceneSheet(tester);
+          await tester.enterText(_key('palette-scene-search'), 'Candy Stripes');
+          await tester.pumpAndSettle();
+          await tester.tap(_key('palette-scene-candyStripes'));
+          await tester.pumpAndSettle();
+          if (explicit) await chooseBase(tester, 'RV111');
+
+          List<String?> strip() =>
+              tester.widget<PaletteStrip>(find.byType(PaletteStrip)).labels!;
+          final initial = strip();
+          expect(initial.first, 'RV111');
+          if (explicit) await toggleRowLock(tester, initial[2]!);
+
+          for (final title in [
+            'More vibrant',
+            'Softer',
+            'Higher contrast',
+            'Warmer',
+            'Cooler',
+          ]) {
+            final chip = find.text(title);
+            await tester.ensureVisible(chip);
+            await tester.pumpAndSettle();
+            expect(chip.hitTestable(), findsOneWidget);
+            await tester.tap(chip);
+            await tester.pumpAndSettle();
+            expect(
+              strip().where((code) => code == initial.first),
+              hasLength(1),
+              reason: title,
+            );
+            if (explicit) expect(strip()[2], initial[2], reason: title);
+            final notice = find.text(l10n.paletteVariationApplied(title));
+            if (title == 'More vibrant') expect(notice, findsOneWidget);
+            if (notice.evaluate().isNotEmpty) {
+              await tester.tap(find.text(l10n.paletteUndoButton));
+              await tester.pumpAndSettle();
+            }
+            expect(strip(), initial, reason: title);
+          }
+        },
+      );
+    }
+
     testWidgets('is told once, by the Undo snack bar, and Undo restores', (
       tester,
     ) async {

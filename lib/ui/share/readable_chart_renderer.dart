@@ -7,7 +7,9 @@ import '../../core/chart_reading/chart_page_code.dart';
 import '../../core/chart_reading/readable_chart_layout.dart';
 import '../../core/layout_rect.dart';
 import '../../core/swatch_chart_layout.dart';
+import 'chart_strip_renderer.dart';
 import 'image_painting.dart';
+import 'opaque_image_encoder.dart';
 import 'share_sink.dart';
 import 'swatch_chart_renderer.dart';
 
@@ -53,24 +55,32 @@ final class ReadableChartSpec {
   );
 }
 
-/// Renders every page of [spec] as a PNG (A4 portrait, 300 dpi), one after
-/// the other so only one page is in memory at a time.
-Future<List<Uint8List>> renderReadableChart(ReadableChartSpec spec) async {
-  final List<Uint8List> images = <Uint8List>[];
-  for (int page = 0; page < spec.pageCount; page++) {
-    images.add(await renderReadableChartPage(spec, page));
-  }
-  return images;
-}
+/// Renders every page of [spec] as an A4 portrait PNG at 300 dpi.
+Future<List<Uint8List>> renderReadableChart(
+  ReadableChartSpec spec, {
+  bool Function()? wanted,
+}) => _renderPages(spec, <int>[
+  for (int page = 0; page < spec.pageCount; page++) page,
+], wanted);
 
 /// Renders page [pageIndex] (0-based) of the chart.
 Future<Uint8List> renderReadableChartPage(
   ReadableChartSpec spec,
   int pageIndex,
-) => renderPng(
+) async => (await _renderPages(spec, <int>[pageIndex], null)).single;
+
+Future<List<Uint8List>> _renderPages(
+  ReadableChartSpec spec,
+  List<int> pages,
+  bool Function()? wanted,
+) => renderChartPages(
+  pages: pages,
   width: ReadableChart.pageWidth.round(),
   height: ReadableChart.pageHeight.round(),
-  paint: (Canvas canvas) => paintReadableChartPage(canvas, spec, pageIndex),
+  paint: (Canvas canvas, int index) =>
+      paintReadableChartPage(canvas, spec, index),
+  format: OpaqueFormat.png,
+  wanted: wanted,
 );
 
 /// Paints page [pageIndex] (0-based) on [canvas], 2480 x 3508: the usual
@@ -109,16 +119,27 @@ void paintChartRegistration(Canvas canvas, PageCode code) {
 
 /// Renders the chart and hands every page to the share sheet at once, so the
 /// user can print or save the whole chart.
-Future<void> shareReadableChart(ShareSink sink, ReadableChartSpec spec) async {
-  final List<Uint8List> pages = await renderReadableChart(spec);
+Future<void> shareReadableChart(
+  ShareSink sink,
+  ReadableChartSpec spec, {
+  bool Function()? wanted,
+}) async {
+  final List<Uint8List> pages;
+  try {
+    pages = await renderReadableChart(spec, wanted: wanted);
+  } on ChartExportCancelled {
+    return;
+  }
   final String slug = _slug(spec.setName);
-  await sink.shareImages(<ShareImage>[
+  final List<ShareImage> images = <ShareImage>[
     for (int i = 0; i < pages.length; i++)
       ShareImage(
         bytes: pages[i],
         name: 'ink-lab-$slug-chart-${i + 1}-of-${pages.length}.png',
       ),
-  ], subject: '${spec.setName} · ${spec.title}');
+  ];
+  if (wanted != null && !wanted()) return;
+  await sink.shareImages(images, subject: '${spec.setName} · ${spec.title}');
 }
 
 String _slug(String text) {

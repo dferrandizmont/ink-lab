@@ -6,6 +6,7 @@ import 'brand_scoping.dart';
 import 'data_exceptions.dart';
 import 'key_value_store.dart';
 import 'replay_stream.dart';
+import 'user_data_recovery.dart';
 
 /// A set of markers, by brand-scoped id (`brandId:CODE`): the shape of the
 /// wishlist and of the dried-out markers.
@@ -48,10 +49,12 @@ abstract class ColorIdSetRepository {
   /// Adds [add] and takes out [remove] in one write, applied to the set as it
   /// is when the write runs (after the writes queued before it), and answers
   /// what really changed. The set is written even when nothing changes, so a
-  /// rollback also repairs what is on disk.
+  /// rollback also repairs what is on disk. A stale [expectedRevision] skips
+  /// the write.
   Future<({Set<String> added, Set<String> removed})> update({
     Iterable<String> add = const <String>[],
     Iterable<String> remove = const <String>[],
+    int? expectedRevision,
   });
 }
 
@@ -116,7 +119,7 @@ class StoredColorIdSetRepository implements ColorIdSetRepository {
 
   @override
   Future<void> load() async {
-    _ids = _normalize(_decode(await _store.getString(key)));
+    _ids = _normalize(await _store.readDecoded(key, _decode));
     _revision++;
     _controller.add(_ids);
   }
@@ -158,7 +161,11 @@ class StoredColorIdSetRepository implements ColorIdSetRepository {
   Future<({Set<String> added, Set<String> removed})> update({
     Iterable<String> add = const <String>[],
     Iterable<String> remove = const <String>[],
+    int? expectedRevision,
   }) => _serial(() async {
+    if (expectedRevision != null && _revision != expectedRevision) {
+      return (added: const <String>{}, removed: const <String>{});
+    }
     final Set<String> adding = scopedColorIds(add);
     final Set<String> removing = scopedColorIds(remove);
     final Set<String> before = _ids;

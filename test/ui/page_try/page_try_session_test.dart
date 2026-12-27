@@ -18,7 +18,6 @@ import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/data/page_try_draft.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_colors.dart';
-import 'package:ink_lab/ui/pages/page_try/page_try_export.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_page.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_session.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_view.dart';
@@ -72,6 +71,98 @@ Future<void> _openPrefilledPage(PageTrySession session) async {
 void main() {
   setUpAll(loadAppFonts);
   tearDown(() => PageTrySession.shared = null);
+
+  testWidgets('export captures a queued marker-only edit with its history', (
+    tester,
+  ) async {
+    final session = await _painted(tester);
+    addTearDown(session.dispose);
+    final replacement = _orange.copyWith(newCode: 'T10');
+    await tester.runAsync(() async {
+      final before = (await session.exportPage(includeSnapshot: true))!;
+      session.selectColor(replacement);
+      final edit = session.tapAt(leftZonePixel.x, leftZonePixel.y);
+      final pending = session.exportPage(includeSnapshot: true);
+      await edit;
+      final after = (await pending)!;
+      expect(after.png, before.png);
+      expect(
+        after.draft!.snapshot.paintState['revision'],
+        before.draft!.snapshot.paintState['revision'],
+      );
+      expect(after.draft!.markerIds, [replacement.colorId]);
+      await session.undo();
+      expect(
+        (await session.exportPage(includeSnapshot: true))!.draft!.markerIds,
+        [_orange.colorId],
+      );
+      await session.redo();
+      expect(
+        (await session.exportPage(includeSnapshot: true))!.draft!.markerIds,
+        [replacement.colorId],
+      );
+      await session.restoreDraft(after.draft!);
+      await session.undo();
+      expect(session.usedMarkers.single.markerId, _orange.colorId);
+    });
+  });
+
+  testWidgets('suspension skips queued exports and discards active results', (
+    tester,
+  ) async {
+    final session = await _painted(tester);
+    addTearDown(session.dispose);
+    await tester.runAsync(() async {
+      final started = Completer<void>();
+      final active = session.exportPage(
+        includeSnapshot: true,
+        wanted: () {
+          if (!started.isCompleted) started.complete();
+          return true;
+        },
+      );
+      await started.future;
+      final queued = session.exportPage(
+        includeSnapshot: false,
+        wanted: () => throw StateError('A stale request should be skipped'),
+      );
+      await session.suspend();
+      expect(await active, isNull);
+      expect(await queued, isNull);
+      await session.resume();
+      expect(session.usedMarkers.single.markerId, _orange.colorId);
+      expect(await session.exportPage(includeSnapshot: false), isNotNull);
+    });
+  });
+
+  testWidgets('desktop session benchmark', (tester) async {
+    final starts = LineArtEngine.debugStartCount;
+    final session = fakeSession(page: syntheticPage(width: 1600, height: 1600));
+    addTearDown(session.dispose);
+    await openPaintStage(tester, session);
+    await tester.runAsync(() async {
+      session.selectColor(_orange);
+      await session.tapAt(200, 600);
+      final timer = Stopwatch()..start();
+      for (final type in ColorVisionType.values) {
+        await session.setView(PageTryView(vision: type));
+      }
+      timer.stop();
+      final exportTimer = Stopwatch()..start();
+      final result = (await session.exportPage(includeSnapshot: true))!;
+      exportTimer.stop();
+      final engineStarts = LineArtEngine.debugStartCount - starts;
+      final snapshotBytes = result.draft!.snapshot.toBytes().length;
+      // ignore: avoid_print
+      print(
+        'P09 session 1600×1600: $engineStarts engine start, '
+        '${result.png.length} PNG bytes, $snapshotBytes snapshot bytes, '
+        '${timer.elapsedMilliseconds} ms for four views and texture uploads, '
+        '${exportTimer.elapsedMilliseconds} ms for Diary capture',
+      );
+      expect(engineStarts, 1);
+    });
+  }, skip: !const bool.fromEnvironment('PAGE_TRY_BENCHMARK'));
 
   testWidgets('marker usage and highlight follow paint and marker-only edits', (
     WidgetTester tester,
@@ -152,12 +243,26 @@ void main() {
           await tilePixel(tester, session, 260, 240),
           _rgb(ColorVision.simulate('c8e2d1', view.simulation!)),
         );
+        await tester.runAsync(() async {
+          session.selectColor(_orange);
+          await session.tapAt(260, 240);
+        });
+        expect(
+          await tilePixel(tester, session, 260, 240),
+          _rgb(ColorVision.simulate(_orange.hex, view.simulation!)),
+        );
+        await tester.runAsync(session.undo);
+        expect(
+          await tilePixel(tester, session, 260, 240),
+          _rgb(ColorVision.simulate('c8e2d1', view.simulation!)),
+        );
       }
 
-      final png = (await tester.runAsync(() async {
-        final snapshot = (await session.captureSnapshot())!;
-        return encodePageTryPng(snapshot);
-      }))!;
+      final exported = (await tester.runAsync(
+        () => session.exportPage(includeSnapshot: false),
+      ))!;
+      expect(exported.draft, isNull);
+      final png = exported.png;
       final output = image.decodePng(png)!;
       final pixel = output.getPixel(260, 240);
       expect([pixel.r, pixel.g, pixel.b], _rgb(green.hex));

@@ -7,6 +7,7 @@ import '../../../core/blending_chain.dart' show isColourlessBlender;
 import '../../../core/collection_selection.dart';
 import '../../../core/models.dart';
 import '../../../core/set_advisor.dart';
+import '../../../data/app_settings_state.dart';
 
 /// Whether the Set advisor has something to say to this user: the active brand
 /// sells sets with published contents (Ohuhu), or the user owns Ohuhu markers
@@ -133,8 +134,16 @@ final class SetAdvisorData {
 /// What the "Add to wishlist" of each set put there, so that its "Remove"
 /// takes back exactly that and nothing the user had on the list before. Lives
 /// as long as the wishlist (the session of the app).
-final Expando<Map<String, Set<String>>> _addedBySet =
-    Expando<Map<String, Set<String>>>('setAdvisorAdded');
+typedef _WishlistBatch = ({int revision, Set<String> ids});
+
+final _addedBySet = Expando<Map<String, _WishlistBatch>>('setAdvisorAdded');
+
+typedef SetWishlist = ({
+  Set<String> fresh,
+  Set<String> wished,
+  Set<String> pending,
+  Set<String> added,
+});
 
 /// Keeps [data] in step with the collection, the dried-out markers, the
 /// colours of the catalogue and the wishlist.
@@ -157,6 +166,7 @@ class SetAdvisorModel extends ChangeNotifier {
   bool _failed = false;
   bool _disposed = false;
   bool _writing = false;
+  Future<void> _loading = Future<void>.value();
   String? _signature;
   int _generation = 0;
 
@@ -166,35 +176,105 @@ class SetAdvisorModel extends ChangeNotifier {
   /// The catalogue could not be read.
   bool get failed => _failed;
 
-  /// The wishlist ids that "Add" of [set] put on the list and are still there.
-  Set<String> addedBy(OhuhuSet set) =>
-      (_addedBySet[scope.wishlist]?[set.id] ?? const <String>{}).intersection(
-        scope.wishlist.ids,
-      );
+  bool get writing => _writing;
+
+  SetWishlist wishesFor(SetAdviceEntry entry) {
+    final fresh = {for (final color in entry.freshMarkers) color.colorId};
+    final wished = fresh.intersection(scope.wishlist.ids);
+    return (
+      fresh: fresh,
+      wished: wished,
+      pending: fresh.difference(wished),
+      added: _addedBy(entry.set).intersection(wished),
+    );
+  }
+
+  Set<String> _addedBy(OhuhuSet set) {
+    final batch = _addedBySet[scope.wishlist]?[set.id];
+    return batch?.revision == scope.wishlist.revision
+        ? batch!.ids
+        : const <String>{};
+  }
 
   /// Puts [ids] on the wishlist and remembers which were new.
-  Future<void> addToWishlist(OhuhuSet set, Iterable<String> ids) =>
-      _write(() async {
-        final Set<String> before = addedBy(set);
-        final ({Set<String> added, Set<String> removed}) result = await scope
-            .wishlist
-            .update(add: ids);
-        (_addedBySet[scope.wishlist] ??= <String, Set<String>>{})[set.id] =
-            <String>{...before, ...result.added};
-      });
-
-  /// Takes back what "Add" of [set] put on the wishlist.
-  Future<void> removeFromWishlist(OhuhuSet set) => _write(() async {
-    final Set<String> added = addedBy(set);
-    if (added.isEmpty) return;
-    await scope.wishlist.update(remove: added);
-    _addedBySet[scope.wishlist]?.remove(set.id);
+  Future<void> addToWishlist(OhuhuSet set, Set<String> ids) => _write(() async {
+    final latest = await _latestWishes(set);
+    if (latest == null) return;
+    await _updateWishlist(set, add: ids.intersection(latest.pending));
   });
+
+  Future<void> removeFromWishlist(
+    OhuhuSet set,
+    Future<bool> Function(int count) confirm,
+  ) => _write(() async {
+    final entry = _data?.entryOf(set);
+    if (entry == null) return;
+    final wishes = wishesFor(entry);
+    final exact = wishes.added.isNotEmpty;
+    final chosen = exact ? wishes.added : wishes.wished;
+    if (chosen.isEmpty) return;
+    final int revision = scope.wishlist.revision;
+    if (!exact && !await confirm(chosen.length)) return;
+    final latest = await _latestWishes(set);
+    if (latest == null || (exact && revision != scope.wishlist.revision)) {
+      return;
+    }
+    await _updateWishlist(set, remove: chosen.intersection(latest.wished));
+  });
+
+  Future<SetWishlist?> _latestWishes(OhuhuSet set) async {
+    // Drain any catalogue or ownership change that happened during the dialog.
+    _reload();
+    Future<void> loading;
+    do {
+      loading = _loading;
+      await loading;
+    } while (!_disposed && !identical(loading, _loading));
+    final entry = _disposed ? null : _data?.entryOf(set);
+    return entry == null ? null : wishesFor(entry);
+  }
+
+  Future<void> _updateWishlist(
+    OhuhuSet set, {
+    Set<String> add = const {},
+    Set<String> remove = const {},
+  }) async {
+    if (add.isEmpty && remove.isEmpty) return;
+    final wishlist = scope.wishlist;
+    final int revision = wishlist.revision;
+    final result = await wishlist.update(
+      add: add,
+      remove: remove,
+      expectedRevision: revision,
+    );
+    if (wishlist.revision != revision + 1 ||
+        (result.added.isEmpty && result.removed.isEmpty)) {
+      return;
+    }
+
+    // Only advance batches across writes whose exact changes we know.
+    final batches = _addedBySet[wishlist] ??= {};
+    batches.removeWhere((_, batch) => batch.revision != revision);
+    batches.updateAll(
+      (_, batch) => (
+        revision: wishlist.revision,
+        ids: batch.ids.difference(result.removed),
+      ),
+    );
+    if (result.added.isNotEmpty) {
+      batches[set.id] = (
+        revision: wishlist.revision,
+        ids: {...?batches[set.id]?.ids, ...result.added},
+      );
+    }
+    batches.removeWhere((_, batch) => batch.ids.isEmpty);
+  }
 
   /// One write at a time: a double tap acts once.
   Future<void> _write(Future<void> Function() action) async {
-    if (_writing) return;
+    if (_writing || _disposed) return;
     _writing = true;
+    _notify();
     try {
       await action();
     } finally {
@@ -203,7 +283,7 @@ class SetAdvisorModel extends ChangeNotifier {
     }
   }
 
-  Future<void> _reload() async {
+  void _reload() {
     final state = scope.settings.state;
     final AppSettings settings = state.settings;
     final List<String> sets = settings.ownedSetIds.toList()..sort();
@@ -214,7 +294,14 @@ class SetAdvisorModel extends ChangeNotifier {
         '${scope.markers.colorRevision}';
     if (signature == _signature) return;
     _signature = signature;
-    final int generation = ++_generation;
+    _loading = _load(state, settings, ++_generation);
+  }
+
+  Future<void> _load(
+    AppSettingsState state,
+    AppSettings settings,
+    int generation,
+  ) async {
     if (!setAdvisorSupported(state.brand, settings)) {
       _data = SetAdvisorData(
         brand: state.brand,

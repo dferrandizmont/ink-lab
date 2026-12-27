@@ -16,6 +16,7 @@ import 'package:ink_lab/ui/pages/tools/blend_chart_page.dart';
 import 'package:ink_lab/ui/pages/tools/collection_snapshot.dart';
 import 'package:ink_lab/ui/shell/app_shell.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
+import 'package:ink_lab/ui/widgets/palette_strip.dart';
 
 import '../../support/l10n.dart';
 import '../../support/tap_targets.dart';
@@ -469,6 +470,21 @@ void main() {
       tester.view.physicalSize = screen;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      Future<void> showSave() async {
+        if (key('palette-save').evaluate().isNotEmpty) return;
+        await tester.scrollUntilVisible(
+          key('palette-save'),
+          250,
+          scrollable: find
+              .descendant(
+                of: find.byType(PalettePage),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+      }
+
       final AppScope scope = AppScope.inMemory(
         markers: diskMarkers(),
         settingsState: mixOffSettings(),
@@ -506,6 +522,47 @@ void main() {
           reason: c.newCode,
         );
       }
+      await showSave();
+      await _tap(tester, key('palette-save'));
+      final Finder name = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(name, findsOneWidget);
+      expect(
+        tester.widget<TextField>(name).controller!.text,
+        l10n.modeCustomPalette,
+      );
+      await _tap(tester, key('palette-save-confirm'));
+      final SavedPalette saved = scope.savedPalettes.all.single;
+      expect(saved.name, l10n.modeCustomPalette);
+      expect(saved.paletteSize, 3);
+      expect(saved.baseColorId, e.colors.first.colorId);
+      expect(saved.colorIds, e.colors.map((c) => c.colorId).toList());
+      expect(find.text(l10n.paletteSavedButton), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        scope.wrap(
+          MaterialApp(
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
+            locale: const Locale('en'),
+            theme: AppTheme.light(),
+            home: const Scaffold(body: PalettePage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, key('palette-saved-palettes'));
+      await _tap(tester, find.text(saved.name));
+      expect(
+        tester.widget<PaletteStrip>(find.byType(PaletteStrip)).colors,
+        e.colors.map((c) => c.hex).toList(),
+      );
+      await showSave();
+      expect(find.text(l10n.paletteSavedButton), findsOneWidget);
     });
   }
 }

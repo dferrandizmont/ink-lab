@@ -1,22 +1,24 @@
-import '../../widgets/brand_label.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/collection_selection.dart';
 import '../../../core/color_utils.dart';
+import '../../../core/colourless_blender.dart';
 import '../../../core/match_quality.dart';
 import '../../../core/models.dart';
 import '../../../core/white_balance.dart';
 import '../../../data/data.dart';
+import '../../../l10n/l10n.dart';
 import '../../icons/ink_icons.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/brand_label.dart';
 import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/ink_adaptive.dart';
 import '../../widgets/ink_button.dart';
@@ -31,7 +33,6 @@ import 'match_example.dart';
 import 'match_result_tile.dart';
 import 'photo_box.dart';
 import 'photo_sampling.dart';
-import '../../../l10n/l10n.dart';
 
 /// Composition root above the page, or `null` in isolated previews/tests.
 ///
@@ -46,14 +47,20 @@ AppScope? _scopeOf(BuildContext context) =>
 /// Picks a photo from the camera or the gallery, shows it, lets the user tap or
 /// drag a loupe reticle over it to sample the average colour of a small region,
 /// then ranks the closest markers of the user's collection with
-/// [findClosestMarkerMatches]. Matches are labelled with honest [MatchQuality]
+/// [MarkerMatchIndex]. Matches are labelled with honest [MatchQuality]
 /// bands; when none of the user's markers is close (ΔE76 above
 /// [MatchQuality.noCloseMatchThreshold]) the page says so and, unless turned
 /// off in Settings, shows the closest marker of the whole range ("You don't
 /// own it"). Tapping a result records a [ColorMatchPick] in the recent picks
-/// of the active brand. Photos are decoded on the device and never uploaded.
+/// of the matched marker's brand. Photos are decoded on the device.
 class MatchPage extends StatefulWidget {
-  const MatchPage({super.key, this.picker, this.decoder, this.exampleLoader});
+  const MatchPage({
+    super.key,
+    this.picker,
+    this.decoder,
+    this.exampleLoader,
+    this.onUseAsPaletteBase,
+  });
 
   /// Key of the page body, handy for tests and for state restoration.
   static const Key pageKey = Key('match-page');
@@ -77,6 +84,8 @@ class MatchPage extends StatefulWidget {
   /// Reader of the bundled example photo. Tests inject their own.
   final MatchExampleLoader? exampleLoader;
 
+  final ValueChanged<MarkerColor>? onUseAsPaletteBase;
+
   @override
   State<MatchPage> createState() => _MatchPageState();
 }
@@ -89,26 +98,35 @@ class _MatchPageState extends State<MatchPage> {
   StreamSubscription<void>? _catalogSubscription;
   StreamSubscription<Set<String>>? _driedSubscription;
   Stream<List<ColorMatchPick>>? _historyChanges;
+  Stream<Set<String>>? _wishlistChanges;
   String _collectionSignature = '';
 
   MarkerBrand _brand = MarkerBrand.ohuhuOahu;
+  Set<String> _historyBrandIds = {MarkerBrand.ohuhuOahu.id};
+  bool _mixed = false;
+  bool _hasPhysicalOwned = false;
+  bool _allOwnedDried = false;
+  bool _hasRange = false;
 
-  /// The user's markers of the active brand.
+  /// The usable owned pigments in the effective scope.
   List<MarkerColor> _available = const <MarkerColor>[];
 
-  /// What the photo is matched against: the user's markers, or the whole
-  /// range while the collection is not set up yet.
-  List<MarkerColor> get _pool => _available.isEmpty ? _range : _available;
-
-  /// The whole range of the active brand.
-  List<MarkerColor> _range = const <MarkerColor>[];
+  List<MarkerColor> _indexedColors = const <MarkerColor>[];
+  MarkerMatchIndex _matchIndex = MarkerMatchIndex(const <MarkerColor>[]);
+  Set<MarkerColor>? _owned;
+  Set<String> _ownedIds = const <String>{};
+  Set<String> _dried = const <String>{};
   ColorDistanceMatch? _rangeBest;
   bool _suggestUnowned = true;
   bool _loading = true;
+  bool _recording = false;
+  bool _clearingHistory = false;
+  final Set<String> _writingWishes = <String>{};
 
   Uint8List? _bytes;
+  bool _isExample = false;
   SampledImage? _sampled;
-  int _photoRemovalGeneration = 0;
+  int _photoGeneration = 0;
 
   /// One controller per list the page can show (one column, or the photo
   /// and result sides of a tablet in landscape), so removing the photo can
@@ -161,13 +179,13 @@ class _MatchPageState extends State<MatchPage> {
     _scope = scope;
     // Captured once so the StreamBuilder does not resubscribe every build.
     _historyChanges = scope.matchHistory.changes;
+    _wishlistChanges = scope.wishlist.changes;
     _settingsSubscription?.cancel();
     _collectionSignature = _signatureOf(scope.settings.state);
     _settingsSubscription = scope.settings.changes.listen(_onSettingsChanged);
     // The colours of the markers changed: an own colour set or reset, "Use my
     // colours" switched, or a custom marker changed.
     _catalogSubscription?.cancel();
-    _driedSubscription?.cancel();
     _catalogSubscription = scope.markers.catalogChanges.listen(
       (_) => _onSettingsChanged(scope.settings.state),
     );
@@ -183,6 +201,7 @@ class _MatchPageState extends State<MatchPage> {
   void dispose() {
     _settingsSubscription?.cancel();
     _catalogSubscription?.cancel();
+    _driedSubscription?.cancel();
     _singleScroll.dispose();
     _photoSideScroll.dispose();
     _resultSideScroll.dispose();
@@ -192,7 +211,7 @@ class _MatchPageState extends State<MatchPage> {
   String _signatureOf(AppSettingsState state) {
     final List<String> sets = state.settings.ownedSetIds.toList()..sort();
     final List<String> owned = state.settings.extraMarkerIds.toList()..sort();
-    return '${state.brand.id}|${sets.join(',')}|${owned.join(',')}|'
+    return '${state.brand.id}|${state.scope.name}|${sets.join(',')}|${owned.join(',')}|'
         '${state.matchSuggestUnowned}|${_scope?.markers.colorRevision}|'
         '${_scope?.dried.revision}';
   }
@@ -207,14 +226,18 @@ class _MatchPageState extends State<MatchPage> {
   Future<void> _reload() async {
     final AppScope? scope = _scope;
     if (scope == null) return;
-    final MarkerBrand brand = scope.settings.brand;
-    final AppSettings settings = scope.settings.settings;
-    final bool suggest = scope.settings.state.matchSuggestUnowned;
+    final AppSettingsState state = scope.settings.state;
+    final MarkerBrand brand = state.brand;
+    final AppSettings settings = state.settings;
     final int generation = ++_reloadGeneration;
     setState(() => _loading = true);
     List<MarkerColor> catalog;
     try {
-      catalog = await scope.markers.loadColors(brand);
+      catalog = await scope.markers.loadCollectionCatalog(
+        brand: brand,
+        settings: settings,
+        scope: state.scope,
+      );
     } catch (_) {
       catalog = const <MarkerColor>[];
     }
@@ -222,25 +245,69 @@ class _MatchPageState extends State<MatchPage> {
     // it owns the page now, and an old brand must not overwrite it.
     if (!mounted || generation != _reloadGeneration) return;
     final Set<String> dried = scope.dried.ids;
-    final List<MarkerColor> available = ownedColors(
+    final List<MarkerColor> available = paletteCandidateColors(
       colors: catalog,
       brand: brand,
-      ownedSetIds: settings.ownedSetIds,
+      scope: state.scope,
+      activeSetIds: settings.effectiveSetIds(),
       ownedMarkerCodes: settings.extraMarkerIds,
       driedColorIds: dried,
     );
+    final List<MarkerColor> physical = [
+      if (available.isEmpty)
+        for (final physicalBrand
+            in state.scope == BrandScope.mixedBrands
+                ? MarkerBrand.values
+                : [brand])
+          ...ownedColors(
+            colors: catalog,
+            brand: physicalBrand,
+            ownedSetIds: settings.effectiveSetIds(),
+            ownedMarkerCodes: settings.extraMarkerIds,
+          ),
+    ];
+    final List<MarkerColor> range = brandRangeColors(
+      colors: catalog,
+      brand: brand,
+    );
+    final List<MarkerColor> indexed = <MarkerColor>[
+      ...range,
+      ...available.where((color) => color.brandId != brand.id),
+    ];
     setState(() {
+      if (!listEquals(_indexedColors, indexed)) {
+        _indexedColors = indexed;
+        _matchIndex = MarkerMatchIndex(indexed);
+      }
       _brand = brand;
       _available = available;
-      // A dried-out marker is not offered as a "could buy" match either.
-      _range = <MarkerColor>[
-        for (final MarkerColor c in brandRangeColors(
-          colors: catalog,
-          brand: brand,
-        ))
-          if (!dried.contains(c.colorId)) c,
-      ];
-      _suggestUnowned = suggest;
+      _mixed = hasMixedBrands(available);
+      _historyBrandIds = <String>{
+        brand.id,
+        for (final color in available) color.brandId,
+      };
+      _hasPhysicalOwned = physical.isNotEmpty;
+      _allOwnedDried =
+          physical.isNotEmpty &&
+          physical.every(
+            (color) =>
+                !isColourlessBlender(color) && dried.contains(color.colorId),
+          );
+      _hasRange = range.any(
+        (color) =>
+            !isColourlessBlender(color) && !dried.contains(color.colorId),
+      );
+      _ownedIds = <String>{for (final color in available) color.colorId};
+      _owned = available.isEmpty
+          ? null
+          : (Set<MarkerColor>.identity()..addAll(
+              _indexedColors.where(
+                (color) => _ownedIds.contains(color.colorId),
+              ),
+            ));
+      _dried = dried;
+      _suggestUnowned = state.matchSuggestUnowned;
+      _notice = null;
       _loading = false;
       // A new collection or brand re-ranks the current sample.
       _rank(_sampledColorInt);
@@ -311,11 +378,9 @@ class _MatchPageState extends State<MatchPage> {
       matchExamplePoint,
       radiusFraction: _radiusFraction,
     );
-    final List<ColorDistanceMatch> best = findClosestMarkerMatches(
-      color,
-      _pool,
-      limit: 1,
-    );
+    final List<ColorDistanceMatch> best = _matchIndex
+        .rank(color, _owned, _dried, limit: 1)
+        .matches;
     _example = MatchExample(
       bytes: example.bytes,
       aspectRatio: example.aspectRatio,
@@ -389,7 +454,12 @@ class _MatchPageState extends State<MatchPage> {
       return;
     }
     if (!mounted) return;
-    _showPhoto(photo.bytes, photo.sampled, sampleAt: matchExamplePoint);
+    _showPhoto(
+      photo.bytes,
+      photo.sampled,
+      sampleAt: matchExamplePoint,
+      isExample: true,
+    );
   }
 
   /// Decodes [bytes] and shows them as the photo.
@@ -418,10 +488,17 @@ class _MatchPageState extends State<MatchPage> {
 
   /// Makes [sampled] the photo on screen, whatever it came from; with
   /// [sampleAt] that point is sampled right away.
-  void _showPhoto(Uint8List bytes, SampledImage sampled, {Offset? sampleAt}) {
+  void _showPhoto(
+    Uint8List bytes,
+    SampledImage sampled, {
+    Offset? sampleAt,
+    bool isExample = false,
+  }) {
     setState(() {
+      _photoGeneration++;
       _resetPhotoState();
       _bytes = bytes;
+      _isExample = isExample;
       _sampled = sampled;
       _picking = false;
     });
@@ -434,7 +511,7 @@ class _MatchPageState extends State<MatchPage> {
     // A pick started in the same frame owns the photo slot now.
     if (_picking) return;
     setState(() {
-      _photoRemovalGeneration++;
+      _photoGeneration++;
       _bytes = null;
       _sampled = null;
       _resetPhotoState();
@@ -467,17 +544,14 @@ class _MatchPageState extends State<MatchPage> {
       _rangeBest = null;
       return;
     }
-    _matches = findClosestMarkerMatches(
+    final result = _matchIndex.rank(
       sample,
-      _pool,
+      _owned,
+      _dried,
       limit: MatchPage.matchLimit,
     );
-    final List<ColorDistanceMatch> range = findClosestMarkerMatches(
-      sample,
-      _range,
-      limit: 1,
-    );
-    _rangeBest = range.isEmpty ? null : range.first;
+    _matches = result.matches;
+    _rangeBest = result.rangeBest;
   }
 
   /// The closest marker of the whole range, when it is worth showing: the
@@ -486,11 +560,16 @@ class _MatchPageState extends State<MatchPage> {
   ColorDistanceMatch? get _rangeSuggestion {
     final ColorDistanceMatch? range = _rangeBest;
     if (!_suggestUnowned || range == null) return null;
-    if (_pool.any((MarkerColor c) => c.colorId == range.color.colorId)) {
+    // The scan includes other brands only through their owned candidates.
+    // If one of those wins the scan, nothing in the active range beats it.
+    if (_available.isEmpty ||
+        range.color.brandId != _brand.id ||
+        _ownedIds.contains(range.color.colorId)) {
       return null;
     }
-    if (_matches.isEmpty) return range;
+    if (_matches.isEmpty) return null;
     final double best = _matches.first.deltaE;
+    if (_mixed && range.deltaE >= best) return null;
     if (!MatchQuality.isUsable(best)) return range;
     return MatchQuality.of(range.deltaE).index < MatchQuality.of(best).index
         ? range
@@ -549,7 +628,7 @@ class _MatchPageState extends State<MatchPage> {
     final ColorDistanceMatch best = _matches.first;
     return context.l10n.matchSampleSpoken(
       hex,
-      best.color.newCode,
+      _fullCodeLabel(best.color),
       best.color.newName,
       context.l10n.matchQualityLabel(best.deltaE),
     );
@@ -607,29 +686,73 @@ class _MatchPageState extends State<MatchPage> {
     _whiteRejection = null;
   });
 
+  String _fullCodeLabel(MarkerColor color) => markerCodeLabel(
+    color,
+    mixed: true,
+    brandLabel: (brand) => brandLabel(context.l10n, brand),
+  );
+
+  void _reportWriteFailure() {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.blendChartSaveFailed)));
+  }
+
   Future<void> _record(ColorDistanceMatch match) async {
     final AppScope? scope = _scope;
     final int? colorInt = _sampledColorInt;
-    if (scope == null || colorInt == null) return;
-    final int removalGeneration = _photoRemovalGeneration;
+    if (scope == null || colorInt == null || _recording || _loading) return;
+    final int photoGeneration = _photoGeneration;
+    final int reloadGeneration = _reloadGeneration;
+    final Offset? point = _pick;
     final DateTime now = DateTime.now();
-    await scope.matchHistory.record(
-      ColorMatchPick(
-        id: now.microsecondsSinceEpoch.toString(),
-        brandId: _brand.id,
-        sampledHex: colorIntToHex(colorInt),
-        matchedCode: match.color.newCode,
-        matchedName: match.color.newName,
-        matchedHex: match.color.hex,
-        deltaE: match.deltaE,
-        createdAtEpochMs: now.millisecondsSinceEpoch,
-      ),
-    );
-    if (!mounted || removalGeneration != _photoRemovalGeneration) return;
-    setState(() => _notice = context.l10n.matchRecorded(match.color.newCode));
+    _recording = true;
+    try {
+      await scope.matchHistory.record(
+        ColorMatchPick(
+          id: now.microsecondsSinceEpoch.toString(),
+          brandId: match.color.brandId,
+          sampledHex: colorIntToHex(colorInt),
+          matchedCode: match.color.newCode,
+          matchedName: match.color.newName,
+          matchedHex: match.color.hex,
+          deltaE: match.deltaE,
+          createdAtEpochMs: now.millisecondsSinceEpoch,
+        ),
+      );
+      if (!mounted ||
+          photoGeneration != _photoGeneration ||
+          reloadGeneration != _reloadGeneration ||
+          colorInt != _sampledColorInt ||
+          point != _pick) {
+        return;
+      }
+      setState(
+        () => _notice = context.l10n.matchRecorded(_fullCodeLabel(match.color)),
+      );
+    } catch (_) {
+      if (mounted) _reportWriteFailure();
+    } finally {
+      _recording = false;
+    }
   }
 
-  Future<void> _clearHistory(AppScope scope) async {
+  Future<void> _clearHistory(AppScope scope, List<ColorMatchPick> picks) async {
+    if (_clearingHistory) return;
+    _clearingHistory = true;
+    try {
+      await _confirmClearHistory(scope, picks);
+    } catch (_) {
+      if (mounted) _reportWriteFailure();
+    } finally {
+      _clearingHistory = false;
+    }
+  }
+
+  Future<void> _confirmClearHistory(
+    AppScope scope,
+    List<ColorMatchPick> picks,
+  ) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -650,15 +773,10 @@ class _MatchPageState extends State<MatchPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    // Only the picks of the active brand are cleared.
-    final List<ColorMatchPick> others = scope.matchHistory.entries
-        .where((ColorMatchPick p) => p.brandId != _brand.id)
-        .toList(growable: false);
-    if (others.isEmpty) {
-      await scope.matchHistory.clear();
-    } else {
-      await scope.matchHistory.restore(others);
+    if (confirmed != true || !mounted) return;
+    // Delete by ID so writes queued during confirmation are preserved.
+    for (final pick in picks) {
+      await scope.matchHistory.remove(pick.id);
     }
   }
 
@@ -688,17 +806,34 @@ class _MatchPageState extends State<MatchPage> {
     final ColorDistanceMatch? rangeSuggestion = _rangeSuggestion;
     final bool closeMatch =
         _matches.isNotEmpty && MatchQuality.isUsable(_matches.first.deltaE);
+    final AppLocalizations l10n = context.l10n;
+    final String activeBrand = brandLabel(l10n, _brand);
+    final String mixedBrands = l10n.pageTryMixedBrands;
+    final String subtitle;
+    if (_available.isNotEmpty) {
+      subtitle =
+          '${_mixed ? mixedBrands : activeBrand} · ${l10n.matchSubtitle(_available.length)}';
+    } else if (!_hasPhysicalOwned && _hasRange) {
+      subtitle = '$activeBrand · ${l10n.matchSubtitleEmpty}';
+    } else {
+      subtitle = activeBrand;
+    }
     // The photo, its buttons and what is on its way...
     final List<Widget> photoSide = <Widget>[
       InkPageHeader(
-        title: context.l10n.matchTitle,
-        subtitle: _available.isEmpty
-            ? context.l10n.matchSubtitleEmpty
-            : context.l10n.matchSubtitle(_available.length),
+        title: l10n.matchTitle,
+        subtitle: subtitle,
+        reserveSubtitleFor: <String>[
+          '$activeBrand · ${l10n.matchSubtitleEmpty}',
+          activeBrand,
+          for (final scope in [activeBrand, if (_mixed) mixedBrands])
+            for (final count in {1, 2, _available.length})
+              '$scope · ${l10n.matchSubtitle(count)}',
+        ],
       ),
-      // Custom markers have no whole range to point at: with none owned,
-      // Match uses every one that has a colour.
-      if (_available.isEmpty && !_brand.isCustom) _buildWholeRangeNotice(),
+      if (_available.isEmpty &&
+          (!_brand.isCustom || !_hasRange || _hasPhysicalOwned))
+        _buildWholeRangeNotice(),
       if (_picking)
         _StatusLine(
           icon: InkIcons.info,
@@ -720,6 +855,7 @@ class _MatchPageState extends State<MatchPage> {
             onGallery: _picking ? null : () => _pickPhoto(PhotoSource.gallery),
             onExample: _picking ? null : _tryExample,
             example: _example,
+            showBrand: _mixed,
           ),
         )
       else ...<Widget>[
@@ -740,7 +876,7 @@ class _MatchPageState extends State<MatchPage> {
       if (_matches.isNotEmpty) ...<Widget>[
         // Above the threshold the page says so first; the closest owned
         // marker still shows, with its honest "Far off" label.
-        if (!closeMatch)
+        if (!closeMatch && _available.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: InkSpacing.block),
             child: _StatusLine(
@@ -809,10 +945,12 @@ class _MatchPageState extends State<MatchPage> {
     );
   }
 
-  /// Shown while the collection is empty: matching uses the whole range,
-  /// with a way to set the collection up.
+  /// Explains the available fallback and links to the collection.
   Widget _buildWholeRangeNotice() {
     final InkColors ink = InkColors.of(context);
+    final AppLocalizations l10n = context.l10n;
+    final String brand = brandLabel(l10n, _brand);
+    final bool emptyCollection = !_hasPhysicalOwned && _hasRange;
     return _Gutter(
       bottom: InkSpacing.block,
       child: Container(
@@ -827,11 +965,20 @@ class _MatchPageState extends State<MatchPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              context.l10n.matchWholeRangeBody(
-                brandLabel(context.l10n, _brand),
-              ),
+              emptyCollection
+                  ? l10n.matchWholeRangeBody(brand)
+                  : _allOwnedDried
+                  ? l10n.allMarkersDried
+                  : l10n.errNoAvailableColors,
               style: AppTypography.secondary.copyWith(color: ink.fg),
             ),
+            if (!emptyCollection && _hasRange && !_brand.isCustom) ...[
+              const SizedBox(height: InkSpacing.s4),
+              Text(
+                l10n.matchBestOfRange(brand),
+                style: AppTypography.secondary.copyWith(color: ink.fg2),
+              ),
+            ],
             const SizedBox(height: InkSpacing.group),
             InkButton.secondary(
               key: const ValueKey<String>('match-whole-range-setup'),
@@ -863,12 +1010,7 @@ class _MatchPageState extends State<MatchPage> {
             top: InkSpacing.group,
             bottom: InkSpacing.s8,
           ),
-          child: BestMatchTile(
-            key: ValueKey<String>('match-range-${match.color.newCode}'),
-            match: match,
-            notOwned: true,
-            onRecord: () => _record(match),
-          ),
+          child: _resultTile('match-range', match, notOwned: true),
         ),
       ),
     );
@@ -955,6 +1097,7 @@ class _MatchPageState extends State<MatchPage> {
     return PhotoSampleCanvas(
       gestureKey: const ValueKey<String>('match-canvas'),
       bytes: _bytes!,
+      manageDisplayDecode: !_isExample,
       image: _sampled!,
       onPoint: _onPhotoPoint,
       tapOnly: _choosingWhite,
@@ -1021,12 +1164,96 @@ class _MatchPageState extends State<MatchPage> {
     final ColorDistanceMatch best = _matches.first;
     return _Gutter(
       top: InkSpacing.block,
-      child: BestMatchTile(
-        key: ValueKey<String>('match-best-${best.color.newCode}'),
-        match: best,
-        onRecord: () => _record(best),
-      ),
+      child: _resultTile('match-best', best),
     );
+  }
+
+  Widget _resultTile(
+    String keyPrefix,
+    ColorDistanceMatch match, {
+    bool notOwned = false,
+  }) {
+    final MarkerColor color = match.color;
+    final bool owned = _ownedIds.contains(color.colorId);
+    final ValueChanged<MarkerColor>? useAsBase = widget.onUseAsPaletteBase;
+    return BestMatchTile(
+      key: ValueKey<String>('$keyPrefix-${color.colorId}'),
+      match: match,
+      notOwned: notOwned,
+      showBrand: _mixed,
+      onRecord: () => _record(match),
+      action: owned
+          ? useAsBase == null
+                ? null
+                : _resultAction(
+                    icon: InkIcons.columns,
+                    tooltip: context.l10n.swatchesAddToPalette,
+                    onPressed: () => useAsBase(color),
+                  )
+          : _wishAction(color.colorId),
+    );
+  }
+
+  Widget _wishAction(String id) {
+    final AppScope scope = _scope!;
+    return StreamBuilder<Set<String>>(
+      stream: _wishlistChanges,
+      initialData: scope.wishlist.ids,
+      builder: (context, _) {
+        final bool wished = scope.wishlist.contains(id);
+        return _resultAction(
+          icon: InkIcons.bookmark,
+          selected: wished,
+          tooltip: wished
+              ? context.l10n.wishlistRemove
+              : context.l10n.wishlistAdd,
+          onPressed: _writingWishes.contains(id)
+              ? null
+              : () => _writeWish(scope.wishlist, id, wished),
+        );
+      },
+    );
+  }
+
+  Widget _resultAction({
+    required InkIcons icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+    bool selected = false,
+  }) => Semantics(
+    container: true,
+    excludeSemantics: true,
+    label: tooltip,
+    button: true,
+    enabled: onPressed != null,
+    onTap: onPressed,
+    child: InkIconButton(
+      icon: icon,
+      selected: selected,
+      tooltip: tooltip,
+      onPressed: onPressed,
+    ),
+  );
+
+  Future<void> _writeWish(
+    WishlistRepository wishlist,
+    String id,
+    bool wished,
+  ) async {
+    if (!_writingWishes.add(id)) return;
+    setState(() {});
+    try {
+      if (wished) {
+        await wishlist.remove(id);
+      } else {
+        await wishlist.add(id);
+      }
+    } catch (_) {
+      if (mounted) _reportWriteFailure();
+    } finally {
+      _writingWishes.remove(id);
+      if (mounted) setState(() {});
+    }
   }
 
   Widget _buildAlternatives(List<ColorDistanceMatch> alternates, String title) {
@@ -1044,8 +1271,9 @@ class _MatchPageState extends State<MatchPage> {
             children: <Widget>[
               for (final ColorDistanceMatch match in alternates)
                 MatchResultTile(
-                  key: ValueKey<String>('match-result-${match.color.newCode}'),
+                  key: ValueKey<String>('match-result-${match.color.colorId}'),
                   match: match,
+                  showBrand: _mixed,
                   onRecord: () => _record(match),
                 ),
             ],
@@ -1259,11 +1487,9 @@ class _MatchPageState extends State<MatchPage> {
       initialData: scope.matchHistory.entries,
       builder:
           (BuildContext context, AsyncSnapshot<List<ColorMatchPick>> snapshot) {
-            // Recent picks are per brand: the other brand's picks are kept
-            // but not shown.
             final List<ColorMatchPick> picks =
                 (snapshot.data ?? scope.matchHistory.entries)
-                    .where((ColorMatchPick p) => p.brandId == _brand.id)
+                    .where((p) => _historyBrandIds.contains(p.brandId))
                     .toList(growable: false);
             // Only the last six are in view; the rest are in the picker.
             final List<ColorMatchPick> shown = picks
@@ -1283,7 +1509,7 @@ class _MatchPageState extends State<MatchPage> {
                         InkButton.text(
                           key: const ValueKey<String>('match-history-clear'),
                           label: context.l10n.matchClearButton,
-                          onPressed: () => _clearHistory(scope),
+                          onPressed: () => _clearHistory(scope, picks),
                         ),
                     ],
                   ),
@@ -1301,7 +1527,9 @@ class _MatchPageState extends State<MatchPage> {
                           _RecentPickTile(
                             key: ValueKey<String>('match-pick-${pick.id}'),
                             pick: pick,
-                            onTap: () => _showPick(scope, pick),
+                            showBrand: _mixed,
+                            onTap: () =>
+                                _showPick(scope, pick, showBrand: _mixed),
                           ),
                       ],
                     ),
@@ -1326,44 +1554,81 @@ class _MatchPageState extends State<MatchPage> {
 
   /// Every saved pick, in a sheet, for the days with more than six.
   Future<void> _showAllPicks(AppScope scope, List<ColorMatchPick> picks) {
+    final bool showBrand = _mixed;
+    final Set<String> brandIds = _historyBrandIds;
     return showInkDraggableSheet<void>(
       context: context,
       closeTooltip: context.l10n.matchCloseTooltip,
-      builder: (BuildContext sheetContext, ScrollController scroll) => ListView(
-        controller: scroll,
-        padding: EdgeInsets.zero,
-        children: <Widget>[
-          for (final ColorMatchPick pick in picks)
-            _RecentPickRow(
-              key: ValueKey<String>('match-history-row-${pick.id}'),
-              pick: pick,
-              onTap: () => _showPick(scope, pick),
+      builder: (BuildContext sheetContext, ScrollController scroll) =>
+          StreamBuilder<List<ColorMatchPick>>(
+            stream: _historyChanges,
+            initialData: picks,
+            builder: (context, snapshot) => ListView(
+              controller: scroll,
+              padding: EdgeInsets.zero,
+              children: <Widget>[
+                for (final pick in snapshot.data ?? picks)
+                  if (brandIds.contains(pick.brandId))
+                    _RecentPickRow(
+                      key: ValueKey<String>('match-history-row-${pick.id}'),
+                      pick: pick,
+                      showBrand: showBrand,
+                      onTap: () => _showPick(scope, pick, showBrand: showBrand),
+                    ),
+              ],
             ),
-        ],
-      ),
+          ),
     );
   }
 
-  Future<void> _showPick(AppScope scope, ColorMatchPick pick) {
+  Future<void> _showPick(
+    AppScope scope,
+    ColorMatchPick pick, {
+    required bool showBrand,
+  }) {
+    bool removing = false;
     return showInkSheet<void>(
       context: context,
       closeTooltip: context.l10n.matchCloseTooltip,
       builder: (BuildContext sheetContext) => _PickSheet(
         pick: pick,
-        onRemove: () {
-          scope.matchHistory.remove(pick.id);
-          Navigator.of(sheetContext).pop();
+        showBrand: showBrand,
+        onRemove: () async {
+          if (removing) return;
+          removing = true;
+          try {
+            await scope.matchHistory.remove(pick.id);
+            if (sheetContext.mounted &&
+                ModalRoute.of(sheetContext)?.isCurrent == true) {
+              Navigator.of(sheetContext).pop();
+            }
+          } catch (_) {
+            if (mounted) _reportWriteFailure();
+          } finally {
+            removing = false;
+          }
         },
       ),
     );
   }
 }
 
+String _pickSemantics(BuildContext context, ColorMatchPick pick) =>
+    '${context.l10n.matchRecentPickLabel} '
+    '${brandLabel(context.l10n, MarkerBrand.fromId(pick.brandId))} '
+    '${pick.matchedCode} ${pick.matchedName}';
+
 /// One saved pick as a row, for the sheet with every pick.
 class _RecentPickRow extends StatelessWidget {
-  const _RecentPickRow({super.key, required this.pick, required this.onTap});
+  const _RecentPickRow({
+    super.key,
+    required this.pick,
+    required this.showBrand,
+    required this.onTap,
+  });
 
   final ColorMatchPick pick;
+  final bool showBrand;
   final VoidCallback onTap;
 
   @override
@@ -1371,10 +1636,9 @@ class _RecentPickRow extends StatelessWidget {
     final InkColors ink = InkColors.of(context);
     return Semantics(
       button: true,
-      label:
-          '${context.l10n.matchRecentPickLabel} ${pick.matchedCode} '
-          '${pick.matchedName}',
+      label: _pickSemantics(context, pick),
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: InkRadii.cellRadius,
@@ -1390,11 +1654,15 @@ class _RecentPickRow extends StatelessWidget {
                 ),
                 const SizedBox(width: InkSpacing.s12),
                 Expanded(
-                  child: Text(
-                    pick.matchedCode,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: AppTypography.code.copyWith(color: ink.fg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pick.matchedCode,
+                        style: AppTypography.code.copyWith(color: ink.fg),
+                      ),
+                      if (showBrand) MatchBrandLine(brandId: pick.brandId),
+                    ],
                   ),
                 ),
                 const SizedBox(width: InkSpacing.s8),
@@ -1539,9 +1807,15 @@ class _EqualColumns extends StatelessWidget {
 
 /// One saved pick in the recent picks grid: the matched marker colour and code.
 class _RecentPickTile extends StatelessWidget {
-  const _RecentPickTile({super.key, required this.pick, required this.onTap});
+  const _RecentPickTile({
+    super.key,
+    required this.pick,
+    required this.showBrand,
+    required this.onTap,
+  });
 
   final ColorMatchPick pick;
+  final bool showBrand;
   final VoidCallback onTap;
 
   @override
@@ -1549,10 +1823,9 @@ class _RecentPickTile extends StatelessWidget {
     final InkColors ink = InkColors.of(context);
     return Semantics(
       button: true,
-      label:
-          '${context.l10n.matchRecentPickLabel} ${pick.matchedCode} '
-          '${pick.matchedName}',
+      label: _pickSemantics(context, pick),
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: InkRadii.cellRadius,
@@ -1564,12 +1837,16 @@ class _RecentPickTile extends StatelessWidget {
             children: <Widget>[
               SwatchBlock(hex: pick.matchedHex, height: 40),
               const SizedBox(height: InkSpacing.group),
-              Text(
-                pick.matchedCode,
-                maxLines: 1,
-                softWrap: false,
-                style: AppTypography.data.copyWith(color: ink.fg2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  pick.matchedCode,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTypography.data.copyWith(color: ink.fg2),
+                ),
               ),
+              if (showBrand) MatchBrandLine(brandId: pick.brandId),
             ],
           ),
         ),
@@ -1580,9 +1857,14 @@ class _RecentPickTile extends StatelessWidget {
 
 /// Details of a saved pick, with the action that removes it.
 class _PickSheet extends StatelessWidget {
-  const _PickSheet({required this.pick, required this.onRemove});
+  const _PickSheet({
+    required this.pick,
+    required this.showBrand,
+    required this.onRemove,
+  });
 
   final ColorMatchPick pick;
+  final bool showBrand;
   final VoidCallback onRemove;
 
   @override
@@ -1608,6 +1890,14 @@ class _PickSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    if (showBrand)
+                      Text(
+                        brandLabel(
+                          context.l10n,
+                          MarkerBrand.fromId(pick.brandId),
+                        ),
+                        style: AppTypography.secondary.copyWith(color: ink.fg2),
+                      ),
                     Text(
                       pick.matchedCode,
                       style: AppTypography.code.copyWith(color: ink.fg),

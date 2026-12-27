@@ -9,6 +9,7 @@ import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/custom_marker_source.dart';
 import 'package:ink_lab/core/marker_repository.dart';
+import 'package:ink_lab/data/data.dart';
 import 'package:ink_lab/ui/pages/match/color_sampling.dart';
 import 'package:ink_lab/ui/pages/match/image_picker_service.dart';
 import 'package:ink_lab/ui/pages/match/match_page.dart';
@@ -48,25 +49,303 @@ MarkerRepository shortAndLongNameMarkers({required String longName}) =>
         if (path != MarkerBrand.ohuhuOahu.assetPath) return json;
         final List<Map<String, dynamic>> markers =
             (jsonDecode(json) as List<dynamic>).cast<Map<String, dynamic>>();
-        for (var i = 0; i < markers.length; i++) {
-          final Map<String, dynamic> marker = markers[i];
-          marker['hex'] = i == 0
-              ? 'ff0000'
-              : i == 1
-              ? '0000ff'
-              : 'ffffff';
+        // The colourless blender never matches: the two markers this changes
+        // are real colours of a set every collection here has.
+        final List<Map<String, dynamic>> owned = <Map<String, dynamic>>[
+          for (final Map<String, dynamic> m in markers)
+            if (m['newCode'] != '0' &&
+                (m['sets'] as List<dynamic>).contains('classic_40'))
+              m,
+        ];
+        for (final Map<String, dynamic> marker in markers) {
+          marker['hex'] = 'ffffff';
         }
-        final Map<String, dynamic> short = markers[0];
+        final Map<String, dynamic> short = owned[2];
+        short['hex'] = 'ff0000';
         short['newName'] = 'Red';
         short['oldName'] = 'Red';
-        final Map<String, dynamic> long = markers[1];
+        final Map<String, dynamic> long = owned[0];
+        long['hex'] = '0000ff';
         long['newName'] = longName;
         long['oldName'] = longName;
         return jsonEncode(markers);
       },
     );
 
+MarkerRepository matchCatalog({
+  List<(String, String)> decoTime = const [],
+  List<(String, String)> copic = const [],
+}) => MarkerRepository(
+  loadAsset: (path) => jsonEncode([
+    for (final (code, hex)
+        in (path == MarkerBrand.decoTime.assetPath
+            ? decoTime
+            : path == MarkerBrand.copic.assetPath
+            ? copic
+            : const <(String, String)>[]))
+      {
+        'code': code,
+        'name': code == '0' ? 'Colourless Blender' : 'Ink',
+        'hex': hex,
+        'sets': <String>[],
+      },
+  ]),
+);
+
 void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('effective mixing reranks the sample and records scoped codes', (
+    tester,
+  ) async {
+    final picker = FakeImagePickerService(PhotoPicked(tinyPng));
+    final handedOff = <MarkerColor>[];
+    final scope = await pumpMatch(
+      tester,
+      picker: picker,
+      image: sampledImage(32, 32, [255, 0, 0]),
+      markers: matchCatalog(
+        decoTime: [('01', '0000ff')],
+        copic: [('01', 'ff0000')],
+      ),
+      brand: MarkerBrand.decoTime,
+      ownedMarkerCodes: {'decotime:01', 'copic:01'},
+      onUseAsPaletteBase: handedOff.add,
+    );
+    final best = find.byType(BestMatchTile);
+    String winner() => tester.widget<BestMatchTile>(best).match.color.colorId;
+    await pickAndSample(tester);
+    expect(winner(), 'decotime:01');
+    await tester.tap(best);
+    await tester.pumpAndSettle();
+
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+    expect(winner(), 'copic:01');
+    expect(find.textContaining(l10n.pageTryMixedBrands), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('match-result-decotime:01')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp(r'Copic.*01.*ΔE')), findsWidgets);
+    await tester.tap(find.byTooltip(l10n.swatchesAddToPalette));
+    await tester.pumpAndSettle();
+    expect(handedOff.single.colorId, 'copic:01');
+    expect(scope.matchHistory.entries, hasLength(1));
+    await tester.tap(best);
+    await tester.pumpAndSettle();
+    expect(scope.matchHistory.entries.map((p) => p.brandId), [
+      'copic',
+      'decotime',
+    ]);
+    expect(scope.matchHistory.entries.map((p) => p.matchedCode), ['01', '01']);
+    expect(find.text(l10n.matchRecorded('Copic 01')), findsOneWidget);
+
+    await scope.dried.add('copic:01');
+    await tester.pumpAndSettle();
+    expect(winner(), 'decotime:01');
+    expect(find.textContaining(l10n.pageTryMixedBrands), findsNothing);
+    expect(scope.settings.scope, BrandScope.mixedBrands);
+    expect(picker.calls, [PhotoSource.camera]);
+  });
+
+  testWidgets('mixed recent picks clear the displayed scope after reload', (
+    tester,
+  ) async {
+    final scope = await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(const PhotoPickCancelled()),
+      image: sampledImage(32, 32, [255, 0, 0]),
+      markers: matchCatalog(
+        decoTime: [('01', '0000ff')],
+        copic: [('01', 'ff0000')],
+      ),
+      brand: MarkerBrand.finecolour,
+      ownedMarkerCodes: {'decotime:01', 'copic:01'},
+    );
+    final store = InMemoryKeyValueStore();
+    final history = StoredColorMatchHistoryRepository(store);
+    ColorMatchPick pick(String brand, int sample) => ColorMatchPick(
+      id: '$brand-$sample',
+      brandId: brand,
+      sampledHex: 'FF000$sample',
+      matchedCode: '01',
+      matchedName: 'Ink',
+      matchedHex: 'FF0000',
+      deltaE: 0,
+      createdAtEpochMs: sample,
+    );
+    for (final (brand, sample) in [
+      ('ohuhu_oahu', 0),
+      ('finecolour', 1),
+      ('decotime', 2),
+      ('copic', 3),
+      ('decotime', 4),
+      ('copic', 5),
+      ('decotime', 6),
+      ('copic', 7),
+    ]) {
+      await history.record(pick(brand, sample));
+    }
+    final reopened = StoredColorMatchHistoryRepository(store);
+    await reopened.load();
+    await scope.matchHistory.restore(reopened.entries);
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.matchSeeAll(7)));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('match-history-row-copic-7')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('match-history-row-finecolour-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('match-history-row-ohuhu_oahu-0')),
+      findsNothing,
+    );
+    final copic = find.byKey(const ValueKey('match-history-row-copic-7'));
+    await tester.tap(copic);
+    await tester.pumpAndSettle();
+    expect(find.text('Copic').hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('match-pick-remove-copic-7')));
+    await tester.pumpAndSettle();
+    expect(copic, findsNothing);
+    await tester.tap(find.byTooltip(l10n.matchCloseTooltip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('match-history-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('match-history-clear-confirm')));
+    await tester.pumpAndSettle();
+    expect(scope.matchHistory.entries.map((p) => p.brandId), ['ohuhu_oahu']);
+  });
+
+  testWidgets('mixed shopping requires an improvement from the active range', (
+    tester,
+  ) async {
+    final scope = await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      image: sampledImage(32, 32, [0, 0, 255]),
+      markers: matchCatalog(
+        decoTime: [('01', 'ff0000'), ('02', '009900'), ('03', '0000ff')],
+        copic: [('01', 'aa00ff'), ('02', '0000ff')],
+      ),
+      brand: MarkerBrand.decoTime,
+      ownedMarkerCodes: {'decotime:01', 'copic:01'},
+    );
+    await scope.dried.add('decotime:03');
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+    await pickAndSample(tester);
+    expect(
+      tester
+          .widget<BestMatchTile>(find.byType(BestMatchTile))
+          .match
+          .color
+          .colorId,
+      'copic:01',
+    );
+    expect(find.byKey(const ValueKey('match-range')), findsNothing);
+
+    await scope.dried.remove('decotime:03');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('match-range')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('match-range-decotime:03')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip(l10n.wishlistAdd));
+    await tester.pumpAndSettle();
+    expect(scope.wishlist.ids, {'decotime:03'});
+    expect(scope.matchHistory.entries, isEmpty);
+  });
+
+  testWidgets(
+    'white fallback skips a physical blender and offers a persisted wish',
+    (tester) async {
+      final scope = await pumpMatch(
+        tester,
+        picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+        image: sampledImage(32, 32, [255, 255, 255]),
+        markers: matchCatalog(decoTime: [('0', 'ffffff'), ('01', 'ffffff')]),
+        brand: MarkerBrand.decoTime,
+        ownedMarkerCodes: {'decotime:0'},
+      );
+      await pickAndSample(tester);
+      final tile = tester.widget<BestMatchTile>(find.byType(BestMatchTile));
+      expect(tile.match.color.colorId, 'decotime:01');
+      expect(find.textContaining(l10n.matchSubtitleEmpty), findsNothing);
+      expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+      expect(find.text(l10n.allMarkersDried), findsNothing);
+      final add = find.byTooltip(l10n.wishlistAdd);
+      final original = tester.getRect(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(scope.matchHistory.entries, isEmpty);
+      final remove = find.byTooltip(l10n.wishlistRemove);
+      expect(tester.getRect(remove), original);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      await pickAndSample(tester);
+      expect(remove, findsOneWidget);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(scope.wishlist.ids, isEmpty);
+      expect(scope.settings.settings.extraMarkerIds, {'decotime:0'});
+    },
+  );
+
+  testWidgets('a custom pigment coded zero participates in effective mixing', (
+    tester,
+  ) async {
+    final catalog = matchCatalog(decoTime: [('01', '0000ff')])
+      ..customMarkers = InMemoryCustomMarkerSource(
+        customCatalogOf(1, {'0': 'ff0000', 'PENDING': null}),
+      );
+    final scope = await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      image: sampledImage(32, 32, [255, 0, 0]),
+      markers: catalog,
+      brand: MarkerBrand.decoTime,
+      ownedMarkerCodes: {'decotime:01', 'custom:0', 'custom:PENDING'},
+    );
+    await scope.settings.setScope(BrandScope.mixedBrands);
+    await tester.pumpAndSettle();
+    await pickAndSample(tester);
+    expect(find.byKey(const ValueKey('match-best-custom:0')), findsOneWidget);
+    expect(find.byType(MatchResultTile), findsOneWidget);
+  });
+
+  testWidgets('a blender-only range keeps sampling and collection recovery', (
+    tester,
+  ) async {
+    await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      image: sampledImage(32, 32, [255, 255, 255]),
+      markers: matchCatalog(decoTime: [('0', 'ffffff')]),
+      brand: MarkerBrand.decoTime,
+      ownedMarkerCodes: {'decotime:0'},
+    );
+    await pickAndSample(tester);
+    expect(find.byType(BestMatchTile), findsNothing);
+    expect(find.byTooltip(l10n.wishlistAdd), findsNothing);
+    expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('match-whole-range-setup')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('match-sampled-hex')), findsOneWidget);
+  });
+
   testWidgets('picking a photo samples a colour and ranks six markers', (
     WidgetTester tester,
   ) async {
@@ -103,7 +382,9 @@ void main() {
       (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final String longName = scale == 2.0 ? 'Bright Cerulean' : 'Blue Cyan';
+        final String longName = scale == 2.0
+            ? 'Bright Cerulean Blue Light'
+            : 'Bright Cerulean';
         final SampledImage halves = imageFromRgb(96, 16, <List<int>>[
           for (int y = 0; y < 16; y++)
             for (int x = 0; x < 96; x++)
@@ -379,7 +660,10 @@ void main() {
 
         // The page explains that the whole range is used, with a way to set the
         // collection up.
-        expect(find.text(l10n.matchSubtitleEmpty), findsOneWidget);
+        expect(
+          find.text('${brand.label} · ${l10n.matchSubtitleEmpty}'),
+          findsOneWidget,
+        );
         expect(
           find.text(l10n.matchWholeRangeBody(brand.label)),
           findsOneWidget,
@@ -432,10 +716,10 @@ void main() {
         find.byKey(
           ValueKey<String>(
             brand == MarkerBrand.finecolour
-                ? 'match-best-R140'
+                ? 'match-best-finecolour:R140'
                 : brand == MarkerBrand.copic
-                ? 'match-best-R29'
-                : 'match-best-01',
+                ? 'match-best-copic:R29'
+                : 'match-best-decotime:01',
           ),
         ),
         findsOneWidget,
@@ -808,13 +1092,20 @@ void main() {
         'white balance': inRow('white-balance-start'),
         'canvas': find.byKey(const ValueKey<String>('match-canvas')),
       },
+      optionalAnchors: const {
+        'actions',
+        'camera',
+        'gallery',
+        'white balance',
+        'canvas',
+      },
       segments: <StabilitySegment>[
         (name: 'no photo', activate: () async {}),
         (name: 'with photo', activate: pickPhoto),
         (name: 'whites fixed', activate: fixWhites),
       ],
     );
-  });
+  }, loadFonts: false);
 
   stabilityTest('match: the empty state fits and is replaced in place', (
     WidgetTester tester,
@@ -851,16 +1142,21 @@ void main() {
     );
     expect(canvas.top, moreOrLessEquals(card.top + 1, epsilon: 1.01));
     expect(tester.getRect(find.byType(InkPageHeader)), header);
-  });
+  }, loadFonts: false);
 
   testWidgets('custom markers with none owned: no whole-range notice', (
     WidgetTester tester,
   ) async {
-    final MarkerRepository markers = MarkerRepository(
-      loadAsset: (String path) => File(path).readAsStringSync(),
-    )..customMarkers = InMemoryCustomMarkerSource(
-        customCatalogOf(1, <String, String?>{'A1': 'ff0000', 'A2': '0000ff'}),
-      );
+    final MarkerRepository markers =
+        MarkerRepository(
+            loadAsset: (String path) => File(path).readAsStringSync(),
+          )
+          ..customMarkers = InMemoryCustomMarkerSource(
+            customCatalogOf(1, <String, String?>{
+              'A1': 'ff0000',
+              'A2': '0000ff',
+            }),
+          );
     await pumpMatch(
       tester,
       picker: FakeImagePickerService(PhotoPicked(tinyPng)),
@@ -868,7 +1164,138 @@ void main() {
       markers: markers,
       brand: MarkerBrand.custom,
     );
-    expect(find.text(l10n.matchSubtitleEmpty), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('match-whole-range')), findsNothing);
+    expect(
+      find.text('${l10n.brandCustom} · ${l10n.matchSubtitleEmpty}'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('match-whole-range')),
+      findsNothing,
+    );
   });
+
+  testWidgets('disposing MatchPage cancels its dried-marker subscription', (
+    WidgetTester tester,
+  ) async {
+    final AppScope scope = await pumpMatch(
+      tester,
+      picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+      image: sampledImage(32, 32, <int>[255, 0, 0]),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    await scope.dried.add('ohuhu_oahu:B08');
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'replacing or removing a picked photo evicts it without touching the shared example',
+    (WidgetTester tester) async {
+      final Uint8List exampleBytes = Uint8List.fromList(tinyPng);
+      final Uint8List photo1Bytes = Uint8List.fromList(tinyPng);
+      final Uint8List photo2Bytes = Uint8List.fromList(tinyPng);
+      final FakeImagePickerService picker = FakeImagePickerService(
+        PhotoPicked(photo1Bytes),
+      );
+      await pumpMatch(
+        tester,
+        picker: picker,
+        image: sampledImage(32, 32, <int>[255, 0, 0]),
+        exampleLoader: () async => exampleBytes,
+      );
+
+      // Example preview provider is cached in imageCache.
+      final Finder exampleImage = find.descendant(
+        of: find.byKey(const ValueKey<String>('match-empty')),
+        matching: find.byType(Image),
+      );
+      final ImageProvider exampleProvider = tester
+          .widget<Image>(exampleImage)
+          .image;
+      final Object exampleKey = await exampleProvider.obtainKey(
+        ImageConfiguration.empty,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(exampleKey),
+        isTrue,
+      );
+
+      // Pick photo 1.
+      await tester.tap(find.byKey(const ValueKey<String>('match-camera')));
+      await tester.pumpAndSettle();
+      final Finder canvasImage = find.descendant(
+        of: find.byKey(const ValueKey<String>('match-canvas')),
+        matching: find.byType(Image),
+      );
+      final ImageProvider photo1Provider = tester
+          .widget<Image>(canvasImage)
+          .image;
+      final Object photo1Key = await photo1Provider.obtainKey(
+        ImageConfiguration.empty,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(photo1Key),
+        isTrue,
+      );
+
+      // Replace with photo 2 -> photo 1 must be evicted from imageCache.
+      picker.result = PhotoPicked(photo2Bytes);
+      await tester.tap(find.byKey(const ValueKey<String>('match-camera')));
+      await tester.pumpAndSettle();
+      final ImageProvider photo2Provider = tester
+          .widget<Image>(canvasImage)
+          .image;
+      final Object photo2Key = await photo2Provider.obtainKey(
+        ImageConfiguration.empty,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(photo1Key),
+        isFalse,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(photo2Key),
+        isTrue,
+      );
+
+      // Remove photo 2 -> photo 2 must be evicted; example preview stays.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('match-remove-photo')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(photo2Key),
+        isFalse,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(exampleKey),
+        isTrue,
+      );
+
+      // Open the shared example and remove it -> shared example is untouched.
+      await tester.tap(find.byKey(const ValueKey<String>('match-example-tap')));
+      await tester.pumpAndSettle();
+      final ImageProvider shownExampleProvider = tester
+          .widget<Image>(canvasImage)
+          .image;
+      final Object shownExampleKey = await shownExampleProvider.obtainKey(
+        ImageConfiguration.empty,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('match-remove-photo')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(exampleKey),
+        isTrue,
+      );
+      expect(
+        PaintingBinding.instance.imageCache.containsKey(shownExampleKey),
+        isTrue,
+      );
+    },
+  );
 }

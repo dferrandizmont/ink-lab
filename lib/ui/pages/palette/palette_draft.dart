@@ -3,20 +3,27 @@ import 'package:flutter/foundation.dart';
 import '../../../core/models.dart';
 import '../../../core/palette_advisor.dart';
 
-/// A palette handed from the Ideas page to the Palette page.
+/// A palette handed from Ideas or the Blend chart to the Palette page.
 ///
 /// The suggestions keep the role and the reason the idea gave each marker
 /// (light, base, shadow…), so the Palette page shows them instead of a
 /// generic "Applied from Ideas".
 @immutable
 class PaletteDraft {
-  const PaletteDraft({required this.suggestions, this.title});
+  const PaletteDraft({
+    required this.suggestions,
+    this.title,
+    bool useTitleForSave = true,
+  }) : suggestedName = useTitleForSave ? title : null;
 
   /// The markers, in the idea's order (light to dark for ladders).
   final List<PaletteSuggestion> suggestions;
 
-  /// Localised title of the idea, for the confirmation notice.
+  /// Localised title for the confirmation notice.
   final String? title;
+
+  /// The idea's title as the default save name, when the draft has one.
+  final String? suggestedName;
 }
 
 /// Hand-off slot between the Ideas page and the Palette page.

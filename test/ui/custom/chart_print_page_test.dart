@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/app_scope.dart';
 import 'package:ink_lab/core/chart_reading/chart_manifest.dart';
 import 'package:ink_lab/ui/pages/custom/chart_read/chart_print_page.dart';
 import 'package:ink_lab/ui/pages/custom/custom_set_page.dart';
+import 'package:ink_lab/ui/pages/settings/dialogs.dart';
 import 'package:ink_lab/ui/widgets/ink_button.dart';
 import 'package:ink_lab/ui/widgets/ink_overflow_menu.dart';
 
@@ -21,18 +24,24 @@ Future<CustomHarness> _open(
   FakeShareSink? sink,
   Set<int> coloured = const <int>{},
   DateTime? now,
+  bool Function()? tabVisible,
 }) async {
   final CustomHarness h = await CustomHarness.pump(
     tester,
     Launcher(
-      onOpen: (BuildContext c) => AppScope.push(
-        c,
-        ChartPrintPage(
+      onOpen: (BuildContext c) {
+        final ChartPrintPage page = ChartPrintPage(
           setId: fixtureSetId,
           shareSink: sink ?? FakeShareSink(),
           clock: () => now ?? DateTime.utc(2026, 12, 12),
-        ),
-      ),
+        );
+        AppScope.push(
+          c,
+          tabVisible == null
+              ? page
+              : NoticeTab(isVisible: tabVisible, child: page),
+        );
+      },
     ),
     catalog: fixtureCatalog(colored: coloured),
   );
@@ -126,7 +135,8 @@ void main() {
       tester,
       sink: FakeShareSink(fail: true),
     );
-    await tester.tap(byKey('chart-print-share'));
+    // Let the two-page export yield to the real event queue between pages.
+    await tester.runAsync(() => tester.tap(byKey('chart-print-share')));
     await tester.pump();
     await settle(
       tester,
@@ -135,6 +145,48 @@ void main() {
     expect(find.text(l10n.shareFailed), findsOneWidget);
     expect(h.scope.chartPrints!.manifests, hasLength(1));
   });
+
+  for (final bool changeTab in <bool>[false, true]) {
+    testWidgets(
+      'hiding the print page preserves its manifest and cancels sharing '
+      '(tab: $changeTab)',
+      (tester) async {
+        final FakeShareSink sink = FakeShareSink();
+        bool visible = true;
+        final CustomHarness h = await _open(
+          tester,
+          sink: sink,
+          tabVisible: () => visible,
+        );
+        final Finder share = find.byKey(
+          const ValueKey<String>('chart-print-share'),
+          skipOffstage: false,
+        );
+        // Tap twice before the loading state has reached the button.
+        await tester.tap(share);
+        await tester.tap(share);
+        if (changeTab) {
+          visible = false;
+        } else {
+          unawaited(
+            Navigator.of(tester.element(share)).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            ),
+          );
+        }
+        await tester.pump();
+        await settle(
+          tester,
+          () =>
+              h.scope.chartPrints!.manifests.isNotEmpty &&
+              !tester.widget<InkButton>(share).loading,
+        );
+        expect(h.scope.chartPrints!.manifests, hasLength(1));
+        expect(sink.shared, isEmpty);
+        expect(byKey('chart-print-failed'), findsNothing);
+      },
+    );
+  }
 
   testWidgets('every marker coloured: "Without colour" has nothing to print', (
     tester,

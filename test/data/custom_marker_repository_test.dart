@@ -103,6 +103,27 @@ void main() {
   });
 
   group('damaged storage', () {
+    test('a second damaged document keeps the earlier recovery copy', () async {
+      await store.setString(StoredCustomMarkerRepository.key, '{first');
+      await StoredCustomMarkerRepository(store).load();
+      await store.setString(StoredCustomMarkerRepository.key, '{second');
+      await StoredCustomMarkerRepository(store).load();
+      expect(
+        await store.getString(StoredCustomMarkerRepository.damagedKey),
+        '{first',
+      );
+      final keys = await store.keys();
+      final copies = await Future.wait(
+        keys
+            .where(
+              (key) =>
+                  key.startsWith(StoredCustomMarkerRepository.damagedKey) &&
+                  key != StoredCustomMarkerRepository.damagedNoticeKey,
+            )
+            .map(store.getString),
+      );
+      expect(copies, contains('{second'));
+    });
     test('a document that breaks a rule is set aside, the catalogue starts '
         'empty and load never throws', () async {
       const String broken = '{"version":1,"sets":[],"markers":[{"uid":"x"}]}';

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
 import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/blending_chain.dart' show isColourlessBlender;
 import 'package:ink_lab/core/ideas_engine.dart';
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/core/palette_advisor.dart';
+import 'package:ink_lab/core/palette_card_layout.dart';
+import 'package:ink_lab/data/data.dart';
+import 'package:ink_lab/ui/pages/diary/artwork_entry_page.dart';
 import 'package:ink_lab/ui/pages/palette/palette_draft.dart';
 import 'package:ink_lab/ui/pages/palette/palette_notes.dart';
 import 'package:ink_lab/ui/pages/palette/palette_page.dart';
@@ -14,8 +19,188 @@ import 'package:ink_lab/ui/widgets/palette_strip.dart';
 
 import 'palette_test_support.dart';
 import '../../support/l10n.dart';
+import '../../support/fake_share_sink.dart';
+
+AppScope _withPaletteRepository(
+  AppScope scope,
+  SavedPaletteRepository repository,
+) => AppScope(
+  settings: scope.settings,
+  savedPalettes: repository,
+  matchHistory: scope.matchHistory,
+  ownColors: scope.ownColors,
+  wishlist: scope.wishlist,
+  dried: scope.dried,
+  markerExtras: scope.markerExtras,
+  artworkDiary: scope.artworkDiary,
+  blendRecipes: scope.blendRecipes,
+  aiSettings: scope.aiSettings,
+  ideaFavorites: scope.ideaFavorites,
+  secrets: scope.secrets,
+  markers: scope.markers,
+  aiService: scope.aiService,
+  child: scope.child,
+);
+
+Future<void> _tapPalette(WidgetTester tester, String control) async {
+  final finder = find.byKey(ValueKey<String>(control));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+class _PaletteStore implements KeyValueStore {
+  final _memory = InMemoryKeyValueStore();
+  bool fail = false;
+
+  @override
+  Future<String?> getString(String key) => _memory.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (fail) throw StateError('disk full');
+    await _memory.setString(key, value);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
+  for (final (label, type) in [
+    ('recommended', null),
+    ('theory', 'palette-mode-triad'),
+    ('scene', 'palette-scenario-toggle'),
+  ]) {
+    testWidgets('Diary receives the displayed $label colours in order', (
+      tester,
+    ) async {
+      final scope = await pumpPalette(tester);
+      await chooseBase(tester, 'B08');
+      if (type != null) await choosePaletteType(tester, type);
+      final strip = tester.widget<PaletteStrip>(
+        find.byType(PaletteStrip).first,
+      );
+      await tapResultItem(tester, 'palette-diary');
+      expect(
+        tester
+            .widget<ArtworkEntryPage>(find.byType(ArtworkEntryPage))
+            .initialMarkerIds,
+        [for (final code in strip.labels!) 'ohuhu_oahu:$code'],
+      );
+      await closeSheet(tester);
+      expect(scope.artworkDiary.entries, isEmpty);
+      expect(scope.savedPalettes.all, isEmpty);
+      expect(
+        tester.widget<PaletteStrip>(find.byType(PaletteStrip).first).labels,
+        strip.labels,
+      );
+    });
+  }
+
+  testWidgets('Diary saves a base-less mixed draft without a palette link', (
+    tester,
+  ) async {
+    final scope = await pumpPalette(tester);
+    final ohuhu = await scope.markers.loadColors(MarkerBrand.ohuhuOahu);
+    final deco = await scope.markers.loadColors(MarkerBrand.decoTime);
+    final black = ohuhu.firstWhere((c) => c.newCode == '120');
+    final decoBlack = deco.firstWhere((c) => c.newCode == '120');
+    final blue = ohuhu.firstWhere((c) => c.newCode == 'B08');
+    paletteDraft.value = PaletteDraft(
+      title: 'Mixed idea',
+      suggestions: [
+        for (final color in [black, decoBlack, blue])
+          PaletteSuggestion(color: color, reason: ''),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tapResultItem(tester, 'palette-diary');
+    final title = find.byKey(const ValueKey<String>('diary-title'));
+    expect(tester.widget<TextField>(title).controller!.text, isEmpty);
+    await tester.enterText(title, 'My artwork');
+    await _tapPalette(tester, 'diary-save');
+    final entry = scope.artworkDiary.entries.single;
+    expect(entry.markerIds, [black.colorId, decoBlack.colorId, blue.colorId]);
+    expect(entry.paletteId, isNull);
+    expect(scope.savedPalettes.all, isEmpty);
+    expect(find.text(l10n.diaryAddedNotice), findsOneWidget);
+  });
+
+  testWidgets('a blender handoff leaves the current palette intact', (
+    tester,
+  ) async {
+    final scope = await pumpPalette(tester);
+    await chooseBase(tester, 'B08');
+    final before = rowCodes(tester);
+    await handBaseOver(tester, scope, '0', mode: PaletteMode.blendingChain);
+    expect(baseInputOf(tester), 'B08');
+    expect(rowCodes(tester), before);
+    expect(find.text(l10n.errNoAvailableColors), findsOneWidget);
+  });
+
+  testWidgets('only the saved palette menu links the diary entry', (
+    tester,
+  ) async {
+    final scope = await pumpPalette(
+      tester,
+      setup: (scope) => scope.savedPalettes.save(
+        SavedPalette(
+          id: 'existing',
+          name: 'Kept colours',
+          baseCode: 'B08',
+          baseName: 'Blue',
+          mode: PaletteMode.customPalette,
+          paletteSize: 3,
+          createdAtEpochMs: 0,
+          colorCodes: ['B08', 'R16', 'Y02'],
+        ),
+      ),
+    );
+    await openSavedPalettesSheet(tester);
+    await tapOverflowItem(
+      tester,
+      'palette-saved-menu-existing',
+      'palette-diary-existing',
+    );
+    final title = find.byKey(const ValueKey<String>('diary-title'));
+    await tester.enterText(title, 'Linked');
+    await _tapPalette(tester, 'diary-save');
+    expect(scope.artworkDiary.entries.single.paletteId, 'existing');
+    await _tapPalette(tester, 'palette-load-existing');
+    await tapResultItem(tester, 'palette-diary');
+    await tester.enterText(title, 'Independent');
+    await _tapPalette(tester, 'diary-save');
+    expect(
+      scope.artworkDiary.entries
+          .firstWhere((entry) => entry.title == 'Independent')
+          .paletteId,
+      isNull,
+    );
+    expect(scope.savedPalettes.all, hasLength(1));
+  });
+
+  testWidgets('owning only a blender gets the unavailable collection state', (
+    tester,
+  ) async {
+    await pumpPalette(
+      tester,
+      setup: (scope) => scope.settings.setCollection(
+        AppSettings(
+          ownedSetIds: const {},
+          extraMarkerIds: const {'ohuhu_oahu:0'},
+        ),
+      ),
+    );
+    expect(find.text(l10n.ideasNoMarkers), findsOneWidget);
+    expect(find.text(l10n.allMarkersDried), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('palette-empty-collection-action')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('renders the palette builder inside a scope', (
     WidgetTester tester,
   ) async {
@@ -268,6 +453,107 @@ void main() {
     expect(find.textContaining('saved'), findsWidgets);
   });
 
+  testWidgets('an Ideas draft keeps every colour in the save and image', (
+    WidgetTester tester,
+  ) async {
+    final sink = FakeShareSink();
+    final store = _PaletteStore();
+    final repository = StoredSavedPaletteRepository(store);
+    final shell = paletteScope(shareSink: sink);
+    tester.view.physicalSize = const Size(600, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() => paletteDraft.value = null);
+    await tester.pumpWidget(_withPaletteRepository(shell, repository));
+    await tester.pumpAndSettle();
+    final copic = await shell.markers.loadColors(MarkerBrand.copic);
+    final ohuhu = await shell.markers.loadColors(MarkerBrand.ohuhuOahu);
+    final colors = [
+      copic.firstWhere((color) => !isColourlessBlender(color)),
+      ...ohuhu.where((color) => !isColourlessBlender(color)).take(5),
+    ];
+    final blender = ohuhu.firstWhere(isColourlessBlender);
+    paletteDraft.value = PaletteDraft(
+      title: 'Mixed idea',
+      suggestions: [
+        for (final color in [blender, ...colors])
+          PaletteSuggestion(color: color, reason: ''),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await _tapPalette(tester, 'palette-save');
+    final field = find.byKey(const ValueKey<String>('palette-name-field'));
+    expect(field, findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, 'Mixed idea');
+    await _tapPalette(tester, 'palette-save-confirm');
+    expect(find.text(l10n.paletteSavedButton), findsOneWidget);
+
+    await tapResultItem(tester, 'palette-share', settle: false);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 80 && sink.shared.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    final png = image.decodePng(sink.shared.single.single.bytes)!;
+    final layout = PaletteCardLayout(colors.length);
+    expect(png.height, layout.height.toInt());
+    for (final (i, row) in layout.rows.indexed) {
+      final swatch = row.swatch;
+      final pixel = png.getPixel(
+        (swatch.left + swatch.width / 2).toInt(),
+        (swatch.top + swatch.height / 2).toInt(),
+      );
+      final rgb =
+          (pixel.r.toInt() << 16) | (pixel.g.toInt() << 8) | pixel.b.toInt();
+      expect(rgb, int.parse(colors[i].hex.replaceFirst('#', ''), radix: 16));
+    }
+
+    final reopened = StoredSavedPaletteRepository(store);
+    await reopened.load();
+    final saved = reopened.all.single;
+    expect(saved.name, 'Mixed idea');
+    expect(saved.paletteSize, colors.length);
+    expect(saved.baseCode, colors.first.colorId);
+    expect(saved.colorCodes, colors.map((c) => c.colorId).toList());
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_withPaletteRepository(paletteScope(), reopened));
+    await tester.pumpAndSettle();
+    await _tapPalette(tester, 'palette-saved-palettes');
+    await tester.tap(find.text(saved.name));
+    await tester.pumpAndSettle();
+    final strip = tester.widget<PaletteStrip>(find.byType(PaletteStrip));
+    expect(strip.colors, colors.map((c) => c.hex).toList());
+    expect(strip.brandLabels!.first, MarkerBrand.copic.label);
+    expect(find.text(l10n.paletteSavedButton), findsOneWidget);
+  });
+
+  testWidgets('a failed palette write leaves Save available for retry', (
+    WidgetTester tester,
+  ) async {
+    final store = _PaletteStore()..fail = true;
+    final repository = StoredSavedPaletteRepository(store);
+    tester.view.physicalSize = const Size(600, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_withPaletteRepository(paletteScope(), repository));
+    await tester.pumpAndSettle();
+    await chooseBase(tester, 'B08');
+    await _tapPalette(tester, 'palette-save');
+    await _tapPalette(tester, 'palette-save-confirm');
+    expect(tester.takeException(), isNull);
+    expect(find.text(l10n.blendChartSaveFailed), findsOneWidget);
+    expect(repository.all, isEmpty);
+    expect(find.text(l10n.paletteSaveButton), findsOneWidget);
+    store.fail = false;
+    await _tapPalette(tester, 'palette-save');
+    await _tapPalette(tester, 'palette-save-confirm');
+    expect(find.text(l10n.paletteSavedButton), findsOneWidget);
+    expect(repository.all, hasLength(1));
+  });
+
   testWidgets('a saved palette handed over from Settings loads in the page', (
     WidgetTester tester,
   ) async {
@@ -403,7 +689,10 @@ void main() {
     );
     final MarkerColor base = catalog.firstWhere((c) => c.newCode == 'B08');
     final List<MarkerColor> companions = catalog
-        .where((MarkerColor c) => c.newCode != 'B08')
+        .where(
+          (MarkerColor c) =>
+              c.colorId != base.colorId && !isColourlessBlender(c),
+        )
         .take(4)
         .toList();
     final SavedPalette stored = SavedPalette(

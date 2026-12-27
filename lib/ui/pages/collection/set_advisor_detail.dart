@@ -11,6 +11,8 @@ import '../../widgets/color_swatch_tile.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ink_adaptive.dart';
 import '../../widgets/ink_button.dart';
+import '../../widgets/ink_overflow_menu.dart';
+import '../settings/dialogs.dart';
 import 'set_advisor_model.dart';
 import 'set_advisor_widgets.dart';
 
@@ -383,55 +385,90 @@ class _WishlistDock extends StatelessWidget {
   /// From this width the note and the button share a line.
   static const double _rowWidth = 560;
 
+  Future<void> _act(
+    BuildContext context,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } catch (_) {
+      if (context.mounted) {
+        showMessage(context, context.l10n.customOperationFailed);
+      }
+    }
+  }
+
+  Future<void> _remove(BuildContext context) => _act(
+    context,
+    () => model.removeFromWishlist(
+      entry.set,
+      (int count) => confirmAction(
+        context,
+        title: context.l10n.setAdvisorRemoveCount(count),
+        body: context.l10n.setAdvisorRemoveOverlap,
+        confirmLabel: context.l10n.collectionRemoveConfirm,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final InkColors ink = InkColors.of(context);
     final AppLocalizations l10n = context.l10n;
-    final Set<String> fresh = <String>{
-      for (final MarkerColor c in entry.freshMarkers) c.colorId,
-    };
-    final Set<String> pending = fresh.difference(model.scope.wishlist.ids);
-    final Set<String> added = model.addedBy(entry.set);
-    // What the dock offers: add, take back, or nothing to do.
+    final (:fresh, :wished, :pending, :added) = model.wishesFor(entry);
     final int state = pending.isNotEmpty
         ? 0
-        : added.isNotEmpty
-        ? 1
         : fresh.isEmpty
         ? 2
-        : 3;
-    final int already = fresh.length - pending.length;
+        : 1;
+    final bool partial = pending.isNotEmpty && wished.isNotEmpty;
+    final int reserveCount = int.parse('8' * fresh.length.toString().length);
+    final languages = AppLocalizations.supportedLocales.map(
+      lookupAppLocalizations,
+    );
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool wide = constraints.maxWidth >= _rowWidth;
-        String withOwned(String note) => wide && entry.ownedCount > 0
+        String withOwned(AppLocalizations strings, String note) =>
+            wide && entry.ownedCount > 0
             ? <String>[
                 if (note.isNotEmpty) note,
-                l10n.setAdvisorOwnedCount(entry.ownedCount),
+                strings.setAdvisorOwnedCount(entry.ownedCount),
               ].join(' · ')
             : note;
+        Widget noteText(AppLocalizations strings, String value) => Text(
+          withOwned(strings, value),
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+          style: AppTypography.secondary.copyWith(color: ink.fg2),
+        );
+        final String similar = entry.similarMarkers.isEmpty
+            ? ''
+            : l10n.setAdvisorSimilarNotAdded;
         final Widget note = IndexedStack(
           index: state,
           alignment: wide ? AlignmentDirectional.centerStart : Alignment.center,
           children: <Widget>[
-            for (final String value in <String>[
-              already > 0 && state == 0
-                  ? l10n.setAdvisorAlreadyWished(already)
-                  : entry.similarMarkers.isEmpty
-                  ? ''
-                  : l10n.setAdvisorSimilarNotAdded,
-              l10n.setAdvisorAdded(added.length),
-              l10n.setAdvisorNothingToAdd,
-              entry.similarMarkers.isEmpty
-                  ? ''
-                  : l10n.setAdvisorSimilarNotAdded,
-            ])
-              Text(
-                withOwned(value),
-                textAlign: wide ? TextAlign.start : TextAlign.center,
-                style: AppTypography.secondary.copyWith(color: ink.fg2),
-              ),
+            noteText(
+              l10n,
+              partial ? l10n.setAdvisorAlreadyWished(wished.length) : similar,
+            ),
+            noteText(
+              l10n,
+              added.isEmpty
+                  ? l10n.setAdvisorAlreadyWished(wished.length)
+                  : l10n.setAdvisorAdded(added.length),
+            ),
+            noteText(l10n, l10n.setAdvisorNothingToAdd),
+            for (final strings in languages) ...[
+              noteText(strings, strings.setAdvisorNothingToAdd),
+              if (entry.similarMarkers.isNotEmpty)
+                noteText(strings, strings.setAdvisorSimilarNotAdded),
+              for (final count in {1, reserveCount}) ...[
+                noteText(strings, strings.setAdvisorAlreadyWished(count)),
+                noteText(strings, strings.setAdvisorAdded(count)),
+              ],
+            ],
           ],
         );
         // One size for every button, the largest: the one on screen never
@@ -443,19 +480,22 @@ class _WishlistDock extends StatelessWidget {
             InkButton(
               key: const ValueKey<String>('set-advisor-add'),
               icon: InkIcons.bookmark,
-              label: l10n.setAdvisorAdd(
-                pending.isEmpty ? fresh.length : pending.length,
-              ),
+              label: l10n.setAdvisorAdd(pending.length),
               maxLines: null,
               expand: true,
-              onPressed: () => model.addToWishlist(entry.set, pending),
+              onPressed: model.writing
+                  ? null
+                  : () => _act(
+                      context,
+                      () => model.addToWishlist(entry.set, pending),
+                    ),
             ),
             InkButton.secondary(
               key: const ValueKey<String>('set-advisor-remove'),
               label: l10n.wishlistRemove,
               maxLines: null,
               expand: true,
-              onPressed: () => model.removeFromWishlist(entry.set),
+              onPressed: model.writing ? null : () => _remove(context),
             ),
             InkButton(
               key: const ValueKey<String>('set-advisor-nothing'),
@@ -464,16 +504,51 @@ class _WishlistDock extends StatelessWidget {
               expand: true,
               onPressed: null,
             ),
-            InkButton(
-              key: const ValueKey<String>('set-advisor-wished'),
-              label: l10n.swatchesStatusWished,
-              maxLines: null,
-              expand: true,
-              onPressed: null,
-            ),
+            for (final strings in languages) ...[
+              for (final count in {1, reserveCount})
+                InkButton(
+                  label: strings.setAdvisorAdd(count),
+                  icon: InkIcons.bookmark,
+                  maxLines: null,
+                  expand: true,
+                  onPressed: null,
+                ),
+              InkButton.secondary(
+                label: strings.wishlistRemove,
+                maxLines: null,
+                expand: true,
+                onPressed: null,
+              ),
+              InkButton(
+                label: strings.wishlistAdd,
+                maxLines: null,
+                expand: true,
+                onPressed: null,
+              ),
+            ],
           ],
         );
-        final Widget button = IntrinsicHeight(child: buttons);
+        final Widget actions = Row(
+          children: [
+            Expanded(child: IntrinsicHeight(child: buttons)),
+            if (partial) ...<Widget>[
+              const SizedBox(width: InkSpacing.s4),
+              SizedBox.square(
+                dimension: InkGeometry.target,
+                child: InkOverflowMenu(
+                  items: [
+                    InkMenuItem(
+                      label: l10n.wishlistRemove,
+                      icon: InkIcons.x,
+                      enabled: !model.writing,
+                      onSelected: () => _remove(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
         return DecoratedBox(
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: ink.line)),
@@ -494,7 +569,7 @@ class _WishlistDock extends StatelessWidget {
                         constraints: BoxConstraints(
                           maxWidth: constraints.maxWidth / 2,
                         ),
-                        child: IntrinsicWidth(child: button),
+                        child: IntrinsicWidth(child: actions),
                       ),
                     ],
                   )
@@ -504,7 +579,7 @@ class _WishlistDock extends StatelessWidget {
                     children: <Widget>[
                       note,
                       const SizedBox(height: InkSpacing.group),
-                      button,
+                      actions,
                     ],
                   ),
           ),

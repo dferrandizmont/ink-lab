@@ -57,13 +57,7 @@ class _DriedCardState extends State<DriedCard> {
       stream: _changes,
       initialData: scope.dried.ids,
       builder: (BuildContext context, AsyncSnapshot<Set<String>> snapshot) {
-        final List<String> ids = scope.dried.idsOf(widget.brand).toList()
-          ..sort(
-            (String a, String b) => naturalCodeComparator(
-              a.substring(a.indexOf(':') + 1),
-              b.substring(b.indexOf(':') + 1),
-            ),
-          );
+        final Set<String> ids = scope.dried.idsOf(widget.brand);
         return InkDisclosure(
           key: const ValueKey<String>('dried-disclosure'),
           title: context.l10n.driedCount(ids.length),
@@ -72,7 +66,7 @@ class _DriedCardState extends State<DriedCard> {
               : context.l10n.driedHint,
           expanded: _open,
           onToggle: () => setState(() => _open = !_open),
-          child: ids.isEmpty
+          child: !_open || ids.isEmpty
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -84,7 +78,7 @@ class _DriedCardState extends State<DriedCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      for (final String id in ids) ...<Widget>[
+                      for (final String id in _sortedIds(ids)) ...<Widget>[
                         MarkerStatusRow(
                           key: ValueKey<String>('dried-row-$id'),
                           colorId: id,
@@ -110,4 +104,12 @@ class _DriedCardState extends State<DriedCard> {
       },
     );
   }
+
+  List<String> _sortedIds(Set<String> ids) => ids.toList()
+    ..sort(
+      (String a, String b) => naturalCodeComparator(
+        a.substring(a.indexOf(':') + 1),
+        b.substring(b.indexOf(':') + 1),
+      ),
+    );
 }

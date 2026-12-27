@@ -10,6 +10,28 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.11.0 · 2026-12-27
+
+- Swatches: «I own this» in a marker's detail adds or removes a loose marker. An empty search in «Mine» shows the same colours
+  in the rest of the catalogue. The colourless blender is treated as a tool: you can own it, but it is no longer offered as a
+  colour in palettes, matches, suggestions or the colour map.
+- Swatches: searching a colour word («pink», «rosa», «grün»…) also finds the markers of that colour, in the six languages.
+- Match: searches in all your brands when «Mix my brands» is on, and the best result can go to Palette or to the wishlist.
+- Palette: better shadows, neutral and monochrome palettes, and scenes; «Custom» is now what you get by editing, not a type to
+  choose; «Add to diary» opens an entry with the markers of the palette.
+- Ideas: «Add to diary» fills in the title and the markers. Diary: an «In progress» filter, markers of several brands and a
+  button to continue an unfinished painting.
+- Set advisor: removing a set's colours from the wishlist asks first when some of them were added another way.
+- Damaged data: the app opens with what it can read, says what it could not, and keeps a copy of the damaged file.
+- Two quick changes in a row (collection, palettes, own colours, printed charts) no longer overwrite each other, and a palette
+  or recipe that could not be saved can be saved again.
+- Faster: a marker's detail, long Ideas and Diary lists with many photos, blending chains, and exporting a
+  painting. Printable charts use much less memory because they are drawn in strips.
+- Small fixes: the detail's buttons no longer sit on top of the text, «Shadow and light» no longer contradicts the warm,
+  neutral and cool shadows, a pasted list accepts «#none» without a header, and «What to buy next» says when it could not
+  work out its suggestions.
+- Settings › AI: the text for «Colour theory» says exactly what stays on the device.
+
 ## 1.10.0 · 2026-12-26
 
 - My collection › Blend chart: the trios of your markers that blend well, from light to dark, as continuous strips grouped
@@ -26,6 +48,8 @@ and the App Store may get several at once, so they can skip numbers.
 - Custom markers: the import button says when it also updates markers, and the text format explains «#none».
 - Try on a page: opening another page while a colour was being applied could leave the app waiting.
 - Texts say «device» where they said «phone», and small layout fixes on tablets and iPad.
+- iPad (build 47, iOS only): with the app in a window, the system window buttons no longer cover the Back button and the
+  page titles.
 
 ## 1.9.0 · 2026-12-25
 

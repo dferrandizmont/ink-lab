@@ -34,6 +34,7 @@ final class _PaletteSnapshot {
       aiTotal = s._aiTotal,
       aiError = s._aiError,
       notice = s._notice,
+      draftTitle = s._draftTitle,
       failure = s._failure,
       unknownInput = s._unknownInput,
       variationToken = s._variationToken,
@@ -63,6 +64,7 @@ final class _PaletteSnapshot {
   final int aiCount, aiTotal, variationToken;
   final String? aiError, photoError;
   final _PaletteNotice? notice;
+  final String? draftTitle;
   final PaletteFailureReason? failure;
   final bool unknownInput, worked, edited;
   final PhotoScene? photoScene;
@@ -115,6 +117,7 @@ final class _PaletteSnapshot {
     s._aiTotal = aiTotal;
     s._aiError = aiError;
     s._notice = notice;
+    s._draftTitle = draftTitle;
     s._failure = failure;
     s._unknownInput = unknownInput;
     s._variationToken = variationToken;

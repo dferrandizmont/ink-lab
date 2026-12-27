@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/core/blending_chain.dart';
 import 'package:ink_lab/core/collection_wheel.dart';
 import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/models.dart';
@@ -159,7 +160,7 @@ void main() {
     });
   });
 
-  test('every marker of every brand is placed in the map', () async {
+  test('every colour of every brand is placed in the map', () async {
     final MarkerRepository repository = MarkerRepository(
       loadAsset: (String path) => File(path).readAsStringSync(),
     );
@@ -168,7 +169,8 @@ void main() {
       final CollectionWheel wheel = CollectionWheel.of(colors);
       expect(
         wheel.coloured.length + wheel.greys.length,
-        colors.length,
+        // The colourless blender is a tool: it has no place in the map.
+        colors.where((MarkerColor c) => !isColourlessBlender(c)).length,
         reason: brand.id,
       );
       for (final WheelDot dot in wheel.coloured) {
