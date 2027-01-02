@@ -10,6 +10,22 @@ and the App Store may get several at once, so they can skip numbers.
 
 ## Unreleased
 
+## 1.11.2 · 2027-01-02
+
+- Backups: when a photo or a page cannot be read, the app says what is missing before you share the file, and again before
+  you restore it. A file damaged in any of its parts is refused.
+- Android: choosing a large backup (60 MB or more) no longer closes the app on phones with little memory, and restoring it
+  uses less memory.
+- After a restore that was cut off, the app no longer needs a restart to go back to normal, and closing the file picker
+  without choosing a backup keeps the notice for the next time.
+- Try on a page: if your latest changes cannot be saved, the app says so, keeps trying, and asks before you leave.
+- Diary: a painting that could not be read back after «Keep painting» is no longer lost when you save the entry, and an entry
+  cannot be saved while it is being deleted.
+- Try on a page with a screen reader: move through the areas, hear which marker each one has, and paint them.
+- A settings file left empty (0 bytes) is treated as damaged, so the app recovers what it can and tells you.
+- Swatches: the colourless blender no longer says that it can be suggested.
+- Privacy policy: it now explains your own markers and sets, and how they are shared.
+
 ## 1.11.1 · 2026-12-27
 
 - When the app recovers the Diary or the recipes from its own second copy, it no longer asks you to restore a backup.

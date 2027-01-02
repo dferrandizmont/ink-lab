@@ -14,11 +14,13 @@ import 'package:ink_lab/core/marker_repository.dart';
 import 'package:ink_lab/core/model/custom_marker.dart' show customBrandId;
 import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/data/data.dart';
+import 'package:ink_lab/data/preferences_file_recovery.dart';
 import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
 import 'package:ink_lab/ui/pages/settings/backup_section.dart';
 import 'package:ink_lab/ui/pages/settings/settings_page.dart';
 import 'package:ink_lab/ui/theme/app_theme.dart';
 
+import '../../support/editable_page.dart';
 import '../../support/fake_backup_file_io.dart';
 import '../../support/l10n.dart';
 import '../../support/photo_fixture.dart';
@@ -28,13 +30,15 @@ MarkerRepository _markers() =>
 
 final Uint8List _jpeg = sampleJpeg();
 
-ArtworkEntry _entry(String id, List<String> photos) => ArtworkEntry(
-  id: id,
-  title: 'Painting $id',
-  date: DateTime(2026, 10, 30),
-  photos: photos,
-  createdAtEpochMs: 1,
-);
+ArtworkEntry _entry(String id, List<String> photos, {String? painted}) =>
+    ArtworkEntry(
+      id: id,
+      title: 'Painting $id',
+      date: DateTime(2026, 10, 30),
+      photos: photos,
+      paintedPhoto: painted,
+      createdAtEpochMs: 1,
+    );
 
 /// A backup archive with [document] (a version 1 document with one diary
 /// entry by default) and one photo.
@@ -79,6 +83,24 @@ Uint8List _archive({
   return ZipEncoder().encodeBytes(archive);
 }
 
+/// A store whose values cannot be removed.
+final class _StuckStore implements KeyValueStore {
+  final InMemoryKeyValueStore _inner = InMemoryKeyValueStore();
+
+  @override
+  Future<void> remove(String key) async =>
+      throw const FileSystemException('read-only');
+
+  @override
+  Future<bool?> getBool(String key) => _inner.getBool(key);
+
+  @override
+  Future<void> setBool(String key, bool value) => _inner.setBool(key, value);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Env {
   _Env(this.scope, this.photos, this.io);
   final AppScope scope;
@@ -93,6 +115,8 @@ Future<_Env> _pump(
   double textScale = 1.0,
   CustomMarkerRepository? customMarkers,
   UserDataRecovery? recovery,
+  RestoreState? restoreState,
+  bool interruptedRestore = false,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1.0;
@@ -110,6 +134,8 @@ Future<_Env> _pump(
     ),
     customMarkers: customMarkers,
     dataRecovery: recovery,
+    restoreState: restoreState,
+    interruptedRestore: interruptedRestore,
     child: MaterialApp(
       locale: locale,
       localizationsDelegates: testLocalizationsDelegates,
@@ -162,7 +188,7 @@ void main() {
       await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
       final env = await _pump(tester, recovery: recovery);
       await tester.tap(_key('settings-backup-file-save'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(env.io.sharedBytes, isNotNull);
       expect(find.text(l10n.settingsBackupDamagedData), findsOneWidget);
       expect(env.scope.settings.lastBackupAt, isNull);
@@ -208,6 +234,284 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     },
   );
+
+  group('an interrupted restore', () {
+    /// The app over the same storage, as each start opens it.
+    Future<AppScope> start(
+      WidgetTester tester, {
+      required RestoreState state,
+      required ArtworkDiaryRepository diary,
+      UserDataRecovery? recovery,
+    }) async {
+      tester.platformDispatcher.localeTestValue = const Locale('en');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      final AppScope scope = AppScope.inMemory(
+        key: UniqueKey(),
+        markers: _markers(),
+        artworkDiary: diary,
+        settingsState: AppSettingsState(onboardingCompleted: true),
+        dataRecovery: recovery,
+        restoreState: state,
+        interruptedRestore: await state.isPending(),
+        child: const InkLabApp(),
+      );
+      await tester.pumpWidget(scope);
+      await tester.pumpAndSettle();
+      return scope;
+    }
+
+    (InMemoryArtworkPhotoStore, ArtworkDiaryRepository) newDiary() {
+      final InMemoryArtworkPhotoStore photos = InMemoryArtworkPhotoStore();
+      return (
+        photos,
+        StoredArtworkDiaryRepository(
+          InMemoryKeyValueStore(),
+          photos: photos,
+          storage: InMemoryArtworkDiaryStorage(),
+        ),
+      );
+    }
+
+    /// Saves an entry with a new photo and deletes it again.
+    Future<bool> photoGoes(
+      InMemoryArtworkPhotoStore photos,
+      ArtworkDiaryRepository diary,
+    ) async {
+      photos.put('later.jpg', _jpeg);
+      await diary.save(_entry('later', <String>['later.jpg']));
+      await diary.delete('later');
+      return !photos.names.contains('later.jpg');
+    }
+
+    testWidgets('ends in the session when the user continues', (
+      WidgetTester tester,
+    ) async {
+      final RestoreState state = RestoreState(InMemoryKeyValueStore());
+      await state.start();
+      final (photos, diary) = newDiary();
+      final AppScope scope = await start(tester, state: state, diary: diary);
+      expect(find.text(l10n.startupRestoreInterrupted), findsOneWidget);
+
+      await tester.tap(find.text(l10n.pageTryContinue));
+      await tester.pumpAndSettle();
+      expect(await state.isPending(), isFalse);
+      expect(await photoGoes(photos, diary), isTrue);
+
+      // A marker that joins the collection leaves the wishlist again.
+      const String id = 'ohuhu_oahu:B08';
+      final WishlistOwnershipSync sync = scope.wishlistSync!;
+      await scope.wishlist.add(id);
+      await driveAsync(tester, () => sync.idle);
+      await scope.settings.addExtraMarkerIds(<String>{id});
+      await driveAsync(tester, () => sync.idle);
+      expect(scope.wishlist.ids, isEmpty);
+
+      await start(tester, state: state, diary: diary);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('keeps damaged photo owners protected when continuing', (
+      WidgetTester tester,
+    ) async {
+      final RestoreState state = RestoreState(InMemoryKeyValueStore());
+      await state.start();
+      final UserDataRecovery recovery = UserDataRecovery();
+      await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
+      final (photos, diary) = newDiary();
+      await start(tester, state: state, diary: diary, recovery: recovery);
+      await tester.tap(find.text(l10n.pageTryContinue));
+      await tester.pumpAndSettle();
+      expect(await state.isPending(), isFalse);
+      expect(await photoGoes(photos, diary), isFalse);
+    });
+
+    testWidgets('stays when its mark cannot be cleared', (
+      WidgetTester tester,
+    ) async {
+      final RestoreState state = RestoreState(_StuckStore());
+      await state.start();
+      final (photos, diary) = newDiary();
+      await start(tester, state: state, diary: diary);
+      await tester.tap(find.text(l10n.pageTryContinue));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await photoGoes(photos, diary), isFalse);
+
+      await start(tester, state: state, diary: diary);
+      expect(find.text(l10n.startupRestoreInterrupted), findsOneWidget);
+    });
+
+    testWidgets('stays when the new restore does not finish', (
+      WidgetTester tester,
+    ) async {
+      final RestoreState state = RestoreState(InMemoryKeyValueStore());
+      await state.start();
+      final (photos, diary) = newDiary();
+      await start(tester, state: state, diary: diary);
+      // No file picker in tests: the restore fails on the settings page.
+      await tester.tap(find.text(l10n.settingsRestoreBackupFile));
+      await settleBackupWork(tester);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(await state.isPending(), isTrue);
+      expect(await photoGoes(photos, diary), isFalse);
+    });
+
+    testWidgets('ends with a complete restore, without a restart', (
+      WidgetTester tester,
+    ) async {
+      final RestoreState state = RestoreState(InMemoryKeyValueStore());
+      await state.start();
+      final UserDataRecovery recovery = UserDataRecovery();
+      await recovery.preserve(UserData.diary, () async {}, onFailure: () {});
+      final _Env env = await _pump(
+        tester,
+        recovery: recovery,
+        restoreState: state,
+        interruptedRestore: true,
+      );
+      env.photos.put('old.jpg', _jpeg);
+      await env.scope.artworkDiary.save(_entry('old', <String>['old.jpg']));
+      // Everything a backup of the app carries, with its one entry.
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 1,
+            'appSettings': <String, Object?>{'brand': 'ohuhu_oahu'},
+            'wishlist': <Object?>[],
+            'swatchPhotos': <String, Object?>{},
+            'blendRecipes': <Object?>[],
+            'artworkDiary': <Object?>[
+              _entry('from-file', <String>['new.jpg']).toJson(),
+            ],
+          },
+        ),
+      );
+
+      // Cancelled first: nothing changes.
+      await tester.tap(_key('settings-backup-file-restore'));
+      await settleBackupWork(tester);
+      await tester.tap(_inDialog(l10n.settingsCancel));
+      await settleBackupWork(tester);
+      expect(await state.isPending(), isTrue);
+      expect(await photoGoes(env.photos, env.scope.artworkDiary), isFalse);
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await settleBackupWork(tester);
+      await tester.tap(_inDialog(l10n.settingsImportConfirm));
+      await settleBackupWork(tester);
+      expect(await state.isPending(), isFalse);
+      // What waited is deleted now, and so is what goes from here on.
+      expect(env.photos.names, <String>{'new.jpg'});
+      expect(await photoGoes(env.photos, env.scope.artworkDiary), isTrue);
+    });
+  });
+
+  group('the notice of data set aside', () {
+    /// What a start reads about it.
+    Future<UserDataRecovery> read(KeyValueStore store) async {
+      final UserDataRecovery recovery = UserDataRecovery();
+      await recovery.loadSetAside(store);
+      await recovery.loadNotice(store);
+      return recovery;
+    }
+
+    Future<KeyValueStore> lost() async {
+      final InMemoryKeyValueStore store = InMemoryKeyValueStore();
+      await UserDataRecovery().rememberSetAside(store, preferencesFileSections);
+      return store;
+    }
+
+    Future<void> open(WidgetTester tester, KeyValueStore store) async {
+      tester.platformDispatcher.localeTestValue = const Locale('en');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      await tester.pumpWidget(
+        AppScope.inMemory(
+          key: UniqueKey(),
+          markers: _markers(),
+          dataRecovery: await read(store),
+          child: const InkLabApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('comes back when the restore it led to was not made', (
+      WidgetTester tester,
+    ) async {
+      final KeyValueStore store = await lost();
+      await open(tester, store);
+      // No file picker in tests: nothing is restored.
+      await tester.tap(find.text(l10n.settingsRestoreBackupFile));
+      await settleBackupWork(tester);
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      await open(tester, store);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect((await read(store)).photoOwnersDamaged, isTrue);
+      // Closing it is reading it.
+      await tester.tap(_inDialog(l10n.commonClose));
+      await tester.pumpAndSettle();
+      await open(tester, store);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('ends with a restore of what it told', (
+      WidgetTester tester,
+    ) async {
+      final KeyValueStore store = await lost();
+      final _Env env = await _pump(tester, recovery: await read(store));
+      env.photos.put('a.jpg', _jpeg);
+      await env.scope.artworkDiary.save(_entry('e1', <String>['a.jpg']));
+
+      // A backup of a few sections: the rest is told again.
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 1,
+            'wishlist': <Object?>[],
+            'artworkDiary': <Object?>[
+              _entry('from-file', <String>['new.jpg']).toJson(),
+            ],
+          },
+        ),
+      );
+      Future<void> restore() async {
+        await tester.tap(_key('settings-backup-file-restore'));
+        await settleBackupWork(tester);
+        await tester.tap(_inDialog(l10n.settingsImportConfirm));
+        await settleBackupWork(tester);
+      }
+
+      await restore();
+      expect(
+        (await read(store)).unrecovered,
+        preferencesFileSections.difference(<UserData>{UserData.wishlist}),
+      );
+
+      await tester.tap(_key('settings-backup-file-save'));
+      await settleBackupWork(tester);
+      env.io.pick = pickOf(env.io.sharedBytes!);
+      await restore();
+      // The printed charts are in no backup: nothing is left to tell.
+      expect((await read(store)).unrecovered, isEmpty);
+      await open(tester, store);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('does not promise a copy that was not kept', (
+      WidgetTester tester,
+    ) async {
+      final InMemoryKeyValueStore store = InMemoryKeyValueStore();
+      await UserDataRecovery().rememberSetAside(store, <UserData>{
+        UserData.wishlist,
+      }, copied: false);
+      await open(tester, store);
+      expect(
+        _inDialog(l10n.startupDataDamagedCopiesFailed(l10n.wishlistTitle)),
+        findsOneWidget,
+      );
+    });
+  });
 
   testWidgets('restoring from the startup notice opens a whole page', (
     tester,
@@ -313,7 +617,7 @@ void main() {
       await env.scope.artworkDiary.save(_entry('e1', <String>['a.jpg']));
 
       await tester.tap(_key('settings-backup-file-save'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
 
       expect(
         env.io.sharedName,
@@ -346,7 +650,7 @@ void main() {
     expect(_button(tester, 'settings-backup-file-restore').onPressed, isNull);
 
     env.io.shareGate!.complete();
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
     expect(find.text(l10n.settingsBackupFileSaving), findsNothing);
   });
 
@@ -359,16 +663,19 @@ void main() {
     await env.scope.artworkDiary.save(_entry('old', ['bad.jpg']));
 
     await tester.tap(_key('settings-backup-file-save'));
-    await tester.pumpAndSettle();
-    final String notice = l10n.settingsBackupPhotosOmitted(1);
-    expect(find.text(notice), findsOneWidget);
+    await settleBackupWork(tester);
+    expect(_inDialog(l10n.settingsBackupMissingPhotos(1)), findsOneWidget);
+    expect(env.io.sharedBytes, isNull);
+    await tester.tap(_inDialog(l10n.settingsBackupPartialShare));
+    await settleBackupWork(tester);
     expect(env.io.sharedBytes, isNotNull);
+    final String notice = l10n.settingsBackupPhotosOmitted(1);
 
     env.io.pick = pickOf(_archive(photoBytes: broken));
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
     await tester.tap(_inDialog(l10n.settingsImportConfirm));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
     expect(env.scope.artworkDiary.entries.single.id, 'from-file');
     expect(await env.photos.read('new.jpg'), isNull);
     expect(
@@ -377,6 +684,122 @@ void main() {
     );
   });
 
+  testWidgets(
+    'a lost editable page is asked about, and sharing moves the backup date',
+    (WidgetTester tester) async {
+      final _Env env = await _pump(tester);
+      final DateTime before = DateTime(2026, 11, 2);
+      await env.scope.settings.setLastBackupAt(before);
+      env.photos.put('page.jpg', _jpeg);
+      await env.scope.artworkDiary.save(
+        _entry('e1', <String>['page.jpg'], painted: 'page.jpg'),
+      );
+
+      await tester.tap(_key('settings-backup-file-save'));
+      await settleBackupWork(tester);
+      expect(find.text(l10n.settingsBackupPartialTitle), findsOneWidget);
+      expect(_inDialog(l10n.settingsBackupMissingPages(1)), findsOneWidget);
+      expect(env.io.sharedBytes, isNull);
+
+      await tester.tap(_inDialog(l10n.settingsBackupPartialShare));
+      await settleBackupWork(tester);
+      expect(env.io.sharedBytes, isNotNull);
+      // The page is gone for good: waiting for a whole backup would ask for
+      // one for ever.
+      expect(env.scope.settings.lastBackupAt!.isAfter(before), isTrue);
+      expect(_key('settings-backup-file-progress'), findsNothing);
+    },
+  );
+
+  testWidgets('cancelling an incomplete backup shares nothing', (
+    WidgetTester tester,
+  ) async {
+    final _Env env = await _pump(tester);
+    await env.scope.artworkDiary.save(
+      _entry('e1', <String>['a.jpg', 'page.jpg'], painted: 'page.jpg'),
+    );
+
+    await tester.tap(_key('settings-backup-file-save'));
+    await settleBackupWork(tester);
+    expect(
+      _inDialog(
+        '${l10n.settingsBackupMissingPhotos(2)} '
+        '${l10n.settingsBackupMissingPages(1)}',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(_inDialog(l10n.settingsCancel));
+    await settleBackupWork(tester);
+    expect(env.io.sharedBytes, isNull);
+    expect(env.io.sharedName, isNull);
+    expect(env.scope.settings.lastBackupAt, isNull);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_button(tester, 'settings-backup-file-save').onPressed, isNotNull);
+  });
+
+  testWidgets(
+    'the question before a restore says which local pages would be lost',
+    (WidgetTester tester) async {
+      final _Env env = await _pump(tester);
+      env.photos.put('mine.jpg', _jpeg);
+      await driveAsync(
+        tester,
+        () async => env.scope.artworkDiary.save(
+          _entry('from-file', <String>['mine.jpg'], painted: 'mine.jpg'),
+          editablePage: await editablePageFixture(),
+        ),
+      );
+      // The backup was made when the page and another photo were gone.
+      env.io.pick = pickOf(
+        _archive(
+          document: <String, Object?>{
+            'version': 1,
+            'artworkDiary': <Object?>[
+              _entry('from-file', <String>[
+                'new.jpg',
+                'gone.jpg',
+              ], painted: 'new.jpg').toJson(),
+            ],
+          },
+        ),
+      );
+
+      await tester.tap(_key('settings-backup-file-restore'));
+      await settleBackupWork(tester);
+      expect(
+        find.textContaining(
+          '${l10n.settingsBackupMissingPhotos(1)} '
+          '${l10n.settingsRestoreLosesPages(1)}',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.settingsRestoreConfirmBody),
+        findsOneWidget,
+      );
+
+      // Cancelling keeps the page; an old or partial file still restores.
+      await tester.tap(_inDialog(l10n.settingsCancel));
+      await settleBackupWork(tester);
+      expect(
+        await driveAsync(
+          tester,
+          () => env.scope.artworkDiary.editablePage('from-file'),
+        ),
+        isNotNull,
+      );
+      await tester.tap(_key('settings-backup-file-restore'));
+      await settleBackupWork(tester);
+      await tester.tap(_inDialog(l10n.settingsImportConfirm));
+      await settleBackupWork(tester);
+      expect(env.scope.artworkDiary.entries.single.photos, <String>[
+        'new.jpg',
+        'gone.jpg',
+      ]);
+      expect(env.scope.artworkDiary.entries.single.paintedPhoto, isNull);
+    },
+  );
+
   testWidgets('a share sheet that fails shows a clear message', (
     WidgetTester tester,
   ) async {
@@ -384,7 +807,7 @@ void main() {
     env.io.shareError = const FileSystemException('disk full');
 
     await tester.tap(_key('settings-backup-file-save'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(find.text(l10n.settingsBackupFileSaveFailed), findsOneWidget);
     expect(_key('settings-backup-file-progress'), findsNothing);
@@ -407,7 +830,7 @@ void main() {
         env.io.pick = pickOf(_archive());
 
         await tester.tap(_key('settings-backup-file-restore'));
-        await tester.pumpAndSettle();
+        await settleBackupWork(tester);
 
         // The confirmation says the photos come back and the others go.
         expect(find.text(l10n.settingsImportConfirmTitle), findsOneWidget);
@@ -424,7 +847,7 @@ void main() {
         expect(env.scope.artworkDiary.entries.single.id, 'old');
 
         await tester.tap(_inDialog(l10n.settingsImportConfirm));
-        await tester.pumpAndSettle();
+        await settleBackupWork(tester);
 
         expect(env.scope.artworkDiary.entries.single.id, 'from-file');
         expect(await env.photos.read('new.jpg'), _jpeg);
@@ -445,15 +868,15 @@ void main() {
 
       // Share sheet closed without a target: nothing was saved.
       await tester.tap(_key('settings-backup-file-save'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(env.scope.settings.lastBackupAt, isNull);
 
       // Restoring brings data in; it is not a copy of the data.
       env.io.pick = pickOf(_archive());
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       await tester.tap(_inDialog(l10n.settingsImportConfirm));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(env.scope.artworkDiary.entries.single.id, 'from-file');
       expect(env.scope.settings.lastBackupAt, isNull);
       expect(find.text(l10n.settingsNoBackupYet), findsOneWidget);
@@ -461,7 +884,7 @@ void main() {
       // A share that goes through is a backup.
       env.io.shareCompleted = true;
       await tester.tap(_key('settings-backup-file-save'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       final DateTime? saved = env.scope.settings.lastBackupAt;
       expect(saved, isNotNull);
       expect(find.text(l10n.settingsLastBackup(saved!)), findsOneWidget);
@@ -469,9 +892,9 @@ void main() {
       // And restoring afterwards does not move that date.
       env.io.pick = pickOf(_archive());
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       await tester.tap(_inDialog(l10n.settingsImportConfirm));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(env.scope.settings.lastBackupAt, saved);
     },
   );
@@ -485,9 +908,9 @@ void main() {
     env.io.pick = pickOf(_archive());
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
     await tester.tap(_inDialog(l10n.settingsCancel));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(env.scope.artworkDiary.entries.single.id, 'old');
     expect(await env.photos.read('old.jpg'), _jpeg);
@@ -501,7 +924,7 @@ void main() {
     env.io.pick = null;
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(env.io.picks, 1);
     expect(find.byType(AlertDialog), findsNothing);
@@ -516,7 +939,7 @@ void main() {
     env.io.pick = pickOf(Uint8List.fromList(utf8.encode('{"version": 1}')));
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(l10n.settingsBackupFileNotZip), findsOneWidget);
@@ -535,7 +958,7 @@ void main() {
     );
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(find.text(l10n.settingsBackupFileNotZip), findsOneWidget);
     expect(discards, 1);
@@ -552,7 +975,7 @@ void main() {
     );
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(find.text(l10n.settingsBackupFileTooLarge), findsOneWidget);
   });
@@ -569,7 +992,7 @@ void main() {
     );
 
     await tester.tap(_key('settings-backup-file-restore'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     // The whole archive is checked before the question: no question for an
     // archive that would be refused.
@@ -691,7 +1114,7 @@ void main() {
       env.io.pick = pickOf(_archive());
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(
         find.text(
           '${l10n.settingsRestoreConfirmBody}\n\n${l10n.backupKeepsCustom}',
@@ -700,7 +1123,7 @@ void main() {
       );
 
       await tester.tap(_inDialog(l10n.settingsImportConfirm));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(env.scope.artworkDiary.entries.single.id, 'from-file');
       expect(env.scope.customMarkerRepository!.snapshot.markers.keys, <String>[
         'ZQX9',
@@ -719,7 +1142,7 @@ void main() {
       env.io.pick = pickOf(_archive());
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(
         find.text(
           '${l10n.settingsRestoreConfirmBody}\n\n${l10n.backupKeepsCustom}',
@@ -727,7 +1150,7 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(_inDialog(l10n.settingsCancel));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
     });
 
     testWidgets('an unreadable editable page is refused before any question', (
@@ -770,12 +1193,7 @@ void main() {
       env.io.pick = pickOf(ZipEncoder().encodeBytes(archive));
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pump();
-      // The page is decoded in an isolate: real time for it.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(seconds: 2)),
-      );
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text(l10n.settingsBackupFileUnsupported), findsOneWidget);
     });
@@ -795,10 +1213,10 @@ void main() {
       );
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(find.text(l10n.settingsRestoreConfirmBody), findsOneWidget);
       await tester.tap(_inDialog(l10n.settingsCancel));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
     });
 
     testWidgets('an inconsistent backup is refused before any question', (
@@ -815,7 +1233,7 @@ void main() {
       );
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text(l10n.backupInconsistent), findsOneWidget);
     });
@@ -836,9 +1254,9 @@ void main() {
       );
 
       await tester.tap(_key('settings-backup-file-restore'));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       await tester.tap(_inDialog(l10n.settingsImportConfirm));
-      await tester.pumpAndSettle();
+      await settleBackupWork(tester);
       expect(
         find.text(
           '${l10n.settingsBackupFileRestored}. ${l10n.backupDroppedRefs(2)}',

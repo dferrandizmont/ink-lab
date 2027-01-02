@@ -2626,7 +2626,14 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
                 '{"format":"ink-lab-backup","version":1,"photos":0}',
               ),
             )
-            ..addFile(zip.ArchiveFile.string('backup.json', '{"version":1}')),
+            // Old and incomplete: the question has every line it can have.
+            ..addFile(
+              zip.ArchiveFile.string(
+                'backup.json',
+                '{"version":1,"artworkDiary":[{"id":"e1","title":"A",'
+                    '"photos":["a.jpg"],"paintedPhoto":"a.jpg"}]}',
+              ),
+            ),
         ),
       );
     final recovery = UserDataRecovery();
@@ -2647,31 +2654,51 @@ final Map<String, _Scenario> _scenarios = <String, _Scenario>{
     await _tap(tester, find.text(env.t.settingsBackupTextTitle));
     _check(tester, 'backup file, copy by text');
     // The question before a restore, then a refusal from the archive.
-    await _tap(
-      tester,
+    await tester.tap(
       find.byKey(const ValueKey<String>('settings-backup-file-restore')),
+    );
+    await settleBackupWork(tester);
+    expect(
+      find.textContaining(env.t.settingsBackupMissingPages(1)),
+      findsOneWidget,
     );
     _check(tester, 'backup file restore question');
     await _close(tester);
-    // The progress line while the backup is built.
-    io.shareGate = Completer<void>();
+    // The question before sharing an incomplete backup.
+    await AppScope.of(tester.element(find.byType(BackupSection))).artworkDiary
+        .save(
+          ArtworkEntry(
+            id: 'e1',
+            title: 'A',
+            date: DateTime(2026),
+            photos: const <String>['a.jpg', 'b.jpg'],
+            paintedPhoto: 'a.jpg',
+            createdAtEpochMs: 1,
+          ),
+        );
     await tester.tap(
       find.byKey(const ValueKey<String>('settings-backup-file-save')),
     );
+    await settleBackupWork(tester);
+    expect(find.text(env.t.settingsBackupPartialTitle), findsOneWidget);
+    _check(tester, 'incomplete backup question');
+    // The progress line while the backup is built.
+    io.shareGate = Completer<void>();
+    await tester.tap(find.text(env.t.settingsBackupPartialShare));
     await tester.pump();
     await tester.pump();
     _check(tester, 'backup file progress');
     io.shareGate!.complete();
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
     expect(find.text(env.t.settingsBackupDamagedData), findsOneWidget);
     _check(tester, 'incomplete backup warning');
     // A refusal message in the snackbar: an archive that cannot be read is
     // refused before any question.
     io.pick = pickOf(Uint8List.fromList(<int>[0x50, 0x4B, 3, 4, 0, 0]));
-    await _tap(
-      tester,
+    await tester.tap(
       find.byKey(const ValueKey<String>('settings-backup-file-restore')),
     );
+    await settleBackupWork(tester);
     _check(tester, 'backup file refusal');
   },
   'settings: colour theory': (WidgetTester tester, _Env env) async {

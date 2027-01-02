@@ -4,9 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../core/line_art/line_art_engine.dart'
-    show TileCoordinates, tileSize;
+    show PageZone, TileCoordinates, tileSize;
+import '../../../core/models.dart';
+import '../../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../match/photo_sample_loupe.dart' show photoLoupeRect;
 import 'page_try_session.dart';
@@ -48,6 +51,11 @@ final class PageTryCanvasController {
 /// zone under the finger; if the finger slid to aim, the magnifier only
 /// closes and nothing is painted or asked.
 ///
+/// A screen reader has one node for the whole page, an adjustable one: it moves
+/// from zone to zone in reading order, taps the zone it is on with the tool in
+/// use and asks about its marker. The zone it is on is brought into view and
+/// outlined.
+///
 /// Gestures are read straight from the pointers, not through the gesture
 /// arena: one finger either taps, drags the page or (held still) opens the
 /// magnifier, two fingers pinch and move it. Nothing is drawn over the tiles
@@ -61,6 +69,7 @@ class PageTryCanvas extends StatefulWidget {
     this.onInspectZone,
     this.semanticLabel,
     this.semanticHint,
+    this.nameDisplay = NameDisplayMode.newOnly,
   });
 
   final PageTrySession session;
@@ -70,7 +79,12 @@ class PageTryCanvas extends StatefulWidget {
   /// the finger having slid (the page decides if the zone has a marker).
   final void Function(int x, int y)? onInspectZone;
   final String? semanticLabel;
+
+  /// The hint while the zones of the page are not ready to be walked.
   final String? semanticHint;
+
+  /// How a screen reader is told the code and name of a marker.
+  final NameDisplayMode nameDisplay;
 
   @override
   State<PageTryCanvas> createState() => PageTryCanvasState();
@@ -101,6 +115,11 @@ class PageTryCanvasState extends State<PageTryCanvas> {
   double _pinchScale = 1;
   Offset _pinchAnchor = Offset.zero;
 
+  // Screen reader.
+  List<PageZone>? _zonesRead;
+  int _zone = 0;
+  bool _outlined = false;
+
   /// The zoom now, in logical pixels per pixel of the page.
   double get zoom => _scale;
 
@@ -122,6 +141,7 @@ class PageTryCanvasState extends State<PageTryCanvas> {
   void initState() {
     super.initState();
     widget.controller?._fit = fit;
+    SemanticsBinding.instance.addSemanticsEnabledListener(_semanticsChanged);
   }
 
   @override
@@ -136,6 +156,7 @@ class PageTryCanvasState extends State<PageTryCanvas> {
   @override
   void dispose() {
     widget.controller?._fit = null;
+    SemanticsBinding.instance.removeSemanticsEnabledListener(_semanticsChanged);
     _hold?.cancel();
     super.dispose();
   }
@@ -178,6 +199,130 @@ class PageTryCanvasState extends State<PageTryCanvas> {
       _scale = next;
       _offset = _clamp(focal - anchor * next, next);
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Screen reader
+  // ---------------------------------------------------------------------------
+
+  void _semanticsChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (!SemanticsBinding.instance.semanticsEnabled) _outlined = false;
+    });
+  }
+
+  /// Goes to the zone [index] of the reading order, held within its ends.
+  void _readZone(int index) {
+    final List<PageZone>? zones = widget.session.zones;
+    if (zones == null || zones.isEmpty) return;
+    setState(() {
+      _zone = index.clamp(0, zones.length - 1);
+      _outlined = true;
+      _reveal(zones[_zone]);
+    });
+  }
+
+  /// Moves the page so the point of [zone] is in view, if it is not.
+  void _reveal(PageZone zone) {
+    final Offset point = Offset(zone.x + 0.5, zone.y + 0.5) * _scale;
+    if ((Offset.zero & _viewport).contains(_offset + point)) return;
+    _fitted = false;
+    _offset = _clamp(_viewport.center(Offset.zero) - point, _scale);
+  }
+
+  /// Does to [zone] what a tap on it does.
+  void _tapZone(PageZone zone) {
+    _readZone(_zone);
+    final PageTrySession session = widget.session;
+    if (session.tool != PageTryTool.erase && session.selected == null) {
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          context.l10n.pageTryNoColor,
+          Directionality.of(context),
+        ),
+      );
+      return;
+    }
+    unawaited(session.tapAt(zone.x, zone.y));
+  }
+
+  /// Where the zone [index] of [zones] is and what colour it has, in words.
+  String _describe(List<PageZone> zones, int index) {
+    const List<String> places = <String>[
+      'topLeft',
+      'topCentre',
+      'topRight',
+      'middleLeft',
+      'middleCentre',
+      'middleRight',
+      'bottomLeft',
+      'bottomCentre',
+      'bottomRight',
+    ];
+    final AppLocalizations t = context.l10n;
+    final PageZone zone = zones[index];
+    final int column = zone.x * 3 ~/ widget.session.pageWidth;
+    final int row = zone.y * 3 ~/ widget.session.pageHeight;
+    final ({MarkerColor? marker})? paint = widget.session.paintOfZone(
+      zone.zone,
+    );
+    final MarkerColor? marker = paint?.marker;
+    final String colour = paint == null
+        ? t.pageTryZoneUnpainted
+        : marker == null
+        ? t.pageTryZoneMarkerUnknown
+        : '${marker.displayCode(widget.nameDisplay)}, '
+              '${marker.displayName(widget.nameDisplay)}';
+    return t.pageTryZoneValue(
+      index + 1,
+      zones.length,
+      t.pageTryZonePlace(places[row * 3 + column]),
+      colour,
+    );
+  }
+
+  /// The one node of the page; [zones] is `null` while there is nothing to walk.
+  Widget _semantics(List<PageZone>? zones, {required Widget child}) {
+    if (zones == null) {
+      return Semantics(
+        container: true,
+        label: widget.semanticLabel,
+        hint: widget.semanticHint,
+        image: true,
+        child: child,
+      );
+    }
+    final AppLocalizations t = context.l10n;
+    final PageZone zone = zones[_zone];
+    final void Function(int x, int y)? inspect = widget.onInspectZone;
+    final bool next = _zone + 1 < zones.length;
+    final bool previous = _zone > 0;
+    return Semantics(
+      container: true,
+      label: widget.semanticLabel,
+      hint: t.pageTryCanvasZonesHint,
+      image: true,
+      value: _describe(zones, _zone),
+      increasedValue: next ? _describe(zones, _zone + 1) : null,
+      decreasedValue: previous ? _describe(zones, _zone - 1) : null,
+      onIncrease: next ? () => _readZone(_zone + 1) : null,
+      onDecrease: previous ? () => _readZone(_zone - 1) : null,
+      onTap: () => _tapZone(zone),
+      customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+        if (inspect != null && widget.session.paintOfZone(zone.zone) != null)
+          CustomSemanticsAction(label: t.pageTryZoneMarkerTitle): () =>
+              inspect(zone.x, zone.y),
+        if (zones.length > 10 && next)
+          CustomSemanticsAction(label: t.pageTryZonesForwardTen): () =>
+              _readZone(_zone + 10),
+        if (zones.length > 10 && previous)
+          CustomSemanticsAction(label: t.pageTryZonesBackTen): () =>
+              _readZone(_zone - 10),
+      },
+      child: child,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -335,10 +480,18 @@ class PageTryCanvasState extends State<PageTryCanvas> {
             _offset = _clamp(_offset, _scale);
           }
         }
-        return Semantics(
-          label: widget.semanticLabel,
-          hint: widget.semanticHint,
-          image: true,
+        // The zones are only worked out for someone who has them read.
+        final bool reading = SemanticsBinding.instance.semanticsEnabled;
+        if (reading && session.zones == null) unawaited(session.loadZones());
+        if (!identical(session.zones, _zonesRead)) {
+          _zonesRead = session.zones;
+          _zone = 0;
+          _outlined = false;
+        }
+        final List<PageZone>? zones =
+            reading && (_zonesRead?.isNotEmpty ?? false) ? _zonesRead : null;
+        return _semantics(
+          zones,
           child: ClipRect(
             child: Listener(
               behavior: HitTestBehavior.opaque,
@@ -365,8 +518,11 @@ class PageTryCanvasState extends State<PageTryCanvas> {
                       left: 0,
                       right: 0,
                       top: 0,
-                      child: LinearProgressIndicator(minHeight: 2),
+                      child: ExcludeSemantics(
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
                     ),
+                  if (zones != null && _outlined) _zoneOutline(zones[_zone]),
                   if (_loupe) _loupeOverlay(ink, size),
                 ],
               ),
@@ -376,6 +532,20 @@ class PageTryCanvasState extends State<PageTryCanvas> {
       },
     );
   }
+
+  Widget _zoneOutline(PageZone zone) => IgnorePointer(
+    child: CustomPaint(
+      key: const ValueKey<String>('page-try-zone-outline'),
+      painter: _OutlinePainter(
+        Rect.fromLTRB(
+          _offset.dx + zone.bounds.minX * _scale,
+          _offset.dy + zone.bounds.minY * _scale,
+          _offset.dx + (zone.bounds.maxX + 1) * _scale,
+          _offset.dy + (zone.bounds.maxY + 1) * _scale,
+        ),
+      ),
+    ),
+  );
 
   Widget _loupeOverlay(InkColors ink, Size size) {
     final Rect rect = photoLoupeRect(_finger, Offset.zero & size);
@@ -486,6 +656,33 @@ class _TilesPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TilesPainter old) =>
       scale != old.scale || offset != old.offset || session != old.session;
+}
+
+/// A thin dark line over a light one around the zone a screen reader is on.
+class _OutlinePainter extends CustomPainter {
+  _OutlinePainter(this.rect);
+
+  final Rect rect;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()..style = PaintingStyle.stroke;
+    canvas.drawRect(
+      rect,
+      paint
+        ..color = pageTryCropFrameLight
+        ..strokeWidth = 4,
+    );
+    canvas.drawRect(
+      rect,
+      paint
+        ..color = pageTryCropFrameDark
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) => rect != old.rect;
 }
 
 class _LoupePainter extends CustomPainter {

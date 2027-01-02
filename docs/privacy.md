@@ -5,12 +5,21 @@ No es asesoramiento jurídico. Resume qué hace la app con los datos, comprobado
 # Privacidad y cumplimiento
 
 Resume qué hace la app con los datos, comprobado contra el código el 7-nov-2026 y, para «Probar en una página», el
-1-dic-2026. La política para el usuario está en
+1-dic-2026 y, para los rotuladores y sets propios, el 1-ene-2027. La política para el usuario está en
 [`docs/legal/politica-privacidad.md`](legal/politica-privacidad.md) y tiene que decir lo mismo que este documento.
 English version: [`privacy.en.md`](privacy.en.md).
 
 ## Flujo de datos
-- **Rotuladores personalizados:** las fotos de cartas y muestras se procesan en el móvil y no se guardan; los colores y sets se guardan en el dispositivo y en las copias de seguridad. Los sets solo se comparten por decisión del usuario, como texto, JSON o tarjetas QR. Los rotuladores y colores personalizados nunca se envían a la IA en línea.
+- **Rotuladores y sets propios («Mis sets»):** «Leer colores» (`lib/ui/pages/custom/custom_get_colours_sheet.dart`) saca
+  los colores de la foto de la carta impresa por el usuario («Leer carta»), de la carta del fabricante o de sus muestras
+  («Desde una foto») o de una sola muestra («Uno a uno»). Las fotos, hechas con la cámara o elegidas, se procesan en el
+  móvil y no se guardan; los sets, códigos, nombres y colores sí, en el dispositivo y en las dos copias de la app. Un
+  set solo sale del móvil si el usuario lo comparte: como texto, archivo JSON o tarjetas QR (nombre del set y códigos,
+  nombres y colores), o como carta para imprimir («Imprimir carta», `shareReadableChart`: imágenes PNG con el nombre del
+  set y los códigos y nombres, sin colores). Va al menú de compartir del sistema o, con «Copiar» en el texto
+  (`share_text_page.dart`), al portapapeles. «Importar un set» lee un texto, un archivo o tarjetas QR elegidas o
+  fotografiadas (`set_import_page.dart`), sin red y sin guardar las imágenes. Los rotuladores y colores propios nunca se
+  envían a la IA en línea.
 - **Por defecto la app no habla con ningún servidor.** No hay cuentas, servidor propio, analítica ni telemetría
   propias, anuncios, compras ni informes de errores. Con la IA apagada no hay tráfico de red (medido en emulador) y la
   app no llama a ML Kit. Los catálogos de las 15 marcas de rotuladores (Ohuhu, DecoTime, Copic, Finecolour, Touch
@@ -127,21 +136,21 @@ English version: [`privacy.en.md`](privacy.en.md).
 ## Qué se guarda en el móvil
 En `shared_preferences` (almacenamiento privado de la app): marca activa, packs y rotuladores propios, favoritos
 (`favorite_marker_ids`), lista de deseos (`wishlist_marker_ids`, ids de rotulador con marca), rotuladores marcados como
-secos (`dried_marker_ids`), nivel de tinta: rotuladores que se acaban (`running_out_marker_ids`), notas de recarga de hasta 80
-caracteres (`marker_refill_notes`), los nombres de archivo de las fotos de las muestras reales en papel
-(`marker_swatch_photos`; las fotos son archivos en la carpeta privada de la app, junto a las del diario), colores propios
-por rotulador (`own_marker_colors`, `brandId:CODE` → hex: solo el hex
-derivado, nunca la foto), paletas guardadas (`saved_palettes:<brandId>`), historial de las últimas elecciones de Match
-(`color_match_history`: color muestreado, rotulador emparejado y distancia; nunca la foto), el diario de obras
-(`artwork_diary`, solo en instalaciones anteriores a la 1.0.0: al arrancar se pasa a su propio fichero, ver abajo),
-las ideas favoritas y las vistas hace poco (`idea_favorites`, `idea_recent`: solo ids de idea,
-`lib/data/idea_favorites_repository.dart`), el borrador de la bienvenida (`onboarding_draft`: marca y packs elegidos
-hasta pulsar Empezar u Omitir, que lo borran), los contadores de la valoración en la tienda
-(`review_state`), preferencias de apariencia, la fecha del último archivo de copia
+secos (`dried_marker_ids`), nivel de tinta: rotuladores que se acaban (`running_out_marker_ids`), notas de recarga de
+hasta 80 caracteres (`marker_refill_notes`), los nombres de archivo de las fotos de las muestras reales en papel
+(`marker_swatch_photos`; las fotos son archivos en la carpeta privada de la app, junto a las del diario), colores
+propios por rotulador (`own_marker_colors`, `brandId:CODE` → hex: solo el hex derivado, nunca la foto), paletas
+guardadas (`saved_palettes:<brandId>`), historial de las últimas elecciones de Match (`color_match_history`: color
+muestreado, rotulador emparejado y distancia; nunca la foto), el diario de obras (`artwork_diary`, solo en instalaciones
+anteriores a la 1.0.0: al arrancar se pasa a su propio fichero, ver abajo), las ideas favoritas y las vistas hace poco
+(`idea_favorites`, `idea_recent`: solo ids de idea, `lib/data/idea_favorites_repository.dart`), el borrador de la
+bienvenida (`onboarding_draft`: marca y packs elegidos hasta pulsar Empezar u Omitir, que lo borran), los contadores de
+la valoración en la tienda (`review_state`), preferencias de apariencia, la fecha del último archivo de copia
 (`last_backup_at`, milisegundos desde epoch; se muestra en Ajustes y sirve para proponer una copia nueva pasados 30
-días; nunca entra en una copia) y los ajustes de IA **sin la clave** (`ai_settings`). Sin identificadores de dispositivo
-ni de usuario. La clave de OpenRouter, si el usuario la guarda, va aparte: Android Keystore (`flutter_secure_storage`) o
-Keychain de iOS «solo este dispositivo» (`lib/data/secure_secret_store.dart`).
+días; nunca entra en una copia), las últimas cartas impresas de los sets propios (`custom_chart_prints`, ver abajo) y
+los ajustes de IA **sin la clave** (`ai_settings`). Sin identificadores de dispositivo ni de usuario. La clave de
+OpenRouter, si el usuario la guarda, va aparte: Android Keystore (`flutter_secure_storage`) o Keychain de iOS «solo este
+dispositivo» (`lib/data/secure_secret_store.dart`).
 
 El widget de Android para la pantalla de inicio («Idea del día») lee su propio fichero privado de preferencias,
 `HomeWidgetPreferences` (clave `ideas`), que escribe la app: el catálogo de ideas en el idioma de la app (título,
@@ -152,9 +161,16 @@ librería del widget (`WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE
 
 El diario de obras (título, fecha, sobre qué se pintó, estado, rotuladores usados, paleta enlazada y notas) es un
 fichero JSON propio, `artwork_diary.json`, en `getApplicationDocumentsDirectory()`, que se reemplaza de forma atómica y
-deja una copia `.bak` del anterior (`lib/data/artwork_diary_storage.dart`). Las recetas de mezcla propias
-(Herramientas → Mis recetas: nombre, rotuladores, notas y una foto opcional) van en `blend_recipes.json`, en la misma
-carpeta y con las mismas garantías (`lib/data/blend_recipe_repository.dart`).
+deja una copia `.bak` del anterior (`lib/data/artwork_diary_storage.dart`). Las recetas de mezcla propias (Herramientas
+→ Mis recetas: nombre, rotuladores, notas y una foto opcional) van en `blend_recipes.json`, en la misma carpeta y con
+las mismas garantías (`lib/data/blend_recipe_repository.dart`).
+
+Los sets y rotuladores propios (nombre del set, códigos, nombres, colores en hex y de dónde salió cada color) van en
+`custom_markers.json`, en la misma carpeta (`lib/data/custom_marker_repository.dart`). Las cartas impresas se recuerdan
+aparte, en la clave `custom_chart_prints` de `shared_preferences` (`lib/data/chart_print_repository.dart`): de cada una,
+un identificador al azar, el set, la fecha y qué rotulador (código e identificador interno) iba en cada casilla de cada
+página, para poder leer su foto. Se conservan como máximo 3 por set y 10 en total. Ese registro no va en ninguna de las
+dos copias de la app; en iOS, como el resto de `UserDefaults`, puede entrar en la copia del iPhone o de iCloud.
 
 Las fotos del diario no están en `shared_preferences`: son ficheros en `getApplicationDocumentsDirectory()/artworks/` (la
 carpeta `artworks/` del directorio de documentos de la app), como máximo 4 por entrada, y se copian reducidas a 2048
@@ -175,7 +191,8 @@ calidad 85) con las mismas reglas: nunca se envía, se borra al quitarla o al bo
   las líneas en grises (la tinta limpiada, un canal), las etiquetas de las zonas, `zona → color` y el rotulador de cada
   zona, el historial de deshacer y rehacer, la decisión «Mantener mis colores» o «Empezar de cero» con las zonas que se
   detectaron pintadas y su color medido (Lab y fracción pintada), y, si la página viene del Diario, el id de la entrada
-  y el nombre de su imagen pintada. Se escribe solo en la fase de pintar: 3 segundos después del último cambio y al
+  y el nombre de su imagen pintada. Se escribe solo en la fase de pintar: 1,5 segundos después del último cambio,
+  como mucho 8 segundos después del primero mientras se sigue pintando, y al
   pasar a segundo plano o salir de la página. Se borra al descartar la página («Descartar» en «Tienes una página sin
   terminar»), al empezar otra y al guardarla en el Diario. Está fuera del Diario y de las dos copias de la app. Android:
   dominio `file`, excluido de la copia y de la transferencia. iOS: antes de cada escritura la app marca la carpeta
@@ -202,33 +219,32 @@ calidad 85) con las mismas reglas: nunca se envía, se borra al quitarla o al bo
 | Dónde | Qué pasa |
 |---|---|
 | Copia del sistema de Android | **Desactivada:** `allowBackup="false"` y reglas explícitas que excluyen las preferencias (`sharedpref`), la base de datos (`database`), los ficheros de la app (`file`) y `root/app_flutter/`, que es `getApplicationDocumentsDirectory()` (las fotos del diario), tanto en la copia en la nube como en la transferencia entre móviles (`android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`). Ni los ajustes, ni la clave, ni las fotos, ni el registro de errores (`files/error_log/`), ni el borrador y las páginas de «Probar en una página» (`files/page_try/`, `app_flutter/artworks/.pages/`) salen por esa vía. |
-| Copia del sistema de iOS | **Una sola exclusión:** la carpeta del borrador de «Probar en una página» (`Application Support/page_try`, `isExcludedFromBackup`) no entra en la copia. La clave está en el Keychain «solo este dispositivo» y no pasa a otro iPhone; las preferencias, el diario, las recetas de mezcla, todas las fotos guardadas (también las páginas pintadas y editables guardadas en el Diario) y el registro de errores sí entran en la copia del iPhone o de iCloud que gestiona el usuario con su Apple ID. |
-| Copia `Exportar` de la app (portapapeles) | Ver «Copia de seguridad». Nunca incluye la clave, las fotos ni las páginas editables: solo el nombre interno de los ficheros de las fotos (también el de la imagen pintada, `paintedPhoto`). Nunca incluye el borrador. |
-| Copia en archivo de la app (ZIP) | Ver «Copia de seguridad». Lleva el mismo documento y, además, las fotos del diario (con las páginas pintadas), de las muestras reales y de las recetas, y las páginas editables del Diario (`pages/`); nunca la clave ni el borrador. Solo sale del móvil por el menú de compartir del sistema, a donde el usuario la mande. |
+| Copia del sistema de iOS | **Una sola exclusión:** la carpeta del borrador de «Probar en una página» (`Application Support/page_try`, `isExcludedFromBackup`) no entra en la copia. La clave está en el Keychain «solo este dispositivo» y no pasa a otro iPhone; las preferencias (con `custom_chart_prints`), el diario, las recetas de mezcla, los sets y rotuladores propios (`custom_markers.json`), todas las fotos guardadas (también las páginas pintadas y editables guardadas en el Diario) y el registro de errores sí entran en la copia del iPhone o de iCloud que gestiona el usuario con su Apple ID. |
+| Copia `Exportar` de la app (portapapeles) | Ver «Copia de seguridad». Nunca incluye la clave, las fotos ni las páginas editables: solo el nombre interno de los ficheros de las fotos (también el de la imagen pintada, `paintedPhoto`). Nunca incluye el borrador ni el registro de cartas impresas (`custom_chart_prints`). |
+| Copia en archivo de la app (ZIP) | Ver «Copia de seguridad». Lleva el mismo documento y, además, las fotos del diario (con las páginas pintadas), de las muestras reales y de las recetas, y las páginas editables del Diario (`pages/`); nunca la clave, el borrador ni el registro de cartas impresas. Solo sale del móvil por el menú de compartir del sistema, a donde el usuario la mande. |
 
 ## Permisos
 Se piden cuando el usuario toca la función, nunca al arrancar.
 
 | Permiso | Para qué | Dónde |
 |---|---|---|
-| Cámara y fotos (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` en iOS; selector del sistema en Android) | Emparejar el color de una foto con un rotulador, sacar los colores principales de una foto para una paleta («Escena desde una foto»), leer el color propio de un rotulador en la foto de una muestra pintada («Mi color»; solo se guarda el hex) y añadir fotos a una entrada del «Diario» (Ideas → Diario), la foto de la muestra real de un rotulador («Muestra real», en el detalle) o la de una receta de mezcla (Herramientas), y fotografiar una página para colorear en «Probar en una página». La foto se decodifica y se analiza **en el móvil** y nunca se envía a ningún proveedor de IA. En «Emparejar», «Escena desde una foto», «Mi color» y «Probar en una página» no se guarda; en el «Diario», en «Muestra real» y en las recetas se guarda una copia reducida en la carpeta privada de la app (ver «Qué se guarda en el móvil»). | `ios/Runner/Info.plist`, `lib/ui/pages/match/`, `lib/ui/pages/palette/palette_photo_scene.dart`, `lib/ui/pages/swatches/`, `lib/ui/pages/diary/`, `lib/ui/pages/tools/blend_recipe_page.dart`, `lib/ui/pages/page_try/` |
+| Cámara y fotos (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` en iOS; selector del sistema en Android) | Emparejar el color de una foto con un rotulador, sacar los colores principales de una foto para una paleta («Escena desde una foto»), leer el color propio de un rotulador en la foto de una muestra pintada («Mi color»; solo se guarda el hex) y añadir fotos a una entrada del «Diario» (Ideas → Diario), la foto de la muestra real de un rotulador («Muestra real», en el detalle) o la de una receta de mezcla (Herramientas), fotografiar una página para colorear en «Probar en una página», leer los colores de una carta o de una muestra en «Mis sets» («Leer colores») y leer tarjetas QR en «Importar un set». La foto se decodifica y se analiza **en el móvil** y nunca se envía a ningún proveedor de IA. En «Emparejar», «Escena desde una foto», «Mi color», «Probar en una página», «Leer colores» e «Importar un set» no se guarda; en el «Diario», en «Muestra real» y en las recetas se guarda una copia reducida en la carpeta privada de la app (ver «Qué se guarda en el móvil»). | `ios/Runner/Info.plist`, `lib/ui/pages/match/`, `lib/ui/pages/palette/palette_photo_scene.dart`, `lib/ui/pages/swatches/`, `lib/ui/pages/diary/`, `lib/ui/pages/tools/blend_recipe_page.dart`, `lib/ui/pages/page_try/`, `lib/ui/pages/custom/` |
 | Red (`INTERNET`, y `ACCESS_NETWORK_STATE` vía ML Kit, Android) | Solo con la IA activada: la IA opcional con OpenRouter y los diagnósticos de ML Kit a Google al usar la IA en el móvil. Con la IA apagada, la app no abre ningún socket. | `AndroidManifest.xml`, manifiesto fusionado |
 
 Sin permisos de ubicación, contactos, calendario, micrófono, almacenamiento general, notificaciones ni identificador
 publicitario. El modo caballete, los accesos directos, la valoración en la tienda y «Probar en una página» no añaden
-permisos: esta usa la cámara y la galería que ya usaban Emparejar y el Diario (ningún permiso nuevo en `AndroidManifest.xml`
-ni en `Info.plist`; `package:image` no pide nada). Los textos de `NSCameraUsageDescription` y
+permisos: esta usa la cámara y la galería que ya usaban Emparejar y el Diario (ningún permiso nuevo en
+`AndroidManifest.xml` ni en `Info.plist`; `package:image` no pide nada). Los textos de `NSCameraUsageDescription` y
 `NSPhotoLibraryUsageDescription` (`Info.plist` y `ios/Runner/*.lproj/InfoPlist.strings`) mencionan desde el 1-dic-2026
-las páginas para colorear.
-`ios/Runner/PrivacyInfo.xcprivacy` declara sin seguimiento y sin datos recogidos, y dos API con motivo: `UserDefaults`
-(`CA92.1`) y las fechas de los ficheros (`NSPrivacyAccessedAPICategoryFileTimestamp`, `C617.1`), que enlaza
-`package_info_plus` (dependencia de `wakelock_plus`) y que la app usa también para la caducidad de sus temporales (las
-copias de `image_picker` y la imagen que se comparte desde «Probar en una página»); solo se usan con los ficheros de la
-propia app, dentro de su contenedor. Compartir una paleta, una carta de muestras, una entrada del diario o una página pintada como imagen,
-la copia en archivo o el registro de errores, no necesita permiso: la imagen, el ZIP o el registro solo se entregan a la
-app que el usuario elige en el menú de compartir del sistema (`share_plus`, `lib/ui/share/`,
-`lib/ui/pages/settings/backup_file_io.dart`). Elegir un archivo de copia tampoco: `file_selector` abre el selector de
-documentos del sistema sin declarar ningún permiso.
+las páginas para colorear. `ios/Runner/PrivacyInfo.xcprivacy` declara sin seguimiento y sin datos recogidos, y dos API
+con motivo: `UserDefaults` (`CA92.1`) y las fechas de los ficheros (`NSPrivacyAccessedAPICategoryFileTimestamp`,
+`C617.1`), que enlaza `package_info_plus` (dependencia de `wakelock_plus`) y que la app usa también para la caducidad de
+sus temporales (las copias de `image_picker` y la imagen que se comparte desde «Probar en una página»); solo se usan con
+los ficheros de la propia app, dentro de su contenedor. Compartir una paleta, un set, una carta de muestras, una entrada
+del diario o una página pintada como imagen, la copia en archivo o el registro de errores, no necesita permiso: la
+imagen, el ZIP o el registro solo se entregan a la app que el usuario elige en el menú de compartir del sistema
+(`share_plus`, `lib/ui/share/`, `lib/ui/pages/settings/backup_file_io.dart`). Elegir un archivo de copia tampoco:
+`file_selector` abre el selector de documentos del sistema sin declarar ningún permiso.
 
 ## IA opcional
 Apagada por defecto. Antes de activarla, la app muestra qué saldría del móvil.
@@ -253,15 +269,15 @@ Apagada por defecto. Antes de activarla, la app muestra qué saldría del móvil
 ## Copia de seguridad
 «Exportar copia» (Ajustes) genera un **texto JSON** (no un fichero), con versión (`version`) y **sin cifrar**, con estas
 secciones: ajustes de la app (`appSettings`), paletas guardadas (`savedPalettes`), historial de Match
-(`colorMatchHistory`), colores propios (`ownColors`), lista de deseos (`wishlist`), rotuladores secos (`driedMarkers`),
-rotuladores que se acaban (`runningOutMarkers`), notas de recarga (`refillNotes`), nombres de las fotos de muestras
-(`swatchPhotos`), entradas del diario (`artworkDiary`), recetas de mezcla (`blendRecipes`, con el nombre de su foto), los ajustes de IA no secretos (`aiSettings`) y las ideas favoritas y vistas hace
-poco (`ideaFavorites`, `recentIdeas`) (`lib/data/backup_service.dart`). Lo entrega **copiándolo al portapapeles**;
-«Importar copia» lo recibe pegándolo.
-Dónde acabe ese texto es decisión del usuario. El portapapeles del sistema puede ser visible para el teclado o para
-otras apps según el sistema operativo, así que conviene no dejar la copia pegada. La clave de API nunca forma parte de
-la copia, y las fotos (del diario, de las muestras y de las recetas) tampoco: las entradas viajan con el **nombre interno** del fichero de cada foto, nunca
-con la foto.
+(`colorMatchHistory`), colores propios (`ownColors`), sets y rotuladores propios (`customMarkers`), lista de deseos
+(`wishlist`), rotuladores secos (`driedMarkers`), rotuladores que se acaban (`runningOutMarkers`), notas de recarga
+(`refillNotes`), nombres de las fotos de muestras (`swatchPhotos`), entradas del diario (`artworkDiary`), recetas de
+mezcla (`blendRecipes`, con el nombre de su foto), los ajustes de IA no secretos (`aiSettings`) y las ideas favoritas y
+vistas hace poco (`ideaFavorites`, `recentIdeas`) (`lib/data/backup_service.dart`). Lo entrega **copiándolo al
+portapapeles**; «Importar copia» lo recibe pegándolo. Dónde acabe ese texto es decisión del usuario. El portapapeles del
+sistema puede ser visible para el teclado o para otras apps según el sistema operativo, así que conviene no dejar la
+copia pegada. La clave de API nunca forma parte de la copia, y las fotos (del diario, de las muestras y de las recetas)
+tampoco: las entradas viajan con el **nombre interno** del fichero de cada foto, nunca con la foto.
 
 Al importar, la copia **reemplaza** los datos que trae; las secciones que no estén en ella se dejan como están. Como el
 diario va completo, las entradas que no estén en la copia se **borran junto con sus fotos**, y la app lo avisa antes de
@@ -278,11 +294,11 @@ el archivo sigue siendo de versión 1). El borrador temporal nunca entra. `Syste
 vaciar), borra antes los `ink-lab-backup-*.zip` anteriores de esa carpeta y abre el menú de compartir del sistema
 (`share_plus`): el archivo solo va a donde el usuario lo mande (Archivos, Drive, otra app...); no se borra al cerrar el
 menú porque la app elegida puede seguir leyéndolo, y lo borra el siguiente guardado. «Restaurar desde un archivo» abre
-el selector de documentos del sistema (`file_selector`, filtrado a ZIP; sin permisos declarados). En Android el selector
+el selector de documentos del sistema (`file_selector`; en Android, `BackupPickerChannel.kt`; filtrado a ZIP; sin permisos declarados). En Android la app
 copia el archivo elegido a una carpeta propia dentro de la caché de la app; la app borra esa copia (nunca el original
 del usuario) al terminar, con éxito o sin él. El archivo se comprueba entero antes de escribir nada (tamaño máximo 100
-MB, entrada máxima 32 MB, 2000 entradas, nombres de foto saneados, cada foto decodificada como imagen, cada página editable con su CRC y
-decodificada); una copia
+MB, entrada máxima 32 MB, 2000 entradas, nombres de foto saneados, cada entrada con su CRC, cada foto decodificada
+como imagen y cada página editable decodificada); una copia
 rechazada deja los datos y las fotos como estaban. Tras la confirmación, la importación reemplaza los datos como la del
 portapapeles y, además, escribe las fotos del archivo y **borra las fotos del diario, de las muestras y de las recetas que no estén en él**; si una foto no
 se puede escribir, se deshace y los datos quedan como estaban. La importación nunca activa la IA ni toca la clave.

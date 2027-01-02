@@ -31,8 +31,23 @@ final class UserDataRecovery {
   final _uncopied = <UserData>{};
   final _recovered = <UserData>{};
 
+  /// Set aside without a copy: there was nothing left to keep.
+  final _lost = <UserData>{};
+
+  /// Damaged, and then replaced by a backup that brought no photo files. The
+  /// data is good again, but the files the damaged data named are still on the
+  /// device and nothing says which ones the user needs.
+  final _filesUnknown = <UserData>{};
+
+  static const _photoOwners = {
+    UserData.diary,
+    UserData.recipes,
+    UserData.swatchPhotos,
+    UserData.customMarkers,
+  };
+
   Set<UserData> get damaged => Set.unmodifiable(_damaged);
-  bool get allCopiesKept => _uncopied.isEmpty;
+  bool get allCopiesKept => _uncopied.isEmpty && !_lost.any(_damaged.contains);
 
   /// What the user has to know about: the damaged sections, without those
   /// whose own second copy gave everything back. A backup is only needed for
@@ -44,35 +59,70 @@ final class UserDataRecovery {
 
   /// [data] was read in full from its own second copy.
   void markRecovered(UserData data) => _recovered.add(data);
-  bool get photoOwnersDamaged =>
-      _damaged.contains(UserData.diary) ||
-      _damaged.contains(UserData.recipes) ||
-      _damaged.contains(UserData.swatchPhotos) ||
-      _damaged.contains(UserData.customMarkers);
 
-  /// Sections whose damaged original was already kept elsewhere.
-  void markSetAside(Set<UserData> sections) => _damaged.addAll(sections);
+  /// A restored backup replaced [sections] as a whole: what was damaged in
+  /// them is gone, and its copies are kept. One that could not be copied stays
+  /// damaged. Without [withFiles] the backup brought no photos, and the files
+  /// of its sections stay protected.
+  void markReplaced(Set<UserData> sections, {required bool withFiles}) {
+    final replaced = sections.difference(_uncopied);
+    if (withFiles) {
+      _filesUnknown.removeAll(replaced);
+    } else {
+      _filesUnknown.addAll(
+        _damaged.intersection(replaced).intersection(_photoOwners),
+      );
+    }
+    _damaged.removeAll(replaced);
+  }
+
+  /// Only the second copy of [data] was damaged, and it has been set aside and
+  /// written again from the whole document: there is nothing left to protect.
+  void markRepaired(UserData data) {
+    if (!_uncopied.contains(data)) _damaged.remove(data);
+  }
+
+  bool get photoOwnersDamaged => _photoOwners.any(
+    (d) => _damaged.contains(d) || _filesUnknown.contains(d),
+  );
+
+  /// Sections whose damaged original was already kept elsewhere, unless there
+  /// was nothing to keep ([copied] false).
+  void markSetAside(Set<UserData> sections, {bool copied = true}) {
+    _damaged.addAll(sections);
+    if (!copied) _lost.addAll(sections);
+  }
 
   /// The sections of [markSetAside] the user has not been told about yet. The
   /// damaged file is gone after one start, so the notice cannot be found again
   /// by reading the data: it stays here until it is read.
   static const setAsideKey = 'user_data_set_aside';
 
+  /// Next to the names in [setAsideKey]: no copy was kept.
+  static const _noCopy = '!';
+
   /// [markSetAside], kept until the notice is read.
   Future<void> rememberSetAside(
     KeyValueStore store,
-    Set<UserData> sections,
-  ) async {
-    markSetAside(sections);
+    Set<UserData> sections, {
+    bool copied = true,
+  }) async {
+    markSetAside(sections, copied: copied);
     try {
-      await store.setString(
-        setAsideKey,
-        sections.map((data) => data.name).join(','),
-      );
+      await _writeSetAside(store, sections, copied: copied);
     } catch (_) {
       // This session still tells the user.
     }
   }
+
+  static Future<void> _writeSetAside(
+    KeyValueStore store,
+    Set<UserData> sections, {
+    required bool copied,
+  }) => store.setString(
+    setAsideKey,
+    [for (final data in sections) data.name, if (!copied) _noCopy].join(','),
+  );
 
   /// Whether an earlier session set data aside and its notice was never read.
   Future<bool> loadSetAside(KeyValueStore store) async {
@@ -87,7 +137,7 @@ final class UserDataRecovery {
     markSetAside({
       for (final data in UserData.values)
         if (kept.contains(data.name)) data,
-    });
+    }, copied: !kept.contains(_noCopy));
     return true;
   }
 
@@ -108,7 +158,15 @@ final class UserDataRecovery {
     final seen = await store.getString(noticeKey);
     final nothingToSay = unrecovered.isEmpty;
     _noticeSeen = !nothingToSay && seen == _noticeSignature;
-    if (nothingToSay && seen != null) await store.remove(noticeKey);
+    if (nothingToSay && seen != null) {
+      // The last value stays, without its meaning: preferences left empty
+      // next to the user's data would be taken for lost ones again.
+      if ((await store.keys()).length > 1) {
+        await store.remove(noticeKey);
+      } else if (seen.isNotEmpty) {
+        await store.setString(noticeKey, '');
+      }
+    }
     if (_noticeSeen) await store.remove(setAsideKey);
   }
 
@@ -117,6 +175,25 @@ final class UserDataRecovery {
     _noticeSeen = true;
     await _noticeStore?.setString(noticeKey, _noticeSignature);
     await _noticeStore?.remove(setAsideKey);
+  }
+
+  /// After a restore ([markReplaced]): the next start tells only what it left
+  /// damaged. No backup carries the printed charts, so when they are all that
+  /// is left the notice has done its work.
+  Future<void> settleNotice() async {
+    final store = _noticeStore;
+    if (store == null) return;
+    try {
+      final left = unrecovered;
+      if (left.difference(const {UserData.chartPrints}).isEmpty) {
+        await markNoticeSeen();
+        await store.remove(setAsideKey);
+      } else if (await store.containsKey(setAsideKey)) {
+        await _writeSetAside(store, left, copied: !_lost.any(left.contains));
+      }
+    } catch (_) {
+      // The notice is shown again.
+    }
   }
 
   Future<void> afterReads(Future<void> Function() action) async {

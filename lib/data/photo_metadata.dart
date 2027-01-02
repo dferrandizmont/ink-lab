@@ -561,7 +561,8 @@ Future<Uint8List> _processPixels(
       orientation,
       opaqueJpeg,
     );
-  } on Exception {
+  } catch (_) {
+    // An error of the other isolate arrives as an Error, not an Exception.
     throw const FormatException('The photo pixels could not be encoded');
   }
 }

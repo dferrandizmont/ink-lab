@@ -142,6 +142,16 @@ void main() {
       expect(_key('swatch-dried-note'), findsNothing);
     });
 
+    testWidgets('a full colourless blender does not say it is suggested', (
+      WidgetTester tester,
+    ) async {
+      await _pump(tester);
+      await _open(tester, '0');
+      await _scrollTo(tester, _key('swatch-ink-level'));
+      expect(find.text(l10n.inkLevelFullBlenderNote), findsOneWidget);
+      expect(find.text(l10n.inkLevelFullNote), findsNothing);
+    });
+
     testWidgets('running out is stored apart and the marker stays usable', (
       WidgetTester tester,
     ) async {

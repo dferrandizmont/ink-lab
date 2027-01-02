@@ -896,6 +896,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await settle(tester, () => writeStarted.isCompleted);
+    // The write takes too long to wait for it: the user leaves anyway.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.pageTryLeaveConfirm));
+    await tester.pumpAndSettle();
     expect(session.hasStoredDraft, isFalse);
     expect(file.existsSync(), isFalse);
 
@@ -1506,7 +1511,7 @@ void main() {
         await session.tapAt(260, 240);
       });
       await tester.pump(const Duration(seconds: 3));
-      await settle(tester, file.existsSync);
+      await settle(tester, () => session.draftState == PageTryDraftState.saved);
       expect(await _drive(tester, store.referencedNames), {entry.paintedPhoto});
       await _openMenu(tester);
       storage.holdNextWrite();
@@ -2220,13 +2225,19 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      await _drive(tester, () async {
+      final archive = await _drive(tester, () async {
         final backup = _backup(scope);
         await pages.delete(name);
         final photoOnlyZip = await backup.exportArchive();
         await pages.restore(name, originalPage);
+        final archive = await backup.inspectArchive(photoOnlyZip);
         await backup.importArchive(photoOnlyZip);
+        return archive;
       });
+      // The confirmation has to say that the local page goes.
+      expect(archive.missingPages, 1);
+      expect(archive.lostLocalPages, 1);
+      expect(archive.missingPhotos, 0);
       expect(diary.byId(entry.id)?.paintedPhoto, isNull);
       expect(await _drive(tester, () => diary.photoBytes(name)), originalPhoto);
       expect(await _drive(tester, () => diary.editablePage(entry.id)), isNull);

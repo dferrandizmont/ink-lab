@@ -1,7 +1,7 @@
 # Datenschutzerklärung von Ink Lab
 
 
-Zuletzt aktualisiert: 2026-12-04
+Zuletzt aktualisiert: 2027-01-01
 
 Unverbindliche Übersetzung. Maßgeblich ist die [spanische Fassung](https://inklab.mainshai.com/es/privacy/).
 
@@ -27,45 +27,44 @@ Proton und antworten über Cloudflare, ohne Öffnungs- oder Klick-Tracking.
 
 
 ### Daten, die auf Ihrem Handy bleiben (wir erhalten sie nicht)
-Ihre aktive Marke, die Packs und Marker, die Sie besitzen, Ihre Favoriten, Ihre Wunschliste, der Tintenstand Ihrer
-Marker (voll, fast leer oder ausgetrocknet) und Ihre Nachfüll-Notizen, die Fotos Ihrer echten Farbproben, die eigenen
-Farben, die Sie für Ihre Marker speichern, Ihre gespeicherten Paletten, Ihre Mischrezepte und deren Fotos, der Verlauf
-Ihrer letzten Auswahlen beim Farbabgleich, die Einträge und Fotos Ihres Tagebuchs, die Seiten, die Sie in „Seite ausprobieren“
-ausmalen, Ihre Favoriten und zuletzt
-angesehenen Ideen, Ihre Einstellungen, wie weit Sie in der Einführung gekommen sind, das Datum Ihrer letzten
-Sicherungsdatei, die Zähler für die Bewertung im Store und das Fehlerprotokoll (siehe unten) werden ausschließlich im
-privaten Speicher der App auf Ihrem Gerät gespeichert. Von jeder eigenen Farbe wird nur ihr Hex-Code gespeichert,
-niemals das Foto, aus dem Sie sie entnommen haben. Die Kataloge der 15 Markermarken (Ohuhu, DecoTime, Copic, Finecolour,
-Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le
-Plume, Blick Studio Brush und Artist's Loft) sind in der App enthalten, und alles funktioniert ohne Verbindung. „In
-anderen Marken“, „Schatten und Licht“, „Mischen mit …“ und der Hinweis auf fast gleiche Marker (in der Detailansicht
-eines Markers), die Hex-Suche, die Graustufenansicht „Tonwerte“, die Vorschau „Farbsehen“ (in „Palette“), die
-„Farbkarte“ und die Rezept-Übersetzung (unter „Meine Sammlung“ → „Werkzeuge“) sowie die „Zahlen des Tagebuchs“ werden
-auf Ihrem Handy aus diesen Katalogen und Ihren Daten berechnet, ohne etwas zu senden. Es gibt keine Synchronisierung und
-keine Kopie auf einem unserer Server.
+Ihre aktive Marke, die Packs und Marker, die Sie besitzen, Ihre eigenen Sets und Marker, Ihre Favoriten, Ihre
+Wunschliste, der Tintenstand Ihrer Marker (voll, fast leer oder ausgetrocknet) und Ihre Nachfüll-Notizen, die Fotos
+Ihrer echten Farbproben, die eigenen Farben, die Sie für Ihre Marker speichern, Ihre gespeicherten Paletten, Ihre
+Mischrezepte und deren Fotos, der Verlauf Ihrer letzten Auswahlen beim Farbabgleich, die Einträge und Fotos Ihres
+Tagebuchs, die Seiten, die Sie in „Seite ausprobieren“ ausmalen, Ihre Favoriten und zuletzt angesehenen Ideen, Ihre
+Einstellungen, wie weit Sie in der Einführung gekommen sind, das Datum Ihrer letzten Sicherungsdatei, die Zähler für die
+Bewertung im Store und das Fehlerprotokoll (siehe unten) werden ausschließlich im privaten Speicher der App auf Ihrem
+Gerät gespeichert. Von jeder eigenen Farbe wird nur ihr Hex-Code gespeichert, niemals das Foto, aus dem Sie sie
+entnommen haben. Die Kataloge der 15 Markermarken (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker, Promarker
+Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush und
+Artist's Loft) sind in der App enthalten, und alles funktioniert ohne Verbindung. „In anderen Marken“, „Schatten und
+Licht“, „Mischen mit …“ und der Hinweis auf fast gleiche Marker (in der Detailansicht eines Markers), die Hex-Suche, die
+Graustufenansicht „Tonwerte“, die Vorschau „Farbsehen“ (in „Palette“), die „Farbkarte“ und die Rezept-Übersetzung (unter
+„Meine Sammlung“ → „Werkzeuge“) sowie die „Zahlen des Tagebuchs“ werden auf Ihrem Handy aus diesen Katalogen und Ihren
+Daten berechnet, ohne etwas zu senden. Es gibt keine Synchronisierung und keine Kopie auf einem unserer Server.
 
 Die Systemsicherung von Android ist für diese App **deaktiviert**: Sie schließt alle Dateien der App von der
 Cloud-Sicherung und von der Übertragung zwischen Geräten aus, sodass weder Ihre Einstellungen noch Ihr Schlüssel, Ihre
-Daten, Ihre Fotos oder das Fehlerprotokoll auf diesem Weg das Handy verlassen. Auf dem iPhone können die
-Einstellungen, das Tagebuch, die Mischrezepte, die von der App gespeicherten Fotos (auch die Seiten, die Sie im
-Tagebuch speichern) und das Fehlerprotokoll Teil der Geräte- oder iCloud-Sicherung sein, die Sie mit Ihrem
+Daten, Ihre Fotos oder das Fehlerprotokoll auf diesem Weg das Handy verlassen. Auf dem iPhone können die Einstellungen,
+das Tagebuch, die Mischrezepte, Ihre eigenen Sets und Marker, die von der App gespeicherten Fotos (auch die Seiten, die
+Sie im Tagebuch speichern) und das Fehlerprotokoll Teil der Geräte- oder iCloud-Sicherung sein, die Sie mit Ihrem
 Apple-Account verwalten: Das ist ein Mechanismus von Apple unter Ihrer Kontrolle, keine Übermittlung durch den
-Entwickler. Der Entwurf von „Seite ausprobieren“ gehört nicht dazu: Die App schließt ihn von dieser
-Sicherung aus.
+Entwickler. Der Entwurf von „Seite ausprobieren“ gehört nicht dazu: Die App schließt ihn von dieser Sicherung aus.
 
 ### Kamera und Galerie
-Nur wenn Sie „Abgleich“, „Aus einem Foto“ (in „Palette“), „Meine Farbe“ (in der Detailansicht eines Markers) oder
-„Seite ausprobieren“ verwenden oder einem Eintrag im „Tagebuch“ (unter „Ideen“), der „Echten Farbprobe“ eines Markers oder einem Mischrezept
+Nur wenn Sie „Abgleich“, „Aus einem Foto“ (in „Palette“), „Meine Farbe“ (in der Detailansicht eines Markers) oder „Seite
+ausprobieren“ verwenden, unter „Meine Sets“ Farben aus einem Foto oder unter „Set importieren“ Karten mit QR-Codes
+einlesen oder einem Eintrag im „Tagebuch“ (unter „Ideen“), der „Echten Farbprobe“ eines Markers oder einem Mischrezept
 ein Foto hinzufügen und ein Foto aufnehmen oder eines aus der Galerie auswählen, fragt die App nach der Berechtigung
 oder öffnet die Auswahl des Systems. Das Foto wird **auf Ihrem Handy** dekodiert und analysiert: Es wird nirgendwohin
 hochgeladen und niemals an einen KI-Anbieter gesendet; außer im Tagebuch, bei der echten Farbprobe und bei den Rezepten
-(siehe unten) wird es auch nicht gespeichert. Bei „Abgleich“ werden von der Auswahl nur die
-abgetastete Farbe und der zugeordnete Marker in Ihrem lokalen Verlauf aufbewahrt. Bei „Aus einem Foto“ werden die
-Hauptfarben des Fotos ermittelt, um Ihnen Marker aus Ihrer Sammlung vorzuschlagen; das Foto wird nur im
-Arbeitsspeicher gehalten, solange Sie das Ergebnis ansehen, und wenn Sie die Palette speichern, werden die Codes der
-Marker gespeichert, niemals das Foto. Bei „Meine Farbe“ tippen Sie auf das gemalte Farbmuster im Foto, und nur seine
-Farbe wird als Hex-Code gespeichert, niemals das Foto. Auch bei „Seite ausprobieren“ wird das Foto nicht
-gespeichert (siehe „Seite ausprobieren“).
+(siehe unten) wird es auch nicht gespeichert. Bei „Abgleich“ werden von der Auswahl nur die abgetastete Farbe und der
+zugeordnete Marker in Ihrem lokalen Verlauf aufbewahrt. Bei „Aus einem Foto“ werden die Hauptfarben des Fotos ermittelt,
+um Ihnen Marker aus Ihrer Sammlung vorzuschlagen; das Foto wird nur im Arbeitsspeicher gehalten, solange Sie das
+Ergebnis ansehen, und wenn Sie die Palette speichern, werden die Codes der Marker gespeichert, niemals das Foto. Bei
+„Meine Farbe“ tippen Sie auf das gemalte Farbmuster im Foto, und nur seine Farbe wird als Hex-Code gespeichert, niemals
+das Foto. Auch bei „Seite ausprobieren“ wird das Foto nicht gespeichert (siehe „Seite ausprobieren“). Die Fotos von
+„Meine Sets“ und „Set importieren“ werden ebenfalls nicht gespeichert (siehe „Ihre eigenen Marker und Sets“).
 
 ### Tagebuch
 Im Tab „Ideen“ können Sie unter „Tagebuch“ die Werke festhalten, die Sie malen: Titel, Datum, worauf Sie gemalt haben,
@@ -135,6 +134,27 @@ sind) und übergeben ihn nur dann, wenn Sie darauf tippen, an die App, die Sie i
 oder kopieren ihn in die Zwischenablage. „Aus Text importieren“ und der Import von Codes lesen nur den Text, den Sie
 einfügen oder eintippen; sie öffnen keine Links und stellen keine Verbindung her.
 
+### Ihre eigenen Marker und Sets
+Unter „Meine Sets“ können Sie Sets mit Markern anlegen, die nicht in den Katalogen stehen: Name des Sets, Codes, Namen
+und Farben. Sie werden im privaten Ordner der App gespeichert und sind in beiden Sicherungskopien enthalten.
+
+„Farben erfassen“ entnimmt die Farben einem Foto: der Farbkarte, die Sie ausdrucken („Farbkarte einlesen“), der
+Farbkarte des Herstellers oder Ihrer Farbproben („Aus einem Foto“) oder einer einzelnen Farbprobe („Einzeln“). Das Foto
+wird auf Ihrem Handy verarbeitet und nicht gespeichert. Damit die App Ihre ausgedruckten Farbkarten einlesen kann, merkt
+sie sich auf Ihrem Handy die letzten (bis zu 10): welche Marker auf jeder Seite standen. Diese Angaben sind in keiner
+der beiden Sicherungskopien der App enthalten; auf dem iPhone können sie wie die übrigen Einstellungen Teil der Geräte-
+oder iCloud-Sicherung sein.
+
+Ein Set verlässt das Handy nur, wenn Sie es teilen. Als Text, als JSON-Datei oder als Karten mit QR-Codes enthält es den
+Namen des Sets sowie die Codes, Namen und Farben seiner Marker. Als Farbkarte zum Ausdrucken („Farbkarte drucken“)
+besteht es aus Bildern mit dem Namen des Sets sowie den Codes und Namen seiner Marker. Es wird nur an die App übergeben,
+die Sie im Teilen-Menü des Systems auswählen, oder, wenn Sie beim Text auf „Kopieren“ tippen, an die Zwischenablage; wer
+es erhält, kann es lesen.
+
+„Set importieren“ liest auf Ihrem Handy den Text, die Datei oder die Karten mit QR-Codes, die Sie auswählen oder
+fotografieren: Es werden keine Links geöffnet und keine Verbindungen hergestellt, und die Bilder werden nicht
+gespeichert. Die von Ihnen angelegten Marker und Farben werden nie an die KI von OpenRouter gesendet.
+
 ### Bewertung im Store
 Ab und zu, nachdem Sie eine Palette oder einen neuen Tagebucheintrag gespeichert haben, kann Ink Lab den Store (Google
 Play unter Android, den App Store auf iPhone und iPad) bitten, Ihnen sein Fenster zum Bewerten der App zu zeigen. In der
@@ -167,15 +187,15 @@ enthalten keine Daten von Ihnen.
 ### Sicherungskopie
 „Export“ (Optionen → Sicherung) erzeugt einen JSON-Text, keine Datei, mit Ihren Einstellungen, den nicht geheimen
 KI-Einstellungen, Ihrer Sammlung, Favoriten, Wunschliste, ausgetrockneten Markern, Tintenständen und Nachfüll-Notizen,
-eigenen Farben, Paletten, Ihrem Verlauf, Ihren Favoriten und zuletzt angesehenen Ideen, den Tagebucheinträgen und Ihren
-Mischrezepten (mit den internen Dateinamen ihrer Fotos und der Fotos Ihrer Farbproben, nicht den Fotos selbst und nicht den
-bearbeitbaren Seiten) und **kopiert ihn in die Zwischenablage**, damit Sie ihn einfügen können, wo Sie
-möchten; „Import“ nimmt ihn durch Einfügen entgegen. Beim Import ersetzt die Sicherung Ihre aktuellen Daten, auch das
-Tagebuch: Einträge, die nicht darin enthalten sind, werden zusammen mit ihren Fotos gelöscht, und die App weist Sie
-vorher darauf hin. Die Sicherung ist nicht verschlüsselt, enthält keine Kennung und niemals Ihren API-Schlüssel oder
-ein Foto. Was Sie danach damit tun (ihn in Ihrer Cloud speichern, per Nachricht versenden ...), liegt
-außerhalb der App. Beachten Sie, dass die Zwischenablage je nach System für Ihre Tastatur oder für andere Apps
-sichtbar sein kann.
+eigenen Farben, Ihren eigenen Sets und Markern, Paletten, Ihrem Verlauf, Ihren Favoriten und zuletzt angesehenen Ideen,
+den Tagebucheinträgen und Ihren Mischrezepten (mit den internen Dateinamen ihrer Fotos und der Fotos Ihrer Farbproben,
+nicht den Fotos selbst und nicht den bearbeitbaren Seiten) und **kopiert ihn in die Zwischenablage**, damit Sie ihn
+einfügen können, wo Sie möchten; „Import“ nimmt ihn durch Einfügen entgegen. Beim Import ersetzt die Sicherung Ihre
+aktuellen Daten, auch das Tagebuch: Einträge, die nicht darin enthalten sind, werden zusammen mit ihren Fotos gelöscht,
+und die App weist Sie vorher darauf hin. Die Sicherung ist nicht verschlüsselt, enthält keine Kennung und niemals Ihren
+API-Schlüssel oder ein Foto. Was Sie danach damit tun (ihn in Ihrer Cloud speichern, per Nachricht versenden ...), liegt
+außerhalb der App. Beachten Sie, dass die Zwischenablage je nach System für Ihre Tastatur oder für andere Apps sichtbar
+sein kann.
 
 „Sicherungsdatei teilen“ (Optionen → Deine Daten → Sicherungsdatei) erzeugt eine ZIP-Datei mit derselben Sicherung
 und zusätzlich den Fotos Ihres Tagebuchs (auch den ausgemalten Seiten), Ihrer echten Farbproben und Ihrer
@@ -253,18 +273,19 @@ können ihn jederzeit in „Optionen“ löschen. Wenn die KI fehlschlägt, kehr
 
 ### Berechtigungen
 Die App fragt nach der Berechtigung für **Kamera oder Fotos** nur, wenn Sie „Abgleich“, „Aus einem Foto“ oder „Meine
-Farbe“ verwenden oder dem „Tagebuch“, einer echten Farbprobe oder einem Mischrezept ein Foto hinzufügen oder in „Seite
-ausprobieren“ das Foto einer Seite aufnehmen oder auswählen. Unter Android deklariert sie den Zugriff auf das **Internet**
-und den **Netzwerkstatus** (`INTERNET` und `ACCESS_NETWORK_STATE`), die nur bei aktivierter KI genutzt werden: für die
-optionale KI mit OpenRouter und für die Diagnosedaten, die ML Kit bei Nutzung der KI auf dem Gerät an Google sendet. Sie
-fragt nicht nach Standort, Kontakten, Kalender, Mikrofon oder Benachrichtigungen und verwendet nicht die Werbe-ID. Wenn
-Sie eine Palette, eine Farbmusterkarte, einen Tagebucheintrag oder eine ausgemalte Seite als Bild, eine Sicherungsdatei oder das
-Fehlerprotokoll teilen, wird der Inhalt nur an die App übergeben, die Sie im Teilen-Menü des Systems auswählen; die App
-benötigt dafür keine Berechtigung, auch nicht, um eine Sicherungsdatei mit der Auswahl des Systems zu öffnen. Der
-Staffelei-Modus, die Verknüpfungen und die Bewertung im Store benötigen keine Berechtigung. Auf dem iPhone gibt das
-Datenschutz-Manifest der App, wie von Apple verlangt, an, dass eine von der App genutzte Bibliothek (zum Auslesen der
-eigenen Version) Zeitstempel von Dateien abfragen kann; das geschieht nur für die eigenen Dateien der App in ihrem
-privaten Bereich (Grund C617.1), und diese Angaben verlassen das Handy nicht.
+Farbe“ verwenden oder dem „Tagebuch“, einer echten Farbprobe oder einem Mischrezept ein Foto hinzufügen oder das Foto
+einer Seite in „Seite ausprobieren“, einer Farbkarte oder Farbprobe zum Einlesen der Farben unter „Meine Sets“ oder von
+Karten mit QR-Codes unter „Set importieren“ aufnehmen oder auswählen. Unter Android deklariert sie den Zugriff auf das
+**Internet** und den **Netzwerkstatus** (`INTERNET` und `ACCESS_NETWORK_STATE`), die nur bei aktivierter KI genutzt
+werden: für die optionale KI mit OpenRouter und für die Diagnosedaten, die ML Kit bei Nutzung der KI auf dem Gerät an
+Google sendet. Sie fragt nicht nach Standort, Kontakten, Kalender, Mikrofon oder Benachrichtigungen und verwendet nicht
+die Werbe-ID. Wenn Sie eine Palette, ein Set, eine Farbmusterkarte, einen Tagebucheintrag oder eine ausgemalte Seite als
+Bild, eine Sicherungsdatei oder das Fehlerprotokoll teilen, wird der Inhalt nur an die App übergeben, die Sie im
+Teilen-Menü des Systems auswählen; die App benötigt dafür keine Berechtigung, auch nicht, um eine Sicherungsdatei mit
+der Auswahl des Systems zu öffnen. Der Staffelei-Modus, die Verknüpfungen und die Bewertung im Store benötigen keine
+Berechtigung. Auf dem iPhone gibt das Datenschutz-Manifest der App, wie von Apple verlangt, an, dass eine von der App
+genutzte Bibliothek (zum Auslesen der eigenen Version) Zeitstempel von Dateien abfragen kann; das geschieht nur für die
+eigenen Dateien der App in ihrem privaten Bereich (Grund C617.1), und diese Angaben verlassen das Handy nicht.
 
 ### Daten, die NICHT verarbeitet werden
 - Die App fragt weder nach Namen, E-Mail-Adresse, Telefonnummer oder Alter noch nach Kontodaten und speichert sie
@@ -338,8 +359,8 @@ Fehler zu finden und zu beheben.
 
 | Verarbeitung | Zweck | Rechtsgrundlage (DSGVO) |
 |---|---|---|
-| Sammlungen, Tintenstand und Notizen, Wunschliste, eigene Farben, Favoriten, Paletten, Mischrezepte, Tagebuch, Seiten aus „Seite ausprobieren“ und Einstellungen auf Ihrem Handy | Damit Sie die App nutzen und Ihre Arbeit behalten können | Wir erhalten sie nicht: Sie bleiben auf Ihrem Gerät, unter Ihrer Kontrolle |
-| Foto von „Abgleich“, „Aus einem Foto“, „Meine Farbe“, „Seite ausprobieren“, „Tagebuch“, einer echten Farbprobe oder eines Mischrezepts | Die ähnlichsten Marker finden, die Farbe Ihres Farbmusters auslesen, die Linien, Flächen und Farben einer Malvorlage ermitteln oder das Foto eines Werks, einer Farbprobe oder eines Rezepts aufbewahren | Wird nur auf Ihrem Handy und auf Ihren Wunsch verarbeitet (und im Tagebuch, bei der Farbprobe und bei den Rezepten gespeichert); das Foto von „Seite ausprobieren“ wird nicht gespeichert; wir erhalten es nicht |
+| Sammlungen, Ihre eigenen Sets und Marker, Tintenstand und Notizen, Wunschliste, eigene Farben, Favoriten, Paletten, Mischrezepte, Tagebuch, Seiten aus „Seite ausprobieren“ und Einstellungen auf Ihrem Handy | Damit Sie die App nutzen und Ihre Arbeit behalten können | Wir erhalten sie nicht: Sie bleiben auf Ihrem Gerät, unter Ihrer Kontrolle |
+| Foto von „Abgleich“, „Aus einem Foto“, „Meine Farbe“, „Seite ausprobieren“, „Farben erfassen“, „Set importieren“, „Tagebuch“, einer echten Farbprobe oder eines Mischrezepts | Die ähnlichsten Marker finden, die Farbe Ihrer Farbproben oder einer Farbkarte auslesen, die QR-Codes eines Sets lesen, die Linien, Flächen und Farben einer Malvorlage ermitteln oder das Foto eines Werks, einer Farbprobe oder eines Rezepts aufbewahren | Wird nur auf Ihrem Handy und auf Ihren Wunsch verarbeitet (und im Tagebuch, bei der Farbprobe und bei den Rezepten gespeichert); die Fotos von „Seite ausprobieren“, „Farben erfassen“ und „Set importieren“ werden nicht gespeichert; wir erhalten sie nicht |
 | Fehlerprotokoll auf Ihrem Handy | Fehler der App finden und beheben | Wird nur auf Ihrem Handy gespeichert; wir erhalten es nicht. Wenn Sie es uns senden: Ihre Anfrage und unser berechtigtes Interesse an der Fehlerbehebung (Art. 6 Abs. 1 lit. f) |
 | Diagnosedaten von ML Kit (nur mit der KI auf dem Gerät, unter Android) | Diagnose und Nutzungsanalyse des SDK, laut Google | Werden nur gesendet, wenn Sie sich entscheiden, die optionale KI zu aktivieren; Google verarbeitet sie als Anbieter von ML Kit nach seinen eigenen Bedingungen und seiner Datenschutzerklärung; wir erhalten sie nicht |
 | KI mit OpenRouter (optional) | Palettenvorschläge erzeugen | Ihre Einwilligung, indem Sie sie aktivieren und Ihren eigenen Schlüssel verwenden; die Verarbeitung erfolgt durch OpenRouter nach dessen Bedingungen |

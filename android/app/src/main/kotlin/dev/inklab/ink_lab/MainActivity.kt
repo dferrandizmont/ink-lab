@@ -6,10 +6,19 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var onDeviceAi: OnDeviceAiChannel? = null
+    private var backupPicker: BackupPickerChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         onDeviceAi = OnDeviceAiChannel(flutterEngine.dartExecutor.binaryMessenger)
+        backupPicker = BackupPickerChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (backupPicker?.onActivityResult(requestCode, resultCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     // A widget tap that brings back an activity whose process had died arrives
@@ -23,6 +32,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         onDeviceAi?.dispose()
         onDeviceAi = null
+        backupPicker?.dispose()
+        backupPicker = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

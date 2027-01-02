@@ -226,6 +226,47 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupPartialTitle => 'Unvollständige Sicherung teilen?';
+
+  @override
+  String get settingsBackupPartialShare => 'Trotzdem teilen';
+
+  @override
+  String settingsBackupMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In dieser Sicherung fehlen $count Fotos.',
+      one: 'In dieser Sicherung fehlt ein Foto.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsBackupMissingPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Bilder aus dieser Sicherung kannst du nicht weitermalen: Ihre bearbeitbaren Seiten fehlen.',
+      one: 'Ein Bild aus dieser Sicherung kannst du nicht weitermalen: Seine bearbeitbare Seite fehlt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsRestoreLosesPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Wenn du sie importierst, kannst du $count Bilder nicht mehr weitermalen, die auf diesem Gerät noch bearbeitbar sind.',
+      one: 'Wenn du sie importierst, kannst du ein Bild nicht mehr weitermalen, das auf diesem Gerät noch bearbeitbar ist.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored =>
       'Sicherung wiederhergestellt, mit Fotos';
 
@@ -8861,6 +8902,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Voll: Abgleich, Palette und Ideen können ihn vorschlagen.';
 
   @override
+  String get inkLevelFullBlenderNote =>
+      'Voll: zum Verwischen von Übergängen. Wird nicht als Farbe vorgeschlagen.';
+
+  @override
   String get inkLevelRunningOutNote =>
       'Fast leer: wird weiter überall genutzt. Er steht in der Gruppe „Fast leer“ deiner Wunschliste.';
 
@@ -9156,6 +9201,41 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pageTryToolPaint => 'Malen';
 
   @override
+  String get pageTryCanvasZonesHint =>
+      'Wische nach oben oder unten, um den Bereich zu wechseln. Tippe doppelt, um ihn auszumalen oder zu radieren.';
+
+  @override
+  String pageTryZoneValue(int zone, int zones, String place, String colour) {
+    return 'Bereich $zone von $zones, $place, $colour';
+  }
+
+  @override
+  String pageTryZonePlace(String place) {
+    String _temp0 = intl.Intl.selectLogic(place, {
+      'topLeft': 'oben links',
+      'topCentre': 'oben in der Mitte',
+      'topRight': 'oben rechts',
+      'middleLeft': 'Mitte links',
+      'middleCentre': 'in der Mitte',
+      'middleRight': 'Mitte rechts',
+      'bottomLeft': 'unten links',
+      'bottomCentre': 'unten in der Mitte',
+      'bottomRight': 'unten rechts',
+      'other': 'in der Mitte',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryZoneUnpainted => 'nicht ausgemalt';
+
+  @override
+  String get pageTryZonesForwardTen => '10 Bereiche vor';
+
+  @override
+  String get pageTryZonesBackTen => '10 Bereiche zurück';
+
+  @override
   String get pageTryToolErase => 'Radieren';
 
   @override
@@ -9175,6 +9255,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pageTryNewConfirm => 'Andere beginnen';
+
+  @override
+  String get pageTryDraftSaveFailed =>
+      'Letzte Änderungen nicht gespeichert. Prüfe den freien Speicherplatz.';
+
+  @override
+  String get pageTryLeaveTitle => 'Ohne Speichern verlassen?';
+
+  @override
+  String get pageTryLeaveBody =>
+      'Deine letzten Änderungen konnten nicht gespeichert werden. Wenn die App geschlossen wird, gehen sie verloren.';
+
+  @override
+  String get pageTryLeaveConfirm => 'Trotzdem verlassen';
 
   @override
   String get pageTryViewTitle => 'Ansicht';

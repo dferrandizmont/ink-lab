@@ -1,7 +1,7 @@
 # Política de privacidad de Ink Lab
 
 
-Última actualización: 2026-12-04
+Última actualización: 2027-01-01
 
 Ink Lab es una app para quien dibuja con rotuladores de alcohol: consulta las muestras de color, empareja el color de
 una foto con un rotulador de tu colección y construye paletas con teoría del color. Es una app independiente: no está
@@ -24,40 +24,43 @@ través de Cloudflare, sin seguimiento de aperturas ni de clics.
 
 
 ### Datos que se quedan en tu móvil (no los recibimos)
-Tu marca activa, los packs y rotuladores que tienes, tus favoritos, tu lista de deseos, el nivel de tinta de tus
-rotuladores (lleno, se acaba o seco) y tus notas de recarga, las fotos de tus muestras reales, los colores propios que
-guardas para tus rotuladores, tus paletas guardadas, tus recetas de mezcla y sus fotos, el historial de tus últimas
-elecciones al emparejar colores, las entradas y las fotos de tu diario, las páginas que pintas en «Probar en una página», tus ideas favoritas y vistas hace poco, tus
-ajustes, el punto de la bienvenida en que te quedaste, la fecha en que guardaste tu última copia en archivo, los
-contadores de la valoración en la tienda y el registro de errores (ver más abajo) se guardan solo en el almacenamiento
-privado de la app, en tu dispositivo. De cada color propio solo se guarda su código hex, nunca la foto de la que lo
-sacaste. Los catálogos de las 15 marcas de rotuladores (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker,
-Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush
-y Artist's Loft) van dentro de la app y todo funciona sin conexión. «En otras marcas», «Sombra y luz», «Mezclar con…» y
-el aviso de rotuladores casi iguales (en el detalle de un rotulador), la búsqueda por hex, la vista «Valores» en gris,
-la previsualización de «Visión del color» (en Paleta), el «Mapa de color» y el traductor de recetas (en Mi colección →
-Herramientas) y los «Números del diario» se calculan en tu móvil con esos catálogos y tus datos, sin enviar nada. No hay
-sincronización ni copia en ningún servidor nuestro.
+Tu marca activa, los packs y rotuladores que tienes, tus propios sets y rotuladores, tus favoritos, tu lista de deseos,
+el nivel de tinta de tus rotuladores (lleno, se acaba o seco) y tus notas de recarga, las fotos de tus muestras reales,
+los colores propios que guardas para tus rotuladores, tus paletas guardadas, tus recetas de mezcla y sus fotos, el
+historial de tus últimas elecciones al emparejar colores, las entradas y las fotos de tu diario, las páginas que pintas
+en «Probar en una página», tus ideas favoritas y vistas hace poco, tus ajustes, el punto de la bienvenida en que te
+quedaste, la fecha en que guardaste tu última copia en archivo, los contadores de la valoración en la tienda y el
+registro de errores (ver más abajo) se guardan solo en el almacenamiento privado de la app, en tu dispositivo. De cada
+color propio solo se guarda su código hex, nunca la foto de la que lo sacaste. Los catálogos de las 15 marcas de
+rotuladores (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum
+Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush y Artist's Loft) van dentro de la app y todo
+funciona sin conexión. «En otras marcas», «Sombra y luz», «Mezclar con…» y el aviso de rotuladores casi iguales (en el
+detalle de un rotulador), la búsqueda por hex, la vista «Valores» en gris, la previsualización de «Visión del color» (en
+Paleta), el «Mapa de color» y el traductor de recetas (en Mi colección → Herramientas) y los «Números del diario» se
+calculan en tu móvil con esos catálogos y tus datos, sin enviar nada. No hay sincronización ni copia en ningún servidor
+nuestro.
 
 La copia de seguridad del sistema de Android está **desactivada** para esta app: excluye todos sus ficheros de la copia
 en la nube y de la transferencia entre dispositivos, de modo que ni tus ajustes, ni tu clave, ni tus datos, ni las fotos
 del diario ni el registro de errores salen del móvil por esa vía. En iPhone, las preferencias, el diario, las recetas de
-mezcla, las fotos que guarda la app (también las páginas que guardas en el diario) y el registro de errores pueden
-entrar en la copia del dispositivo o de iCloud que gestionas con tu cuenta de Apple: es un mecanismo de Apple bajo tu
-control, no un envío del desarrollador. El borrador de «Probar en una página» no entra: la app lo excluye de esa copia.
+mezcla, tus propios sets y rotuladores, las fotos que guarda la app (también las páginas que guardas en el diario) y el
+registro de errores pueden entrar en la copia del dispositivo o de iCloud que gestionas con tu cuenta de Apple: es un
+mecanismo de Apple bajo tu control, no un envío del desarrollador. El borrador de «Probar en una página» no entra: la
+app lo excluye de esa copia.
 
 ### Cámara y galería
 Solo cuando usas «Emparejar», «Desde una foto» (en Paleta), «Mi color» (en el detalle de un rotulador) o «Probar en una
-página», o añades una foto a una entrada del «Diario» (en Ideas), a la «Muestra real» de un rotulador o a una receta de
-mezcla, y eliges
-hacer una foto o elegir una de la galería, la app pide el permiso o abre el selector del sistema. La foto se decodifica
-y se analiza **en tu móvil**: no se sube a ningún sitio y nunca se envía a un proveedor de IA; salvo en el diario, en
-la muestra real y en las recetas (ver más abajo), tampoco se guarda. En «Emparejar», de la elección
-solo se conserva el color muestreado y el rotulador emparejado, en tu historial local. En «Desde una foto» se sacan
-sus colores principales para proponerte rotuladores de tu colección; la foto solo se mantiene en memoria mientras ves
-el resultado, y si guardas la paleta se guardan los códigos de los rotuladores, nunca la foto. En «Mi color», tocas la
-muestra pintada en la foto y solo se guarda su color como código hex, nunca la foto. En «Probar en una página», la foto
-tampoco se guarda (ver el apartado «Probar en una página»).
+página», lees colores de una foto en «Mis sets» o tarjetas con códigos QR en «Importar un set», o añades una foto a una
+entrada del «Diario» (en Ideas), a la «Muestra real» de un rotulador o a una receta de mezcla, y eliges hacer una foto o
+elegir una de la galería, la app pide el permiso o abre el selector del sistema. La foto se decodifica y se analiza **en
+tu móvil**: no se sube a ningún sitio y nunca se envía a un proveedor de IA; salvo en el diario, en la muestra real y en
+las recetas (ver más abajo), tampoco se guarda. En «Emparejar», de la elección solo se conserva el color muestreado y el
+rotulador emparejado, en tu historial local. En «Desde una foto» se sacan sus colores principales para proponerte
+rotuladores de tu colección; la foto solo se mantiene en memoria mientras ves el resultado, y si guardas la paleta se
+guardan los códigos de los rotuladores, nunca la foto. En «Mi color», tocas la muestra pintada en la foto y solo se
+guarda su color como código hex, nunca la foto. En «Probar en una página», la foto tampoco se guarda (ver el apartado
+«Probar en una página»). Tampoco se guardan las fotos de «Mis sets» y de «Importar un set» (ver «Tus propios rotuladores
+y sets»).
 
 ### Diario
 En la pestaña Ideas, «Diario» te deja anotar las obras que pintas: título, fecha, sobre qué la pintaste, estado,
@@ -120,6 +123,25 @@ y si están secos) y, solo cuando lo tocas, lo entregan a la app que elijas en e
 copian al portapapeles. «Importar desde texto» y
 la importación de códigos leen únicamente el texto que pegas o escribes; no abren enlaces ni se conectan a nada.
 
+### Tus propios rotuladores y sets
+En «Mis sets» puedes crear sets con rotuladores que no están en los catálogos: el nombre del set, los códigos, los
+nombres y los colores. Se guardan en la carpeta privada de la app y van en tus dos copias de seguridad.
+
+«Leer colores» saca los colores de una foto: de la carta que imprimes («Leer carta»), de la carta del fabricante o de
+tus muestras («Desde una foto») o de una sola muestra («Uno a uno»). La foto se procesa en tu móvil y no se guarda. Para
+poder leer las cartas que imprimes, la app recuerda en tu móvil las últimas (hasta 10): qué rotuladores había en cada
+página. Ese registro no va en ninguna de las dos copias de seguridad de la app; en iPhone puede entrar en la copia del
+dispositivo o de iCloud, como el resto de los ajustes.
+
+Un set solo sale del móvil si tú lo compartes. Como texto, como archivo JSON o como tarjetas con códigos QR, lleva el
+nombre del set y los códigos, nombres y colores de sus rotuladores. Como carta para imprimir («Imprimir carta»), son
+imágenes con el nombre del set y los códigos y nombres de sus rotuladores. Se entrega únicamente a la app que elijas en
+el menú de compartir del sistema o, si tocas «Copiar» en el texto, al portapapeles; quien lo reciba puede leerlo.
+
+«Importar un set» lee en tu móvil el texto, el archivo o las tarjetas con códigos QR que tú elijas o fotografíes: no
+abre enlaces ni se conecta a nada, y las imágenes no se guardan. Los rotuladores y colores que creas tú no se envían
+nunca a la IA de OpenRouter.
+
 ### Valoración en la tienda
 De vez en cuando, después de guardar una paleta o una entrada nueva del diario, Ink Lab puede pedirle a la tienda
 (Google Play en Android, la App Store en iPhone y iPad) que te muestre su ventana para valorar la app. No lo pide la
@@ -147,15 +169,14 @@ de la pantalla de inicio (pulsación larga en el icono en Android, acciones ráp
 Nueva paleta o Buscar muestras: no llevan datos tuyos.
 
 ### Copia de seguridad
-«Exportar» (Ajustes → Copia de seguridad) genera un texto JSON, no un fichero, con tus ajustes, los ajustes de la IA
-que no son secretos, tu colección, favoritos, lista de deseos, rotuladores secos, nivel de tinta y notas de recarga,
-colores propios, paletas, historial, ideas favoritas y vistas hace poco, las entradas del diario y tus recetas de
-mezcla (con los nombres internos de los ficheros de sus fotos y de las fotos de tus muestras, no las fotos ni las páginas
-editables), y lo
-**copia al portapapeles** para que lo pegues donde quieras; «Importar» lo recibe pegándolo. Al
-importar, la copia reemplaza tus datos actuales, también el diario: las entradas que no estén en ella se borran junto
-con sus fotos, y la app te lo avisa antes. La copia no está cifrada, no lleva ningún identificador y nunca incluye tu
-clave de API ni ninguna foto. Lo que hagas con él después (guardarlo en tu nube, mandarlo por un mensaje...)
+«Exportar» (Ajustes → Copia de seguridad) genera un texto JSON, no un fichero, con tus ajustes, los ajustes de la IA que
+no son secretos, tu colección, favoritos, lista de deseos, rotuladores secos, nivel de tinta y notas de recarga, colores
+propios, tus propios sets y rotuladores, paletas, historial, ideas favoritas y vistas hace poco, las entradas del diario
+y tus recetas de mezcla (con los nombres internos de los ficheros de sus fotos y de las fotos de tus muestras, no las
+fotos ni las páginas editables), y lo **copia al portapapeles** para que lo pegues donde quieras; «Importar» lo recibe
+pegándolo. Al importar, la copia reemplaza tus datos actuales, también el diario: las entradas que no estén en ella se
+borran junto con sus fotos, y la app te lo avisa antes. La copia no está cifrada, no lleva ningún identificador y nunca
+incluye tu clave de API ni ninguna foto. Lo que hagas con él después (guardarlo en tu nube, mandarlo por un mensaje...)
 queda fuera de la app. Ten en cuenta que, según tu sistema, el portapapeles puede ser visible para tu teclado o para
 otras apps.
 
@@ -230,11 +251,13 @@ quieras. Si la IA falla, la app vuelve a la teoría del color.
 
 ### Permisos
 La app pide el permiso de **cámara o fotos** solo cuando usas «Emparejar», «Desde una foto» o «Mi color», o añades una
-foto al «Diario», a una muestra real o a una receta de mezcla, o haces o eliges la foto de una página en «Probar en una página». En Android declara el acceso a **internet** y al **estado de la red** (`INTERNET` y
-`ACCESS_NETWORK_STATE`), que solo se usan con la IA activada: para la IA opcional con OpenRouter y para los diagnósticos
-que ML Kit envía a Google cuando se usa la IA en el móvil. No pide ubicación, contactos, calendario, micrófono ni
-notificaciones, y no usa el identificador publicitario. Si compartes una paleta, una carta de muestras, una entrada del
-diario o una página pintada como imagen, una copia en archivo o el registro de errores, solo se entrega a la app que elijas en el menú de
+foto al «Diario», a una muestra real o a una receta de mezcla, o haces o eliges la foto de una página en «Probar en una
+página», de una carta o una muestra para leer sus colores en «Mis sets», o de tarjetas con códigos QR en «Importar un
+set». En Android declara el acceso a **internet** y al **estado de la red** (`INTERNET` y `ACCESS_NETWORK_STATE`), que
+solo se usan con la IA activada: para la IA opcional con OpenRouter y para los diagnósticos que ML Kit envía a Google
+cuando se usa la IA en el móvil. No pide ubicación, contactos, calendario, micrófono ni notificaciones, y no usa el
+identificador publicitario. Si compartes una paleta, un set, una carta de muestras, una entrada del diario o una página
+pintada como imagen, una copia en archivo o el registro de errores, solo se entrega a la app que elijas en el menú de
 compartir del sistema; la app no necesita ningún permiso para ello, ni tampoco para elegir un archivo de copia con el
 selector del sistema. El modo caballete, los accesos directos y la valoración en la tienda no necesitan permisos. En
 iPhone, el manifiesto de privacidad de la app declara, como exige Apple, que una librería que usa la app (para leer su
@@ -305,8 +328,8 @@ portapapeles. Si nos mandas el registro de errores, lo usamos solo para localiza
 
 | Tratamiento | Finalidad | Base jurídica (RGPD) |
 |---|---|---|
-| Colecciones, nivel de tinta y notas, lista de deseos, colores propios, favoritos, paletas, recetas de mezcla, diario, páginas de «Probar en una página» y ajustes en tu móvil | Que uses la app y conserves tu trabajo | No los recibimos: se quedan en tu dispositivo, bajo tu control |
-| Foto de «Emparejar», de «Desde una foto», de «Mi color», de «Probar en una página», del «Diario», de una muestra real o de una receta de mezcla | Hallar los rotuladores más parecidos, leer el color de tu muestra, sacar las líneas, las zonas y los colores de una página para colorear o guardar la foto de una obra, de una muestra o de una receta | Se procesa (y, en el diario, la muestra real y las recetas, se guarda) solo en tu móvil, a petición tuya; la foto de «Probar en una página» no se guarda; no la recibimos |
+| Colecciones, tus propios sets y rotuladores, nivel de tinta y notas, lista de deseos, colores propios, favoritos, paletas, recetas de mezcla, diario, páginas de «Probar en una página» y ajustes en tu móvil | Que uses la app y conserves tu trabajo | No los recibimos: se quedan en tu dispositivo, bajo tu control |
+| Foto de «Emparejar», de «Desde una foto», de «Mi color», de «Probar en una página», de «Leer colores», de «Importar un set», del «Diario», de una muestra real o de una receta de mezcla | Hallar los rotuladores más parecidos, leer el color de tus muestras o de una carta, leer los códigos QR de un set, sacar las líneas, las zonas y los colores de una página para colorear o guardar la foto de una obra, de una muestra o de una receta | Se procesa (y, en el diario, la muestra real y las recetas, se guarda) solo en tu móvil, a petición tuya; las fotos de «Probar en una página», de «Leer colores» y de «Importar un set» no se guardan; no las recibimos |
 | Registro de errores en tu móvil | Localizar y corregir los fallos de la app | Se guarda solo en tu móvil y no lo recibimos. Si decides mandárnoslo: tu solicitud y nuestro interés legítimo en corregir el fallo (art. 6.1.f) |
 | Diagnósticos de ML Kit (solo con la IA en el móvil, en Android) | Diagnóstico y analítica de uso del SDK, según Google | Se envían solo si decides activar la IA opcional; los trata Google como proveedor de ML Kit, bajo sus propias condiciones y su política de privacidad; no los recibimos |
 | IA con OpenRouter (opcional) | Generar sugerencias de paleta | Tu consentimiento al activarla y usar tu propia clave; el tratamiento lo hace OpenRouter bajo sus condiciones |

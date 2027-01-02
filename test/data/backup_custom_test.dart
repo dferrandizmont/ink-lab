@@ -98,7 +98,9 @@ final class _App {
   late WishlistOwnershipSync sync;
   late CustomMarkerService service;
 
-  Future<_App> start() async {
+  /// With [held], the recovery of the journal and the sync wait, as
+  /// `main.dart` does while it is not certain which data is good.
+  Future<_App> start({bool held = false}) async {
     settings = StoredAppSettingsRepository(store);
     palettes = StoredSavedPaletteRepository(store);
     history = StoredColorMatchHistoryRepository(store);
@@ -153,7 +155,10 @@ final class _App {
       matchHistory: history,
       wishlistSync: sync,
       store: store,
+      journalPending:
+          held && await store.containsKey(CustomMarkerService.journalKey),
     );
+    if (held) return this;
     await service.recover();
     sync.start();
     await sync.idle;
@@ -224,9 +229,9 @@ final class _App {
   Future<void> dispose() => sync.dispose();
 
   /// The app started again over what this one persisted.
-  Future<_App> restart() async {
+  Future<_App> restart({bool held = false}) async {
     await sync.dispose();
-    return start();
+    return start(held: held);
   }
 
   static List<String> _sorted(Iterable<String> ids) => ids.toList()..sort();
@@ -455,7 +460,8 @@ void main() {
 
       final _App target = await _App().start();
       addTearDown(target.dispose);
-      final BackupSummary summary = await target.archive().inspectArchive(zip);
+      final BackupSummary summary = (await target.archive().inspectArchive(zip))
+          .summary;
       expect(summary.version, 2);
       await target.archive().importArchive(zip);
       expect(await target.diary.editablePage('e1'), isNotNull);
@@ -988,7 +994,8 @@ void main() {
 
       final _App target = await _App().start();
       addTearDown(target.dispose);
-      final BackupSummary summary = await target.archive().inspectArchive(zip);
+      final BackupSummary summary = (await target.archive().inspectArchive(zip))
+          .summary;
       expect(summary.version, 2);
       expect(summary.customSets, 1);
       expect(summary.customMarkers, 2);
@@ -1130,6 +1137,191 @@ void main() {
     );
   });
 
+  test('restored custom markers end the notice of the damaged ones', () async {
+    await app.store.setString(StoredCustomMarkerRepository.key, '{not json');
+    await app.restart();
+    expect(app.custom.damagedNotice, isTrue);
+    await app.backup().importJson(
+      _doc(<String, dynamic>{
+        'appSettings': <String, dynamic>{'brand': 'decotime'},
+      }, version: 1),
+    );
+    expect(app.custom.damagedNotice, isTrue);
+    await app.backup().importJson(
+      _doc(<String, dynamic>{'customMarkers': _section()}),
+    );
+    await app.restart();
+    expect(app.custom.damagedNotice, isFalse);
+  });
+
+  group('a restore over a journal left by a killed operation', () {
+    const String journal = CustomMarkerService.journalKey;
+
+    /// The app opened with everything on hold, its journal half done.
+    Future<String> killedDelete() async {
+      await seedSet(app);
+      await app.wishlist.add(_id);
+      await app.extras.setNote(_id, 'mine');
+      bool dead = false;
+      app.store.beforeWrite = (String key) async {
+        if (key == StoredMarkerExtrasRepository.notesKey) dead = true;
+        if (dead) throw const FileSystemException('killed');
+      };
+      await expectLater(
+        app.service.deleteMarkers(<String>{_code}),
+        throwsA(isA<FileSystemException>()),
+      );
+      app.store.beforeWrite = null;
+      await app.restart(held: true);
+      return (await app.store.getString(journal))!;
+    }
+
+    final String replacement = _doc(<String, dynamic>{
+      'customMarkers': _section(
+        codes: <String>['K2'],
+        markers: <Map<String, dynamic>>[
+          <String, dynamic>{
+            'uid': 'k2m9x0a1b2c3d',
+            'code': 'K2',
+            'name': 'Restored',
+            'ownPending': true,
+            'updatedAt': 1765900000000,
+          },
+        ],
+      ),
+      'appSettings': <String, dynamic>{'brand': 'decotime'},
+    });
+
+    test('never replays it on the restored markers', () async {
+      await killedDelete();
+      await app.backup().importJson(replacement);
+      expect(await app.store.containsKey(journal), isFalse);
+      final Map<String, Object?> restored = app.state();
+      await app.service.recover();
+      await app.service.createSet('Next');
+      await app.restart();
+      expect(app.custom.snapshot.markers.keys, <String>['K2']);
+      expect(app.custom.snapshot.markers['K2']!.name, 'Restored');
+      expect(app.state()['settings'], restored['settings']);
+    });
+
+    test('works when the journal cannot be rolled back', () async {
+      await killedDelete();
+      // Every rollback fails at the notes.
+      app.store.beforeWrite = (String key) async {
+        if (key == StoredMarkerExtrasRepository.notesKey &&
+            !await RestoreState(app.store).isPending()) {
+          throw const FileSystemException('read-only');
+        }
+      };
+      await app.backup().importJson(replacement);
+      expect(app.custom.snapshot.markers.keys, <String>['K2']);
+      expect(await app.store.containsKey(journal), isFalse);
+    });
+
+    test('keeps it as it was when the restore fails', () async {
+      final String left = await killedDelete();
+      final Map<String, Object?> before = app.state();
+      final int? steps = await app.store.getInt(
+        CustomMarkerService.journalStepsKey,
+      );
+      app.store.failNextWriteTo.add(StoredAppSettingsRepository.keyBrand);
+      await expectLater(
+        app.backup().importJson(replacement),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(app.state(), before);
+      expect(await app.store.getString(journal), left);
+      expect(
+        await app.store.getInt(CustomMarkerService.journalStepsKey),
+        steps,
+      );
+      // And it can still be rolled back.
+      await app.service.recover();
+      expect(app.custom.snapshot.markers.keys, contains(_code));
+      expect(app.extras.notes[_id], 'mine');
+      expect(await app.store.containsKey(journal), isFalse);
+    });
+
+    test('a second restore that fails does not bring it back', () async {
+      await killedDelete();
+      bool dead = false;
+      app.store.beforeWrite = (String key) async {
+        if (key == StoredAppSettingsRepository.keyBrand) dead = true;
+        if (dead) throw const FileSystemException('killed');
+      };
+      await expectLater(
+        app.backup().importJson(replacement),
+        throwsA(isA<FileSystemException>()),
+      );
+      app.store.beforeWrite = null;
+      // The markers of the first backup are in; the second one fails whole.
+      await app.restart(held: true);
+      expect(app.custom.snapshot.markers['K2']!.name, 'Restored');
+      app.store.failNextWriteTo.add(StoredAppSettingsRepository.keyBrand);
+      await expectLater(
+        app.backup().importJson(replacement),
+        throwsA(isA<FileSystemException>()),
+      );
+      await app.restart(held: true);
+      final Map<String, Object?> restored = app.state();
+      await app.restart();
+      expect(app.state(), restored);
+      expect(app.custom.snapshot.markers['K2']!.name, 'Restored');
+    });
+
+    test('a restore that keeps the custom markers keeps it too', () async {
+      final String left = await killedDelete();
+      await app.backup().importJson(
+        _doc(<String, dynamic>{
+          'appSettings': <String, dynamic>{'brand': 'decotime'},
+        }, version: 1),
+      );
+      expect(await app.store.getString(journal), left);
+      await app.service.recover();
+      expect(app.custom.snapshot.markers.keys, contains(_code));
+    });
+
+    for (final (String moment, String key) in <(String, String)>[
+      ('in the middle', StoredAppSettingsRepository.keyBrand),
+      ('before the mark is cleared', RestoreState.key),
+      ('before the journal is cleared', journal),
+    ]) {
+      test('killed $moment, the next start does not replay it', () async {
+        final String left = await killedDelete();
+        bool dead = false;
+        app.store.beforeWrite = (String written) async {
+          if (written == key && app.custom.snapshot.markers.length == 1) {
+            dead = true;
+          }
+          if (dead) throw const FileSystemException('killed');
+        };
+        try {
+          await app.backup().importJson(replacement);
+        } on FileSystemException {
+          // Killed.
+        }
+        expect(dead, isTrue);
+        app.store.beforeWrite = null;
+        expect(await app.store.getString(journal), left);
+        await app.restart(held: true);
+        final Map<String, Object?> restored = app.state();
+        // "Continue", or nothing on hold: the journal is looked at.
+        await app.restart();
+        expect(app.state(), restored);
+        expect(app.custom.snapshot.markers.keys, <String>['K2']);
+        expect(app.custom.snapshot.markers['K2']!.name, 'Restored');
+        expect(await app.store.containsKey(journal), isFalse);
+        // Kept aside, and the next operations are not blocked.
+        expect(
+          await app.store.getString(CustomMarkerService.damagedJournalKey),
+          left,
+        );
+        await app.service.createSet('Next');
+      });
+    }
+  });
+
   group('the restore runs alone (§5.6, §5.7.5)', () {
     test(
       'marks JSON restore before the first live write and clears it on success',
@@ -1212,7 +1404,10 @@ void main() {
       final Uint8List zip = await app.archive().exportArchive();
       final _App target = await _App().start();
       addTearDown(target.dispose);
-      final Future<int> restore = target.archive().importArchive(zip);
+      final BackupArchiveService archive = target.archive();
+      final Future<void> restore = archive.importInspected(
+        await archive.inspectArchive(zip),
+      );
       final Future<String> later = target.service.createSet('Later');
       await restore;
       await later;
@@ -1722,6 +1917,47 @@ void main() {
       expect(await app.photos.read(renamed), isNotNull);
       expect(await app.photos.read(renamed), isNot(mine));
     });
+
+    test('a kept photo with a very long name is renamed too', () async {
+      for (final String name in <String>[
+        'a.${'b' * 124}',
+        '${'c' * 123}.jpg',
+      ]) {
+        // While something is uncertain every file on the device is kept.
+        ArtworkPhotoReferences.of(app.photos).cleanupSuspended = true;
+        final Uint8List mine = sampleJpeg(11);
+        app.photos.put(name, mine);
+        final Archive archive = Archive()
+          ..addFile(
+            ArchiveFile.string(
+              'manifest.json',
+              jsonEncode(<String, Object>{
+                'format': BackupArchiveService.formatId,
+                'version': 1,
+                'photos': 1,
+              }),
+            ),
+          )
+          ..addFile(
+            ArchiveFile.string(
+              'backup.json',
+              _doc(<String, dynamic>{
+                'artworkDiary': <Object?>[
+                  _entry(photos: <String>[name]).toJson(),
+                ],
+              }, version: 1),
+            ),
+          )
+          ..addFile(ArchiveFile.bytes('photos/$name', sampleJpeg(22)));
+        await app.archive().importArchive(ZipEncoder().encodeBytes(archive));
+        expect(await app.photos.read(name), mine);
+        final String renamed = app.diary.entries.single.photos.single;
+        expect(renamed, isNot(name));
+        expect(await app.photos.read(renamed), isNotNull);
+        await app.dispose();
+        app = await _App().start();
+      }
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
     test('SHOULD-4 a version 1 section that is null is refused', () async {
       await seedSet(app);

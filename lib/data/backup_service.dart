@@ -20,8 +20,10 @@ import 'data_exceptions.dart';
 import 'idea_favorites_repository.dart';
 import 'marker_extras_repository.dart';
 import 'own_color_repository.dart';
+import 'recovery_protection.dart';
 import 'restore_state.dart';
 import 'saved_palette_repository.dart';
+import 'user_data_recovery.dart' show UserData;
 import 'wishlist_ownership_sync.dart';
 
 /// Export and import of user data as a versioned, plain (unencrypted) JSON
@@ -90,6 +92,7 @@ final class BackupService {
     this.customService,
     this.wishlistSync,
     this.restoreState,
+    this.recoveryProtection,
   }) : customMarkers = customMarkers ?? customService?.repository;
 
   /// The newest version this build writes and reads: 2 once anything refers
@@ -161,6 +164,9 @@ final class BackupService {
   /// the restored ownership never removes restored wishes.
   final WishlistOwnershipSync? wishlistSync;
   final RestoreState? restoreState;
+
+  /// What is on hold until the data is certain: a finished restore may end it.
+  final RecoveryProtection? recoveryProtection;
 
   /// Serialises the current state. Deterministic for a given state, so
   /// `export -> import -> export` is byte-identical.
@@ -412,21 +418,42 @@ final class BackupService {
   /// Runs [action] as a restore: alone in the queue of custom marker
   /// operations and with the wishlist sync paused (spec §5.7.5). A restore
   /// already running inside one runs [action] directly.
-  Future<T> runRestore<T>(Future<T> Function() action) {
+  Future<T> runRestore<T>(Future<T> Function() action) async {
     if (Zone.current[_restoreZone] is _RestoreAttempt) return action();
     final WishlistOwnershipSync? sync = wishlistSync;
-    Future<T> guarded() {
-      final attempt = _RestoreAttempt(restoreState);
-      return runZoned(
+    final attempt = _RestoreAttempt(restoreState);
+    final CustomMarkerService? service = customService;
+    Future<T> guarded() async {
+      final T result = await runZoned(
         () => attempt.run(
           () => sync == null ? action() : sync.runSuppressed(action),
         ),
         zoneValues: <Object?, Object?>{_restoreZone: attempt},
       );
+      // Committed: an operation from before it must not be rolled back on
+      // the restored markers.
+      if (attempt.restored?.sections.contains(UserData.customMarkers) ??
+          false) {
+        await service?.dropJournal();
+      }
+      return result;
     }
 
-    final CustomMarkerService? service = customService;
-    return service == null ? guarded() : service.exclusive(guarded);
+    final T result = service == null
+        ? await guarded()
+        : await service.exclusive(guarded, recoverJournal: false);
+    final RestoredData? restored = attempt.restored;
+    if (restored == null) return result;
+    if (restored.sections.contains(UserData.customMarkers)) {
+      try {
+        await customMarkers?.dismissDamagedNotice();
+      } catch (_) {
+        // The notice may be shown again.
+      }
+    }
+    // Out of the queue: lifting the protection uses it.
+    await recoveryProtection?.restored(restored);
+    return result;
   }
 
   static final Object _restoreZone = Object();
@@ -471,9 +498,21 @@ final class BackupService {
     Set<String>? acceptedPages,
     Iterable<String> pageMarkerIds = const <String>[],
     Map<String, String> photoRenames = const <String, String>{},
-  }) async {
+  }) async => importChecked(
+    CheckedBackup._(_readDocument(source, pageMarkerIds: pageMarkerIds)),
+    acceptedPages: acceptedPages,
+    photoRenames: photoRenames,
+  );
+
+  /// [importJson] for a document [readArchiveFileNames] already read and
+  /// checked.
+  Future<BackupSummary> importChecked(
+    CheckedBackup checked, {
+    Set<String>? acceptedPages,
+    Map<String, String> photoRenames = const <String, String>{},
+  }) {
     final _BackupDocument document = _renamePhotos(
-      _readDocument(source, pageMarkerIds: pageMarkerIds),
+      checked._document,
       photoRenames,
     );
     return runRestore(() => _writeDocument(document, acceptedPages));
@@ -507,11 +546,13 @@ final class BackupService {
   BackupSummary validateJson(
     String source, {
     Iterable<String> pageMarkerIds = const <String>[],
-  }) {
-    final _BackupDocument document = _readDocument(
-      source,
-      pageMarkerIds: pageMarkerIds,
-    );
+  }) => summaryOf(
+    CheckedBackup._(_readDocument(source, pageMarkerIds: pageMarkerIds)),
+  );
+
+  /// What restoring [checked] does to the data as it is now.
+  BackupSummary summaryOf(CheckedBackup checked) {
+    final _BackupDocument document = checked._document;
     return document.summary.leaving(_reconcileOmitted(document).dropped);
   }
 
@@ -560,7 +601,16 @@ final class BackupService {
   /// The attachment names used by the ZIP restore, and what the document
   /// is. The document is checked with the marker ids of its editable pages
   /// ([pageMarkerIds]).
-  ({Set<String>? photos, Set<String> pages, BackupSummary summary})
+  ///
+  /// `paintedPhotos`: the painted photo of every diary entry, by entry id;
+  /// `null` when the document carries no diary.
+  ({
+    Set<String>? photos,
+    Set<String> pages,
+    Map<String, String?>? paintedPhotos,
+    BackupSummary summary,
+    CheckedBackup document,
+  })
   readArchiveFileNames(
     String source, {
     Iterable<String> pageMarkerIds = const <String>[],
@@ -598,7 +648,14 @@ final class BackupService {
               when isSafePhotoName(name))
             name,
       },
+      paintedPhotos: diary == null
+          ? null
+          : <String, String?>{
+              for (final ArtworkEntry entry in diary)
+                entry.id: entry.paintedPhoto,
+            },
       summary: document.summary,
+      document: CheckedBackup._(document),
     );
   }
 
@@ -1041,8 +1098,38 @@ final class BackupService {
       }
       rethrow;
     }
+    final Set<UserData> replaced = _replacedBy(read);
+    (Zone.current[_restoreZone] as _RestoreAttempt?)?.restored = RestoredData(
+      replaced,
+      withFiles: acceptedPages != null,
+      customSettled:
+          replaced.contains(UserData.customMarkers) ||
+          (customMarkers?.snapshot.isEmpty ?? true),
+    );
     return read.summary.leaving(reconciled.dropped);
   }
+
+  /// The sections [document] replaces as a whole.
+  Set<UserData> _replacedBy(_BackupDocument document) => <UserData>{
+    if (document.customMarkers != null && customMarkers != null)
+      UserData.customMarkers,
+    if (document.appSettings != null) UserData.settings,
+    if (document.savedPalettes != null) UserData.palettes,
+    if (document.history != null) UserData.matchHistory,
+    if (document.ownColors != null) UserData.ownColors,
+    if (document.wishlist != null) UserData.wishlist,
+    if (document.driedMarkers != null) UserData.dried,
+    if (markerExtras != null) ...<UserData>{
+      if (document.runningOutMarkers != null && document.refillNotes != null)
+        UserData.markerExtras,
+      if (document.swatchPhotos != null) UserData.swatchPhotos,
+    },
+    if (document.blendRecipes != null && recipes != null) UserData.recipes,
+    if (document.aiSettings != null) UserData.aiSettings,
+    if (document.ideaFavorites != null && document.recentIdeas != null)
+      UserData.ideas,
+    if (document.artworkDiary != null) UserData.diary,
+  };
 
   Future<void> _writeSections(
     _BackupDocument document,
@@ -1057,6 +1144,16 @@ final class BackupService {
     final CustomMarkerRepository? customRepository = customMarkers;
     if (custom != null && customRepository != null) {
       final CustomCatalog before = customRepository.snapshot;
+      final CustomMarkerService? service = customService;
+      if (service != null) {
+        bool superseded = false;
+        await step(() async {
+          // Half rolled back, the markers may still be the ones of the backup.
+          if (superseded && !restoreRollbackIncomplete) {
+            await service.keepJournal();
+          }
+        }, () async => superseded = await service.supersedeJournal());
+      }
       await step(
         () => customRepository.restore(before.toJson()),
         () => customRepository.restore(custom.toJson()),
@@ -1427,6 +1524,14 @@ final class BackupSummary {
         );
 }
 
+/// A backup document that passed every check, kept to restore it without
+/// reading it again.
+final class CheckedBackup {
+  const CheckedBackup._(this._document);
+
+  final _BackupDocument _document;
+}
+
 /// The sections of a backup document, read and checked before any of them is
 /// written.
 ///
@@ -1757,6 +1862,9 @@ final class _RestoreAttempt {
   bool _alreadyPending = false;
   bool rollbackComplete = true;
 
+  /// What the restore replaced, once every section is in.
+  RestoredData? restored;
+
   Future<void> begin() async {
     final storage = state;
     if (_began || storage == null) return;
@@ -1779,7 +1887,11 @@ final class _RestoreAttempt {
       }
       rethrow;
     }
-    if (_began) await state!.clear();
+    // The mark of an earlier restore stays while something of it can be left.
+    if (_began &&
+        (!_alreadyPending || (restored?.settlesInterruption ?? false))) {
+      await state!.clear();
+    }
     return result;
   }
 }

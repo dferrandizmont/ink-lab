@@ -180,7 +180,7 @@ void main() {
     expect(find.text(l10n.settingsBackupReminderNever), findsOneWidget);
 
     await tester.tap(_key('settings-backup-file-save'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(env.scope.settings.lastBackupAt, _today);
     expect(find.text(l10n.settingsLastBackup(_today)), findsOneWidget);
@@ -194,7 +194,7 @@ void main() {
     env.io.shareCompleted = false;
 
     await tester.tap(_key('settings-backup-file-save'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(env.io.sharedName, isNotNull);
     expect(env.scope.settings.lastBackupAt, isNull);
@@ -209,7 +209,7 @@ void main() {
     env.io.shareError = const FileSystemException('disk full');
 
     await tester.tap(_key('settings-backup-file-save'));
-    await tester.pumpAndSettle();
+    await settleBackupWork(tester);
 
     expect(env.scope.settings.lastBackupAt, isNull);
     expect(find.text(l10n.settingsBackupFileSaveFailed), findsOneWidget);

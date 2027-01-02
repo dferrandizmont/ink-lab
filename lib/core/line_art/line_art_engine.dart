@@ -14,6 +14,7 @@ export 'cut_off_drawing.dart' show CutOffDrawing, CutOffSide;
 export 'line_art_params.dart' show LineArtParams;
 export 'prefilled_zones.dart' show PrefilledZone, ZonePhotoColors;
 export 'tile_renderer.dart' show RgbaTile, TileCoordinates, tileSize;
+export 'zone_map.dart' show PageZone, ZoneBounds;
 
 part 'line_art_snapshot.dart';
 
@@ -296,6 +297,11 @@ final class LineArtEngine {
     return result.zone;
   }
 
+  /// The zones of a committed page in reading order, see
+  /// [ZoneMap.readingOrder]. Computed on each call.
+  Future<List<PageZone>> zoneList() =>
+      _request<List<PageZone>>(_Operation.zoneList);
+
   /// Renders the requested tile coordinates in input order.
   ///
   /// [highlightedZones] is an optional view for this request. Other painted
@@ -467,6 +473,7 @@ enum _Operation {
   fillBackground,
   paintZones,
   resolveZone,
+  zoneList,
   undo,
   redo,
   retainUndoHistory,
@@ -783,6 +790,8 @@ final class _Worker {
             if (tileChangesHighlight(_gray!, zones, paint, tile, before, after))
               tile,
         ];
+      case _Operation.zoneList:
+        return zones.readingOrder();
       case _Operation.snapshot:
         return _snapshot(zones, paint);
       case _Operation.exportPng:

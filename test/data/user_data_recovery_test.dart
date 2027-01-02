@@ -162,8 +162,10 @@ void main() {
             ).load();
           }
           await recovery.finishStartup();
-          // The photos of a damaged copy are still protected.
-          expect(recovery.damaged, {data});
+          // Protected while anything damaged is not written again: a second
+          // copy next to a whole document already is.
+          final repaired = name == 'the second copy is damaged';
+          expect(recovery.damaged, repaired ? isEmpty : {data});
           expect(recovery.unrecovered, tell ? {data} : isEmpty);
           if (!tell) expect(await storage.read(), recipesJson);
         });

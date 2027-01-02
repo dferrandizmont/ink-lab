@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'package:flutter/foundation.dart' show ValueKey;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_lab/ui/pages/settings/backup_file_io.dart';
 
 /// A [BackupFileIo] that records what is shared and hands out a prepared
@@ -51,3 +53,52 @@ BackupFilePick pickOf(Uint8List bytes, {int? length}) => BackupFilePick(
   length: length ?? bytes.length,
   read: () async => bytes,
 );
+
+/// Runs [action] in the zone of the test, where the repositories live, giving
+/// real time to the isolates it waits for. (Inside `runAsync` a repository
+/// queue born in the test zone would never move.)
+Future<T> driveAsync<T>(
+  WidgetTester tester,
+  Future<T> Function() action,
+) async {
+  T? value;
+  Object? error;
+  bool done = false;
+  unawaited(
+    action().then<void>(
+      (T result) {
+        value = result;
+        done = true;
+      },
+      onError: (Object failure) {
+        error = failure;
+        done = true;
+      },
+    ),
+  );
+  for (int i = 0; i < 1000 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+  if (!done) throw StateError('the work never finished');
+  if (error != null) throw error!;
+  return value as T;
+}
+
+/// Pumps until the backup file work is over or asks something. Part of it
+/// runs in other isolates, which need real time.
+Future<void> settleBackupWork(WidgetTester tester) async {
+  final Finder progress = find.byKey(
+    const ValueKey<String>('settings-backup-file-progress'),
+  );
+  for (int i = 0; i < 500; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    if (i > 3 && progress.evaluate().isEmpty) break;
+  }
+  await tester.pumpAndSettle();
+}

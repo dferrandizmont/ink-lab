@@ -8,4 +8,4 @@ export 'page_warp.dart';
 export 'paint_state.dart';
 export 'prefilled_zones.dart';
 export 'tile_renderer.dart';
-export 'zone_map.dart' show ZoneBounds, ZoneMap, buildZones;
+export 'zone_map.dart' show PageZone, ZoneBounds, ZoneMap, buildZones;

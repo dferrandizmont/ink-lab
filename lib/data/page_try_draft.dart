@@ -721,8 +721,10 @@ final class PageTryDraftStore {
 
   /// The photo and editable page names the stored
   /// draft is based on, without changing anything on disk. `null` when the
-  /// folder could not be read, so callers keep every file.
+  /// folder could not be read, or while a write is on its way and its names are
+  /// not on disk yet, so callers keep every file.
   Future<Set<String>?> referencedNames() async {
+    if (_writes > 0) return null;
     try {
       final File file = await _file();
       final names = <String>{};
@@ -765,19 +767,35 @@ final class PageTryDraftStore {
     }
   }
 
+  /// Moves when a write starts and when it ends: the draft may name other
+  /// files from then on. Shared, because the page that paints and the diary
+  /// each have a store over the same file.
+  int get revision => _revision;
+  static int _revision = 0;
+
+  /// The writes on their way, from the moment the page is encoded.
+  static int _writes = 0;
+
   Future<void> write(PageTryDraft page) async {
-    final Uint8List bytes = await page.encode();
-    final File file = await _file();
-    await file.parent.create(recursive: true);
-    if (Platform.isIOS) {
-      await _backup.invokeMethod<void>('excludeFromBackup');
-    }
-    final File temporary = File('${file.path}.tmp');
+    _writes++;
+    _revision++;
     try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(file.path);
+      final Uint8List bytes = await page.encode();
+      final File file = await _file();
+      await file.parent.create(recursive: true);
+      if (Platform.isIOS) {
+        await _backup.invokeMethod<void>('excludeFromBackup');
+      }
+      final File temporary = File('${file.path}.tmp');
+      try {
+        await temporary.writeAsBytes(bytes, flush: true);
+        await temporary.rename(file.path);
+      } finally {
+        await _delete(temporary);
+      }
     } finally {
-      await _delete(temporary);
+      _writes--;
+      _revision++;
     }
   }
 

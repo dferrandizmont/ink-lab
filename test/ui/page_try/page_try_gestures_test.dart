@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_lab/ui/pages/match/color_sampling.dart';
+import 'package:ink_lab/app_scope.dart';
+import 'package:ink_lab/core/models.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_canvas.dart';
 import 'package:ink_lab/ui/pages/page_try/page_try_session.dart';
 
@@ -36,6 +41,91 @@ Future<void> _spread(WidgetTester tester, {double ratio = 3}) async {
   await second.moveTo(centre + Offset(20 * ratio, 0));
   await first.up();
   await second.up();
+  await tester.pump();
+}
+
+/// A page with a frame cut in [columns] by [rows] cells by thick lines: the
+/// cells and the background outside the frame are its zones.
+SampledImage _gridPage(int columns, int rows) {
+  const int width = pagePixelsWide, height = pagePixelsHigh;
+  final Uint8List rgba = Uint8List(width * height * 4);
+  bool line(int v, int size, int cells) {
+    for (var i = 0; i <= cells; i++) {
+      final int at = 20 + (size - 46) * i ~/ cells;
+      if (v >= at && v < at + 6) return true;
+    }
+    return false;
+  }
+
+  for (var y = 0, i = 0; y < height; y++) {
+    for (var x = 0; x < width; x++, i += 4) {
+      final bool ink =
+          x >= 20 &&
+          x < width - 20 &&
+          y >= 20 &&
+          y < height - 20 &&
+          (line(x, width, columns) || line(y, height, rows));
+      final int v = ink ? 30 : 250;
+      rgba[i] = v;
+      rgba[i + 1] = v;
+      rgba[i + 2] = v;
+      rgba[i + 3] = 255;
+    }
+  }
+  return SampledImage(width: width, height: height, rgba: rgba);
+}
+
+final FinderBase<SemanticsNode> _canvasNode = find.semantics.byLabel(
+  RegExp('^Page to paint'),
+);
+
+SemanticsData _spoken() => _canvasNode.evaluate().single.getSemanticsData();
+
+/// The labels of the custom actions of the canvas.
+List<String?> _customActions() => <String?>[
+  for (final int id in _spoken().customSemanticsActionIds ?? const <int>[])
+    CustomSemanticsAction.getAction(id)!.label,
+];
+
+void _custom(WidgetTester tester, String label) {
+  final int id = _spoken().customSemanticsActionIds!.firstWhere(
+    (int id) => CustomSemanticsAction.getAction(id)!.label == label,
+  );
+  tester.semantics.performAction(
+    _canvasNode,
+    SemanticsAction.customAction,
+    args: id,
+  );
+}
+
+/// The page painted and its zones ready to be walked by a screen reader.
+Future<(PageTrySession, String)> _readPage(
+  WidgetTester tester, {
+  SampledImage? page,
+}) async {
+  final PageTrySession session = fakeSession(page: page);
+  final AppScope scope = await pumpPageTry(tester, session);
+  await settle(tester, () => session.collection != null);
+  await openPaintStage(tester, session);
+  await tester.pumpAndSettle();
+  await settle(tester, () => _spoken().value.isNotEmpty);
+  final NameDisplayMode names = scope.settings.nameDisplayMode;
+  // A marker that shows on the white of the page.
+  final MarkerColor marker = session.sourceColors.firstWhere(
+    (MarkerColor c) => c.hex != session.selected!.hex,
+  );
+  session.selectColor(marker);
+  await tester.pump();
+  return (
+    session,
+    '${marker.displayCode(names)}, ${marker.displayName(names)}',
+  );
+}
+
+Future<void> _step(WidgetTester tester, {bool back = false}) async {
+  back
+      ? tester.semantics.decrease(_canvasNode)
+      : tester.semantics.increase(_canvasNode);
   await tester.pump();
 }
 
@@ -188,4 +278,200 @@ void main() {
     expect(session.revision, revision);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a screen reader walks the zones and paints only one', (
+    WidgetTester tester,
+  ) async {
+    final (PageTrySession session, String marker) = await _readPage(tester);
+    expect(_spoken().label, contains('3 zones'));
+    expect(_spoken().value, 'Zone 1 of 3, centre left, unpainted');
+    expect(_spoken().increasedValue, 'Zone 2 of 3, centre left, unpainted');
+    expect(
+      _spoken().hint,
+      'Swipe up or down to change zone. Double tap to paint or erase it.',
+    );
+    expect(_customActions(), isEmpty);
+
+    await _step(tester);
+    await _step(tester);
+    expect(_spoken().value, 'Zone 3 of 3, centre right, unpainted');
+    expect(_spoken().decreasedValue, 'Zone 2 of 3, centre left, unpainted');
+
+    tester.semantics.tap(_canvasNode);
+    await settle(tester, () => session.revision > 0);
+    await tester.pumpAndSettle();
+    expect(_spoken().value, 'Zone 3 of 3, centre right, $marker');
+    expect(await tilePixel(tester, session, 260, 240), isNot([255, 255, 255]));
+    expect(await tilePixel(tester, session, leftZonePixel.x, leftZonePixel.y), [
+      255,
+      255,
+      255,
+    ]);
+    expect(await tilePixel(tester, session, 5, 240), [255, 255, 255]);
+
+    // Undone from the button, the screen reader stays on the zone.
+    unawaited(session.undo());
+    await settle(tester, () => session.revision > 1);
+    await tester.pumpAndSettle();
+    expect(_spoken().value, 'Zone 3 of 3, centre right, unpainted');
+  });
+
+  testWidgets('zones are read top to bottom and the ends hold', (
+    WidgetTester tester,
+  ) async {
+    await _readPage(tester, page: _gridPage(2, 2));
+    const List<String> places = <String>[
+      'top left',
+      'top right',
+      'centre left',
+      'bottom left',
+      'bottom right',
+    ];
+    bool offers(SemanticsAction action) => _spoken().hasAction(action);
+    expect(_spoken().value, 'Zone 1 of 5, top left, unpainted');
+    // Nothing before the first zone: the screen reader says so itself.
+    expect(offers(SemanticsAction.decrease), isFalse);
+    expect(offers(SemanticsAction.increase), isTrue);
+    for (var i = 1; i < places.length; i++) {
+      await _step(tester);
+      expect(_spoken().value, 'Zone ${i + 1} of 5, ${places[i]}, unpainted');
+    }
+    expect(offers(SemanticsAction.increase), isFalse);
+    expect(offers(SemanticsAction.decrease), isTrue);
+    await _step(tester, back: true);
+    expect(_spoken().value, 'Zone 4 of 5, bottom left, unpainted');
+    // Five zones: no jumps of ten.
+    expect(_customActions(), isEmpty);
+  });
+
+  testWidgets('the screen reader erases a zone and asks about its marker', (
+    WidgetTester tester,
+  ) async {
+    final (PageTrySession session, String marker) = await _readPage(tester);
+    await _step(tester);
+    tester.semantics.tap(_canvasNode);
+    await settle(tester, () => session.hasPaint);
+    await tester.pumpAndSettle();
+    expect(_spoken().value, 'Zone 2 of 3, centre left, $marker');
+
+    expect(_customActions(), <String>['Marker of this zone']);
+    _custom(tester, 'Marker of this zone');
+    await settle(
+      tester,
+      () => find.text('Change marker').evaluate().isNotEmpty,
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Change marker'), findsNothing);
+
+    session.setTool(PageTryTool.erase);
+    await tester.pump();
+    tester.semantics.tap(_canvasNode);
+    await settle(tester, () => !session.hasPaint);
+    await tester.pumpAndSettle();
+    expect(_spoken().value, 'Zone 2 of 3, centre left, unpainted');
+    expect(_customActions(), isEmpty);
+  });
+
+  testWidgets('a busy page can be walked ten zones at a time', (
+    WidgetTester tester,
+  ) async {
+    await _readPage(tester, page: _gridPage(4, 4));
+    const String on = 'Forward 10 zones', back = 'Back 10 zones';
+    expect(_customActions(), <String>[on]);
+    _custom(tester, on);
+    await tester.pump();
+    expect(_spoken().value, startsWith('Zone 11 of 17,'));
+    expect(_customActions(), <String>[on, back]);
+    _custom(tester, on);
+    await tester.pump();
+    expect(_spoken().value, startsWith('Zone 17 of 17,'));
+    expect(_customActions(), <String>[back]);
+    _custom(tester, back);
+    await tester.pump();
+    expect(_spoken().value, startsWith('Zone 7 of 17,'));
+    _custom(tester, back);
+    await tester.pump();
+    expect(_spoken().value, startsWith('Zone 1 of 17,'));
+  });
+
+  testWidgets('the zone being read comes into view and is outlined', (
+    WidgetTester tester,
+  ) async {
+    final (PageTrySession session, _) = await _readPage(
+      tester,
+      page: _gridPage(2, 2),
+    );
+    expect(key('page-try-zone-outline'), findsNothing);
+    await _spread(tester, ratio: 6);
+    final PageTryCanvasState canvas = _canvas(tester);
+    final Size size = tester.getSize(find.byType(PageTryCanvas));
+    // A point well inside the top left cell.
+    bool inView() => (Offset.zero & size).contains(
+      canvas.offset + const Offset(101, 130) * canvas.zoom,
+    );
+    expect(inView(), isFalse);
+    await _step(tester);
+    await _step(tester, back: true);
+    expect(inView(), isTrue);
+    expect(key('page-try-zone-outline'), findsOneWidget);
+
+    // Leaving the app and coming back keeps the zone.
+    await _step(tester);
+    await tester.runAsync(session.suspend);
+    await tester.pump();
+    await tester.runAsync(session.resume);
+    await settle(tester, () => !session.suspended && !session.loadingTiles);
+    await tester.pumpAndSettle();
+    expect(_spoken().value, 'Zone 2 of 5, top right, unpainted');
+
+    // Another page starts from its first zone.
+    await tester.runAsync(session.discard);
+    await openPaintStage(tester, session);
+    await tester.pumpAndSettle();
+    await settle(tester, () => _spoken().value.isNotEmpty);
+    expect(_spoken().value, 'Zone 1 of 5, top left, unpainted');
+    expect(key('page-try-zone-outline'), findsNothing);
+  });
+
+  testWidgets('with no marker chosen a tap says what is missing', (
+    WidgetTester tester,
+  ) async {
+    // The canvas alone: no collection is read, so no marker is chosen.
+    final PageTrySession session = fakeSession();
+    await openPaintStage(tester, session);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        home: ListenableBuilder(
+          listenable: session,
+          builder: (BuildContext context, _) =>
+              PageTryCanvas(session: session, semanticLabel: 'Page to paint'),
+        ),
+      ),
+    );
+    await settle(tester, () => _spoken().value.isNotEmpty);
+    expect(session.selected, isNull);
+    tester.takeAnnouncements();
+    tester.semantics.tap(_canvasNode);
+    await tester.pump();
+    expect(tester.takeAnnouncements().map((a) => a.message), <String>[
+      'Pick a colour to start',
+    ]);
+    expect(session.hasPaint, isFalse);
+    await tester.runAsync(session.discard);
+  });
+
+  testWidgets('with no screen reader the zones are never worked out', (
+    WidgetTester tester,
+  ) async {
+    final PageTrySession session = await _paintPage(tester);
+    await tester.tapAt(
+      canvasPoint(tester, session, leftZonePixel.x, leftZonePixel.y),
+    );
+    await settle(tester, () => session.revision > 0);
+    expect(session.zones, isNull);
+    expect(key('page-try-zone-outline'), findsNothing);
+  }, semanticsEnabled: false);
 }

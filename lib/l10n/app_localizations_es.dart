@@ -226,6 +226,47 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupPartialTitle => '¿Compartir una copia incompleta?';
+
+  @override
+  String get settingsBackupPartialShare => 'Compartir igualmente';
+
+  @override
+  String settingsBackupMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faltan $count fotos en esta copia.',
+      one: 'Falta una foto en esta copia.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsBackupMissingPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No podrás seguir pintando $count dibujos de esta copia: faltan sus páginas editables.',
+      one: 'No podrás seguir pintando un dibujo de esta copia: falta su página editable.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsRestoreLosesPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Si la importas, no podrás seguir pintando $count dibujos que aún son editables en este dispositivo.',
+      one: 'Si la importas, no podrás seguir pintando un dibujo que aún es editable en este dispositivo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Copia restaurada, con las fotos';
 
   @override
@@ -8868,6 +8909,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Lleno: Emparejar, Paleta e Ideas pueden sugerirlo.';
 
   @override
+  String get inkLevelFullBlenderNote =>
+      'Lleno: sirve para suavizar uniones. No se sugiere como color.';
+
+  @override
   String get inkLevelRunningOutNote =>
       'Se acaba: se sigue usando en todas partes. Aparece en el grupo «Se acaba» de tu lista de deseos.';
 
@@ -9162,6 +9207,41 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pageTryToolPaint => 'Pintar';
 
   @override
+  String get pageTryCanvasZonesHint =>
+      'Desliza hacia arriba o abajo para cambiar de zona. Toca dos veces para pintarla o borrarla.';
+
+  @override
+  String pageTryZoneValue(int zone, int zones, String place, String colour) {
+    return 'Zona $zone de $zones, $place, $colour';
+  }
+
+  @override
+  String pageTryZonePlace(String place) {
+    String _temp0 = intl.Intl.selectLogic(place, {
+      'topLeft': 'arriba a la izquierda',
+      'topCentre': 'arriba en el centro',
+      'topRight': 'arriba a la derecha',
+      'middleLeft': 'centro a la izquierda',
+      'middleCentre': 'en el centro',
+      'middleRight': 'centro a la derecha',
+      'bottomLeft': 'abajo a la izquierda',
+      'bottomCentre': 'abajo en el centro',
+      'bottomRight': 'abajo a la derecha',
+      'other': 'en el centro',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryZoneUnpainted => 'sin pintar';
+
+  @override
+  String get pageTryZonesForwardTen => 'Avanzar 10 zonas';
+
+  @override
+  String get pageTryZonesBackTen => 'Retroceder 10 zonas';
+
+  @override
   String get pageTryToolErase => 'Borrar';
 
   @override
@@ -9181,6 +9261,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pageTryNewConfirm => 'Empezar otra';
+
+  @override
+  String get pageTryDraftSaveFailed =>
+      'Tus últimos cambios no están guardados. Comprueba el espacio libre.';
+
+  @override
+  String get pageTryLeaveTitle => '¿Salir sin guardar?';
+
+  @override
+  String get pageTryLeaveBody =>
+      'No se han podido guardar tus últimos cambios. Si se cierra la app, se perderán.';
+
+  @override
+  String get pageTryLeaveConfirm => 'Salir de todos modos';
 
   @override
   String get pageTryViewTitle => 'Cómo se ve';

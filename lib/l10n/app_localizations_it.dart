@@ -228,6 +228,47 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupPartialTitle => 'Condividere un backup incompleto?';
+
+  @override
+  String get settingsBackupPartialShare => 'Condividi comunque';
+
+  @override
+  String settingsBackupMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'In questo backup mancano $count foto.',
+      one: 'In questo backup manca una foto.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsBackupMissingPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Non potrai continuare a colorare $count disegni di questo backup: mancano le loro pagine modificabili.',
+      one: 'Non potrai continuare a colorare un disegno di questo backup: manca la sua pagina modificabile.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsRestoreLosesPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Se lo importi, non potrai più continuare a colorare $count disegni ancora modificabili su questo dispositivo.',
+      one: 'Se lo importi, non potrai più continuare a colorare un disegno ancora modificabile su questo dispositivo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Backup ripristinato, foto comprese';
 
   @override
@@ -8886,6 +8927,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Pieno: Abbina, Palette e Idee possono suggerirlo.';
 
   @override
+  String get inkLevelFullBlenderNote =>
+      'Pieno: serve ad ammorbidire i passaggi. Non viene suggerito come colore.';
+
+  @override
   String get inkLevelRunningOutNote =>
       'In esaurimento: si usa ancora ovunque. Compare nel gruppo «In esaurimento» della tua lista dei desideri.';
 
@@ -9187,6 +9232,41 @@ class AppLocalizationsIt extends AppLocalizations {
   String get pageTryToolPaint => 'Colora';
 
   @override
+  String get pageTryCanvasZonesHint =>
+      'Scorri verso l’alto o il basso per cambiare zona. Tocca due volte per colorarla o cancellarla.';
+
+  @override
+  String pageTryZoneValue(int zone, int zones, String place, String colour) {
+    return 'Zona $zone di $zones, $place, $colour';
+  }
+
+  @override
+  String pageTryZonePlace(String place) {
+    String _temp0 = intl.Intl.selectLogic(place, {
+      'topLeft': 'in alto a sinistra',
+      'topCentre': 'in alto al centro',
+      'topRight': 'in alto a destra',
+      'middleLeft': 'al centro a sinistra',
+      'middleCentre': 'al centro',
+      'middleRight': 'al centro a destra',
+      'bottomLeft': 'in basso a sinistra',
+      'bottomCentre': 'in basso al centro',
+      'bottomRight': 'in basso a destra',
+      'other': 'al centro',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryZoneUnpainted => 'non colorata';
+
+  @override
+  String get pageTryZonesForwardTen => 'Avanti di 10 zone';
+
+  @override
+  String get pageTryZonesBackTen => 'Indietro di 10 zone';
+
+  @override
   String get pageTryToolErase => 'Cancella';
 
   @override
@@ -9207,6 +9287,20 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pageTryNewConfirm => 'Inizia un’altra';
+
+  @override
+  String get pageTryDraftSaveFailed =>
+      'Le ultime modifiche non sono salvate. Controlla lo spazio libero.';
+
+  @override
+  String get pageTryLeaveTitle => 'Uscire senza salvare?';
+
+  @override
+  String get pageTryLeaveBody =>
+      'Non è stato possibile salvare le ultime modifiche. Se l’app si chiude, andranno perse.';
+
+  @override
+  String get pageTryLeaveConfirm => 'Esci comunque';
 
   @override
   String get pageTryViewTitle => 'Come appare';

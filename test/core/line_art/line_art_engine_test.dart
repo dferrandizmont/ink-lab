@@ -162,6 +162,48 @@ void main() {
     },
   );
 
+  test('lists every zone in reading order by a point inside it', () async {
+    final engine = await _start();
+    final photo = _photo();
+    // A box of ink around 3x3 pixels of paper: a speck a tap can still paint.
+    for (var y = 20; y < 29; y++) {
+      for (var x = 220; x < 229; x++) {
+        if (x >= 223 && x < 226 && y >= 23 && y < 26) continue;
+        photo.fillRange((y * _width + x) * 4, (y * _width + x) * 4 + 3, 60);
+      }
+    }
+    await engine.preview(photo, _width, _height, params: _params);
+    await expectLater(
+      engine.zoneList(),
+      throwsA(isA<LineArtEngineException>()),
+    );
+    final page = await engine.commit();
+    final zones = await engine.zoneList();
+    expect(page.zoneCount, 5);
+    expect(zones.map((z) => z.zone).toSet(), {1, 2, 3, 4, 5});
+    for (final entry in zones) {
+      expect(
+        await engine.resolveZone(point: (x: entry.x, y: entry.y)),
+        entry.zone,
+      );
+      expect(entry.x, inInclusiveRange(entry.bounds.minX, entry.bounds.maxX));
+      expect(entry.y, inInclusiveRange(entry.bounds.minY, entry.bounds.maxY));
+    }
+    // The speck is high on the page, right of the middle; then top left, top
+    // right, bottom left and bottom right.
+    expect(
+      [for (final z in zones) (z.x > 120, z.y > 151)],
+      [
+        (true, false),
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ],
+    );
+    expect((zones.first.x, zones.first.y), (224, 24));
+  });
+
   test('export rejects previews and fails pending work on shutdown', () async {
     final engine = await _start();
     await engine.preview(_photo(), _width, _height);

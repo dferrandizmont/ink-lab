@@ -11,6 +11,10 @@ import 'user_data_recovery.dart';
 Future<Directory> artworkDocumentsDirectory() =>
     getApplicationDocumentsDirectory();
 
+/// The folder of the photos and the editable pages, inside
+/// [artworkDocumentsDirectory].
+const String artworkPhotosFolder = 'artworks';
+
 /// Raw diary documents. Validation and recovery belong to the repository.
 abstract interface class ArtworkDiaryStorage {
   Future<String?> read({bool backup = false});
@@ -73,6 +77,15 @@ final class ArtworkDocumentRecovery {
 
   /// The document in use is whole, whatever was damaged: nothing is missing.
   void markRecovered() => session?.markRecovered(data);
+
+  /// Only the recovery copy was damaged, and it has been written again from
+  /// the whole live document. What the damaged one named stays protected by
+  /// its own copy.
+  void markBackupRepaired() {
+    if (_readOnly) return;
+    damaged = false;
+    session?.markRepaired(data);
+  }
 
   void keepPartial(String raw) {
     damaged = true;

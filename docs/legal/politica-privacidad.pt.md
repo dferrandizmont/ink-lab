@@ -1,7 +1,7 @@
 # Política de privacidade do Ink Lab
 
 
-Última atualização: 2026-12-04
+Última atualização: 2027-01-01
 
 Tradução de cortesia. Prevalece a [versão espanhola](https://inklab.mainshai.com/es/privacy/).
 
@@ -27,42 +27,44 @@ sem rastrear aberturas nem cliques.
 
 
 ### Dados que ficam no seu telemóvel (não os recebemos)
-A sua marca ativa, os packs e marcadores que tem, os seus favoritos, a sua lista de desejos, o nível de tinta dos seus
-marcadores (cheio, a acabar ou seco) e as suas notas de recarga, as fotografias das suas amostras reais, as cores
-próprias que guarda para os seus marcadores, as suas paletas guardadas, as suas receitas de mistura e as respetivas
-fotografias, o histórico das suas últimas escolhas ao associar cores, as entradas e as fotografias do seu diário, as
-páginas que pinta em «Testar numa página», as suas ideias favoritas e vistas há pouco, as suas definições, o passo das boas-vindas em que ficou, a data em que guardou
-pela última vez uma cópia em ficheiro, os contadores da avaliação na loja e o registo de erros (ver abaixo) são
-guardados apenas no armazenamento privado da aplicação, no seu dispositivo. De cada cor própria guarda-se apenas o
-código hexadecimal, nunca a fotografia de onde a tirou. Os catálogos das 15 marcas de marcadores (Ohuhu, DecoTime,
-Copic, Finecolour, Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor,
-Graph'it, Marvy Le Plume, Blick Studio Brush e Artist's Loft) vêm incluídos na aplicação e tudo funciona sem ligação.
-«Noutras marcas», «Sombra e luz», «Misturar com…» e o aviso de marcadores quase iguais (no detalhe de um marcador), a
-pesquisa por código hexadecimal, a vista «Valores» em tons de cinzento, a pré-visualização «Visão das cores» (em
-«Paleta»), o «Mapa de cores» e a tradução de receitas (em «A minha coleção» → «Ferramentas») e os «Números do diário»
-são calculados no seu telemóvel com esses catálogos e os seus dados, sem enviar nada. Não há sincronização nem cópia em
-nenhum servidor nosso.
+A sua marca ativa, os packs e marcadores que tem, os seus próprios conjuntos e marcadores, os seus favoritos, a sua
+lista de desejos, o nível de tinta dos seus marcadores (cheio, a acabar ou seco) e as suas notas de recarga, as
+fotografias das suas amostras reais, as cores próprias que guarda para os seus marcadores, as suas paletas guardadas, as
+suas receitas de mistura e as respetivas fotografias, o histórico das suas últimas escolhas ao associar cores, as
+entradas e as fotografias do seu diário, as páginas que pinta em «Testar numa página», as suas ideias favoritas e vistas
+há pouco, as suas definições, o passo das boas-vindas em que ficou, a data em que guardou pela última vez uma cópia em
+ficheiro, os contadores da avaliação na loja e o registo de erros (ver abaixo) são guardados apenas no armazenamento
+privado da aplicação, no seu dispositivo. De cada cor própria guarda-se apenas o código hexadecimal, nunca a fotografia
+de onde a tirou. Os catálogos das 15 marcas de marcadores (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker,
+Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush
+e Artist's Loft) vêm incluídos na aplicação e tudo funciona sem ligação. «Noutras marcas», «Sombra e luz», «Misturar
+com…» e o aviso de marcadores quase iguais (no detalhe de um marcador), a pesquisa por código hexadecimal, a vista
+«Valores» em tons de cinzento, a pré-visualização «Visão das cores» (em «Paleta»), o «Mapa de cores» e a tradução de
+receitas (em «A minha coleção» → «Ferramentas») e os «Números do diário» são calculados no seu telemóvel com esses
+catálogos e os seus dados, sem enviar nada. Não há sincronização nem cópia em nenhum servidor nosso.
 
 A cópia de segurança do sistema Android está **desativada** para esta aplicação: exclui todos os ficheiros da aplicação
 da cópia na nuvem e da transferência entre dispositivos, pelo que nem as suas definições, nem a sua chave, nem os seus
-dados, nem as suas fotografias, nem o registo de erros saem do telemóvel por essa via. No iPhone, as preferências,
-o diário, as receitas de mistura, as fotografias que a aplicação guarda (incluindo as páginas que guarda no diário) e
-o registo de erros podem fazer parte da cópia de segurança do dispositivo ou do iCloud que gere com a sua conta Apple:
-é um mecanismo da Apple, sob o seu controlo, e não um envio feito pelo programador. O rascunho de «Testar numa
-página» não faz parte dela: a aplicação exclui-o dessa cópia.
+dados, nem as suas fotografias, nem o registo de erros saem do telemóvel por essa via. No iPhone, as preferências, o
+diário, as receitas de mistura, os seus próprios conjuntos e marcadores, as fotografias que a aplicação guarda
+(incluindo as páginas que guarda no diário) e o registo de erros podem fazer parte da cópia de segurança do dispositivo
+ou do iCloud que gere com a sua conta Apple: é um mecanismo da Apple, sob o seu controlo, e não um envio feito pelo
+programador. O rascunho de «Testar numa página» não faz parte dela: a aplicação exclui-o dessa cópia.
 
 ### Câmara e galeria
-Só quando utiliza «Comparar», «A partir de uma foto» (em «Paleta»), «A minha cor» (no detalhe de um marcador) ou
-«Testar numa página», ou adiciona uma fotografia a uma entrada do «Diário» (em «Ideias»), à «Amostra real» de um marcador ou a uma receita de
-mistura, e opta por tirar uma fotografia ou escolher uma da galeria é que a aplicação pede a permissão ou abre o
-seletor do sistema. A fotografia é descodificada e analisada **no seu telemóvel**: não é carregada para lado nenhum e
-nunca é enviada a um fornecedor de IA; salvo no diário, na amostra real e nas receitas (ver abaixo), também não é
-guardada. Em «Comparar», da escolha conservam-se apenas a cor amostrada e o marcador associado,
-no seu histórico local. Em «A partir de uma foto», extraem-se as suas cores principais para lhe propor marcadores da
-sua coleção; a fotografia só é mantida em memória enquanto vê o resultado e, se guardar a paleta, guardam-se os
-códigos dos marcadores, nunca a fotografia. Em «A minha cor», toca na amostra pintada na fotografia e apenas a sua cor
-é guardada, como código hexadecimal, nunca a fotografia. Em «Testar numa página», a fotografia também não é
-guardada (ver «Testar numa página»).
+Só quando utiliza «Comparar», «A partir de uma foto» (em «Paleta»), «A minha cor» (no detalhe de um marcador) ou «Testar
+numa página», lê cores de uma fotografia em «Os meus conjuntos» ou cartões com códigos QR em «Importar um conjunto», ou
+adiciona uma fotografia a uma entrada do «Diário» (em «Ideias»), à «Amostra real» de um marcador ou a uma receita de
+mistura, e opta por tirar uma fotografia ou escolher uma da galeria é que a aplicação pede a permissão ou abre o seletor
+do sistema. A fotografia é descodificada e analisada **no seu telemóvel**: não é carregada para lado nenhum e nunca é
+enviada a um fornecedor de IA; salvo no diário, na amostra real e nas receitas (ver abaixo), também não é guardada. Em
+«Comparar», da escolha conservam-se apenas a cor amostrada e o marcador associado, no seu histórico local. Em «A partir
+de uma foto», extraem-se as suas cores principais para lhe propor marcadores da sua coleção; a fotografia só é mantida
+em memória enquanto vê o resultado e, se guardar a paleta, guardam-se os códigos dos marcadores, nunca a fotografia. Em
+«A minha cor», toca na amostra pintada na fotografia e apenas a sua cor é guardada, como código hexadecimal, nunca a
+fotografia. Em «Testar numa página», a fotografia também não é guardada (ver «Testar numa página»). As fotografias de
+«Os meus conjuntos» e de «Importar um conjunto» também não são guardadas (ver «Os seus próprios marcadores e
+conjuntos»).
 
 ### Diário
 No separador «Ideias», «Diário» permite-lhe registar as obras que pinta: título, data, sobre o que a pintou, estado,
@@ -127,6 +129,25 @@ estão secos) e, só quando lhe toca, entregam-no à aplicação que escolher no
 para a área de transferência. «Importar de texto» e a importação de códigos leem apenas o texto que cola ou escreve;
 não abrem ligações nem se ligam a nada.
 
+### Os seus próprios marcadores e conjuntos
+Em «Os meus conjuntos» pode criar conjuntos com marcadores que não estão nos catálogos: o nome do conjunto, os códigos,
+os nomes e as cores. Ficam na pasta privada da aplicação e vão nas suas duas cópias de segurança.
+
+«Obter as cores» retira as cores de uma fotografia: da carta que imprime («Ler carta»), da carta do fabricante ou das
+suas amostras («A partir de uma foto»), ou de uma só amostra («Um a um»). A fotografia é processada no seu telemóvel e
+não é guardada. Para poder ler as cartas que imprime, a aplicação recorda no seu telemóvel as últimas (até 10): que
+marcadores havia em cada página. Esse registo não vai em nenhuma das duas cópias de segurança da aplicação; no iPhone
+pode fazer parte da cópia do dispositivo ou do iCloud, como as restantes definições.
+
+Um conjunto só sai do telemóvel se o partilhar. Como texto, como ficheiro JSON ou como cartões com códigos QR, leva o
+nome do conjunto e os códigos, nomes e cores dos seus marcadores. Como carta para imprimir («Imprimir carta»), são
+imagens com o nome do conjunto e os códigos e nomes dos seus marcadores. É entregue apenas à aplicação que escolher no
+menu de partilha do sistema ou, se tocar em «Copiar» no texto, à área de transferência; quem o receber pode lê-lo.
+
+«Importar um conjunto» lê no seu telemóvel o texto, o ficheiro ou os cartões com códigos QR que escolher ou fotografar:
+não abre ligações nem se liga a nada, e as imagens não são guardadas. Os marcadores e as cores que cria nunca são
+enviados para a IA da OpenRouter.
+
 ### Avaliação na loja
 De vez em quando, depois de guardar uma paleta ou uma nova entrada do diário, o Ink Lab pode pedir à loja (Google Play
 no Android, a App Store no iPhone e no iPad) que lhe mostre a janela para avaliar a aplicação. Não o pede na primeira
@@ -154,16 +175,17 @@ longo no ícone no Android, ações rápidas no iPhone) só abrem «Comparar uma
 não levam dados seus.
 
 ### Cópia de segurança
-«Exportar» (Definições → Cópia de segurança) gera um texto JSON, não um ficheiro, com as suas definições, as
-definições não secretas da IA, a sua coleção, favoritos, lista de desejos, marcadores secos, níveis de tinta e notas de
-recarga, cores próprias, paletas, histórico, ideias favoritas e vistas há pouco, as entradas do diário e as suas
-receitas de mistura (com os nomes internos dos ficheiros das respetivas fotografias e das fotografias das suas amostras,
-não as fotografias nem as páginas editáveis), e **copia-o para a área de transferência** para que o cole onde quiser; «Importar»
-recebe-o quando o cola. Ao importar, a cópia substitui os seus dados atuais, incluindo o diário: as entradas que não
-constem dela são apagadas juntamente com as suas fotografias, e a aplicação avisa-o antes. A cópia não está cifrada,
-não contém nenhum identificador e nunca inclui a sua chave de API nem nenhuma fotografia. O que fizer com ele
-depois (guardá-lo na sua nuvem, enviá-lo numa mensagem...) fica fora da aplicação. Tenha em conta que, consoante o
-sistema, a área de transferência pode ser visível para o seu teclado ou para outras aplicações.
+«Exportar» (Definições → Cópia de segurança) gera um texto JSON, não um ficheiro, com as suas definições, as definições
+não secretas da IA, a sua coleção, favoritos, lista de desejos, marcadores secos, níveis de tinta e notas de recarga,
+cores próprias, os seus próprios conjuntos e marcadores, paletas, histórico, ideias favoritas e vistas há pouco, as
+entradas do diário e as suas receitas de mistura (com os nomes internos dos ficheiros das respetivas fotografias e das
+fotografias das suas amostras, não as fotografias nem as páginas editáveis), e **copia-o para a área de transferência**
+para que o cole onde quiser; «Importar» recebe-o quando o cola. Ao importar, a cópia substitui os seus dados atuais,
+incluindo o diário: as entradas que não constem dela são apagadas juntamente com as suas fotografias, e a aplicação
+avisa-o antes. A cópia não está cifrada, não contém nenhum identificador e nunca inclui a sua chave de API nem nenhuma
+fotografia. O que fizer com ele depois (guardá-lo na sua nuvem, enviá-lo numa mensagem...) fica fora da aplicação. Tenha
+em conta que, consoante o sistema, a área de transferência pode ser visível para o seu teclado ou para outras
+aplicações.
 
 «Partilhar cópia de segurança» (Definições → Os teus dados → Cópia em ficheiro) cria um ficheiro ZIP com essa mesma
 cópia e, além disso, as fotografias do seu diário (incluindo as páginas pintadas), das suas amostras reais e das suas
@@ -242,17 +264,19 @@ quando quiser. Se a IA falhar, a aplicação volta à teoria da cor.
 
 ### Permissões
 A aplicação pede a permissão de **câmara ou fotografias** apenas quando utiliza «Comparar», «A partir de uma foto» ou «A
-minha cor», ou adiciona uma fotografia ao «Diário», a uma amostra real ou a uma receita de mistura, ou tira ou escolhe a fotografia de uma
-página em «Testar numa página». No Android declara o acesso à **Internet** e ao **estado da rede**
-(`INTERNET` e `ACCESS_NETWORK_STATE`), que só são utilizados com a IA ativada: para a IA opcional com o OpenRouter e
-para os diagnósticos que o ML Kit envia à Google quando se utiliza a IA no dispositivo. Não pede localização, contactos,
-calendário, microfone nem notificações, e não utiliza o identificador de publicidade. Se partilhar uma paleta, uma carta
-de amostras, uma entrada do diário ou uma página pintada como imagem, um ficheiro de cópia ou o registo de erros, só é entregue à aplicação
-que escolher no menu de partilha do sistema; a aplicação não precisa de nenhuma permissão para isso, nem para escolher
-um ficheiro de cópia com o seletor do sistema. O modo cavalete, os atalhos e a avaliação na loja não precisam de
-permissões. No iPhone, o manifesto de privacidade da aplicação declara, como a Apple exige, que uma biblioteca usada pela
-aplicação (para ler a sua própria versão) pode consultar a data dos ficheiros; só o faz com os ficheiros da própria
-aplicação, no seu espaço privado (motivo C617.1), e essa informação não sai do telemóvel.
+minha cor», ou adiciona uma fotografia ao «Diário», a uma amostra real ou a uma receita de mistura, ou tira ou escolhe a
+fotografia de uma página em «Testar numa página», de uma carta ou de uma amostra para ler as suas cores em «Os meus
+conjuntos», ou de cartões com códigos QR em «Importar um conjunto». No Android declara o acesso à **Internet** e ao
+**estado da rede** (`INTERNET` e `ACCESS_NETWORK_STATE`), que só são utilizados com a IA ativada: para a IA opcional com
+o OpenRouter e para os diagnósticos que o ML Kit envia à Google quando se utiliza a IA no dispositivo. Não pede
+localização, contactos, calendário, microfone nem notificações, e não utiliza o identificador de publicidade. Se
+partilhar uma paleta, um conjunto, uma carta de amostras, uma entrada do diário ou uma página pintada como imagem, um
+ficheiro de cópia ou o registo de erros, só é entregue à aplicação que escolher no menu de partilha do sistema; a
+aplicação não precisa de nenhuma permissão para isso, nem para escolher um ficheiro de cópia com o seletor do sistema. O
+modo cavalete, os atalhos e a avaliação na loja não precisam de permissões. No iPhone, o manifesto de privacidade da
+aplicação declara, como a Apple exige, que uma biblioteca usada pela aplicação (para ler a sua própria versão) pode
+consultar a data dos ficheiros; só o faz com os ficheiros da própria aplicação, no seu espaço privado (motivo C617.1), e
+essa informação não sai do telemóvel.
 
 ### Dados que NÃO são tratados
 - A aplicação não pede nem guarda nome, correio eletrónico, telefone, idade nem qualquer dado de conta: não há contas.
@@ -322,8 +346,8 @@ apenas para localizar e corrigir a falha.
 
 | Tratamento | Finalidade | Fundamento jurídico (RGPD) |
 |---|---|---|
-| Coleções, nível de tinta e notas, lista de desejos, cores próprias, favoritos, paletas, receitas de mistura, diário, páginas de «Testar numa página» e definições no seu telemóvel | Permitir-lhe utilizar a aplicação e conservar o seu trabalho | Não os recebemos: ficam no seu dispositivo, sob o seu controlo |
-| Fotografia de «Comparar», de «A partir de uma foto», de «A minha cor», de «Testar numa página», do «Diário», de uma amostra real ou de uma receita de mistura | Encontrar os marcadores mais parecidos, ler a cor da sua amostra, extrair as linhas, as zonas e as cores de uma página para colorir ou guardar a fotografia de uma obra, de uma amostra ou de uma receita | É processada (e, no diário, na amostra real e nas receitas, guardada) apenas no seu telemóvel, a seu pedido; a fotografia de «Testar numa página» não é guardada; não a recebemos |
+| Coleções, os seus próprios conjuntos e marcadores, nível de tinta e notas, lista de desejos, cores próprias, favoritos, paletas, receitas de mistura, diário, páginas de «Testar numa página» e definições no seu telemóvel | Permitir-lhe utilizar a aplicação e conservar o seu trabalho | Não os recebemos: ficam no seu dispositivo, sob o seu controlo |
+| Fotografia de «Comparar», de «A partir de uma foto», de «A minha cor», de «Testar numa página», de «Obter as cores», de «Importar um conjunto», do «Diário», de uma amostra real ou de uma receita de mistura | Encontrar os marcadores mais parecidos, ler a cor das suas amostras ou de uma carta, ler os códigos QR de um conjunto, extrair as linhas, as zonas e as cores de uma página para colorir ou guardar a fotografia de uma obra, de uma amostra ou de uma receita | É processada (e, no diário, na amostra real e nas receitas, guardada) apenas no seu telemóvel, a seu pedido; as fotografias de «Testar numa página», de «Obter as cores» e de «Importar um conjunto» não são guardadas; não as recebemos |
 | Registo de erros no seu telemóvel | Localizar e corrigir as falhas da aplicação | É guardado apenas no seu telemóvel e não o recebemos. Se optar por no-lo enviar: o seu pedido e o nosso interesse legítimo em corrigir a falha (artigo 6.º, n.º 1, alínea f)) |
 | Diagnósticos do ML Kit (apenas com a IA no dispositivo, no Android) | Diagnóstico e análise de utilização do SDK, segundo a Google | São enviados apenas se decidir ativar a IA opcional; são tratados pela Google enquanto fornecedora do ML Kit, segundo as suas próprias condições e a sua política de privacidade; não os recebemos |
 | IA com o OpenRouter (opcional) | Gerar sugestões de paleta | O seu consentimento ao ativá-la e utilizar a sua própria chave; o tratamento é feito pelo OpenRouter segundo as suas condições |

@@ -1,7 +1,7 @@
 # Ink Lab privacy policy
 
 
-Last updated: 2026-12-04
+Last updated: 2027-01-01
 
 Courtesy translation. The [Spanish version](https://inklab.mainshai.com/es/privacy/) is the one that
 applies.
@@ -27,38 +27,39 @@ and we reply through Cloudflare, with no open or click tracking.
 
 
 ### Data that stays on your phone (we do not receive it)
-Your active brand, the packs and markers you own, your favourites, your wishlist, the ink level of your markers (full,
-running out or dried out) and your refill notes, the photos of your real swatches, the own colours you store for your
-markers, your saved palettes, your blending recipes and their photos, the history of your latest colour matches, the
-entries and photos of your diary, the pages you paint in "Try on a page", your favourite and recently viewed ideas, your settings, how far you got in the
-welcome steps, the date you last saved a backup file, the store review counters and the error log (see below) are stored
-only in the app's private storage, on your device. For each own colour only its hex code is stored, never the photo you
-took it from. The catalogues of the 15 marker brands (Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker,
-Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush
-and Artist's Loft) ship inside the app and everything works offline. "In other brands", "Shadow and light", "Blend
-with…" and the warning about near-identical markers (in a marker's detail), the hex search, the greyscale "Values" view,
-the "Colour vision" preview (in Palette), the "Colour map" and the recipe translator (in My collection → Tools) and the
-"Diary numbers" are computed on your phone from those catalogues and your data, sending nothing. There is no
-synchronisation or copy on any server of ours.
+Your active brand, the packs and markers you own, your own sets and markers, your favourites, your wishlist, the ink
+level of your markers (full, running out or dried out) and your refill notes, the photos of your real swatches, the own
+colours you store for your markers, your saved palettes, your blending recipes and their photos, the history of your
+latest colour matches, the entries and photos of your diary, the pages you paint in "Try on a page", your favourite and
+recently viewed ideas, your settings, how far you got in the welcome steps, the date you last saved a backup file, the
+store review counters and the error log (see below) are stored only in the app's private storage, on your device. For
+each own colour only its hex code is stored, never the photo you took it from. The catalogues of the 15 marker brands
+(Ohuhu, DecoTime, Copic, Finecolour, Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx,
+ZIG Kurecolor, Graph'it, Marvy Le Plume, Blick Studio Brush and Artist's Loft) ship inside the app and everything works
+offline. "In other brands", "Shadow and light", "Blend with…" and the warning about near-identical markers (in a
+marker's detail), the hex search, the greyscale "Values" view, the "Colour vision" preview (in Palette), the "Colour
+map" and the recipe translator (in My collection → Tools) and the "Diary numbers" are computed on your phone from those
+catalogues and your data, sending nothing. There is no synchronisation or copy on any server of ours.
 
 Android's system backup is **switched off** for this app: it excludes all of the app's files from cloud backup and from
-device-to-device transfer, so neither your settings, nor your key, nor your data, nor your photos, nor the error
-log leave the phone that way. On iPhone, the preferences, the diary, the blending recipes, the photos the app keeps (including
-the pages you save in the diary) and the error log may be part of the device or iCloud backup that you manage with your
-Apple account: that is Apple's mechanism, under your control, not a transfer by the developer. The "Try on a page"
-draft is not: the app excludes it from that backup.
+device-to-device transfer, so neither your settings, nor your key, nor your data, nor your photos, nor the error log
+leave the phone that way. On iPhone, the preferences, the diary, the blending recipes, your own sets and markers, the
+photos the app keeps (including the pages you save in the diary) and the error log may be part of the device or iCloud
+backup that you manage with your Apple account: that is Apple's mechanism, under your control, not a transfer by the
+developer. The "Try on a page" draft is not: the app excludes it from that backup.
 
 ### Camera and gallery
-Only when you use "Match", "From a photo" (in Palette), "My colour" (in a marker's detail) or "Try on a page", or add
-a photo to a "Diary" entry (in Ideas), to a marker's "Real swatch" or to a blending recipe, and choose to take a photo or pick one
-from the gallery, the app asks for the permission or opens the system picker. The photo is decoded and analysed **on
-your phone**: it is not uploaded anywhere and it is never sent to an AI provider; except in the diary, the real swatch
-and the recipes (see below), it is not stored either. In "Match", only the sampled
-colour and the matched marker are kept, in your local history. In "From a photo", its main colours are found to
-suggest markers from your collection; the photo is only kept in memory while you look at the result, and if you save
-the palette, the marker codes are saved, never the photo. In "My colour", you tap the painted swatch in the photo and
-only its colour is saved, as a hex code, never the photo. In "Try on a page", the photo is not stored either (see
-"Try on a page").
+Only when you use "Match", "From a photo" (in Palette), "My colour" (in a marker's detail) or "Try on a page", read
+colours from a photo in "My sets" or cards with QR codes in "Import a set", or add a photo to a "Diary" entry (in
+Ideas), to a marker's "Real swatch" or to a blending recipe, and choose to take a photo or pick one from the gallery,
+the app asks for the permission or opens the system picker. The photo is decoded and analysed **on your phone**: it is
+not uploaded anywhere and it is never sent to an AI provider; except in the diary, the real swatch and the recipes (see
+below), it is not stored either. In "Match", only the sampled colour and the matched marker are kept, in your local
+history. In "From a photo", its main colours are found to suggest markers from your collection; the photo is only kept
+in memory while you look at the result, and if you save the palette, the marker codes are saved, never the photo. In "My
+colour", you tap the painted swatch in the photo and only its colour is saved, as a hex code, never the photo. In "Try
+on a page", the photo is not stored either (see "Try on a page"). The photos of "My sets" and "Import a set" are not
+stored either (see "Your own markers and sets").
 
 ### Diary
 In the Ideas tab, "Diary" lets you log the artworks you paint: title, date, what it was painted on, status, markers
@@ -121,6 +122,25 @@ dried out) and, only when you tap it, hand it to the app you pick in the system 
 clipboard. "Import from text" and the code import only read the text you paste or type; they open no links and connect
 to nothing.
 
+### Your own markers and sets
+In "My sets" you can create sets with markers that are not in the catalogues: the name of the set, the codes, the names
+and the colours. They are kept in the app's private folder and go in both of your backups.
+
+"Get colours" takes the colours from a photo: of the chart you print ("Read chart"), of the maker's chart or your
+swatches ("From a photo of a chart"), or of a single swatch ("One by one"). The photo is processed on your phone and is
+not kept. So that it can read the charts you print, the app remembers the latest ones on your phone (up to 10): which
+markers were on each page. That record goes in neither of the app's two backups; on iPhone it may be part of the device
+or iCloud backup, like the rest of the settings.
+
+A set only leaves the phone if you share it. As text, as a JSON file or as cards with QR codes, it carries the name of
+the set and the codes, names and colours of its markers. As a chart to print ("Print chart"), it is images with the name
+of the set and the codes and names of its markers. It is handed only to the app you pick in the system share sheet or,
+if you tap "Copy" on the text, to the clipboard; whoever receives it can read it.
+
+"Import a set" reads on your phone the text, the file or the cards with QR codes that you choose or photograph: it opens
+no links and connects to nothing, and the images are not kept. The markers and colours you create are never sent to the
+OpenRouter AI.
+
 ### Store review
 Now and then, after you save a palette or a new diary entry, Ink Lab may ask the store (Google Play on Android, the App
 Store on iPhone and iPad) to show you its window for rating the app. It does not ask during the first week, during a
@@ -148,13 +168,14 @@ carry none of your data.
 
 ### Backup
 "Export" (Settings → Backup) produces a JSON text, not a file, with your settings, the non-secret AI settings, your
-collection, favourites, wishlist, dried-out markers, ink levels and refill notes, own colours, palettes, history,
-favourite and recently viewed ideas, the diary entries and your blending recipes (with the internal file names of their
-photos and of your swatch photos, not the photos or the editable pages), and **copies it to the clipboard** for you to paste wherever you like; "Import" receives it by pasting. Importing replaces your current data,
-the diary included: entries that are not in the backup are deleted along with their photos, and the app warns you
-before. The backup is not encrypted, carries no identifier and never includes your API key or any photo. What
-you do with it afterwards (saving it in your cloud, sending it in a message...) is outside the app. Note that,
-depending on your system, the clipboard may be visible to your keyboard or to other apps.
+collection, favourites, wishlist, dried-out markers, ink levels and refill notes, own colours, your own sets and
+markers, palettes, history, favourite and recently viewed ideas, the diary entries and your blending recipes (with the
+internal file names of their photos and of your swatch photos, not the photos or the editable pages), and **copies it to
+the clipboard** for you to paste wherever you like; "Import" receives it by pasting. Importing replaces your current
+data, the diary included: entries that are not in the backup are deleted along with their photos, and the app warns you
+before. The backup is not encrypted, carries no identifier and never includes your API key or any photo. What you do
+with it afterwards (saving it in your cloud, sending it in a message...) is outside the app. Note that, depending on
+your system, the clipboard may be visible to your keyboard or to other apps.
 
 "Share backup file" (Settings → Your data → Backup file) makes a ZIP file with that same backup and, in addition, the
 photos of your diary (including the painted pages), your real swatches and your blending recipes, and the editable
@@ -225,15 +246,17 @@ the AI fails, the app goes back to colour theory.
 
 ### Permissions
 The app asks for the **camera or photos** permission only when you use "Match", "From a photo" or "My colour", or add a
-photo to the "Diary", to a real swatch or to a blending recipe, or take or pick the photo of a page in "Try on a page". On Android it declares **internet** and **network state** access (`INTERNET` and
-`ACCESS_NETWORK_STATE`), which are only used with AI turned on: for the optional AI with OpenRouter and for the
-diagnostics ML Kit sends Google when the on-device AI is used. It does not ask for location, contacts, calendar,
-microphone or notifications, and it does not use the advertising identifier. If you share a palette, a swatch chart, a
-diary entry or a painted page as an image, a backup file or the error log, it is only handed to the app you pick in the system share
-sheet; the app needs no permission for it, nor to pick a backup file with the system picker. Easel mode, the shortcuts
-and the store review need no permission. On iPhone, the app's privacy manifest declares, as Apple requires, that a
-library the app uses (to read its own version) may look up file dates; it only does so for the app's own files, inside
-its private space (reason C617.1), and that information does not leave the phone.
+photo to the "Diary", to a real swatch or to a blending recipe, or take or pick the photo of a page in "Try on a page",
+of a chart or a swatch to read its colours in "My sets", or of cards with QR codes in "Import a set". On Android it
+declares **internet** and **network state** access (`INTERNET` and `ACCESS_NETWORK_STATE`), which are only used with AI
+turned on: for the optional AI with OpenRouter and for the diagnostics ML Kit sends Google when the on-device AI is
+used. It does not ask for location, contacts, calendar, microphone or notifications, and it does not use the advertising
+identifier. If you share a palette, a set, a swatch chart, a diary entry or a painted page as an image, a backup file or
+the error log, it is only handed to the app you pick in the system share sheet; the app needs no permission for it, nor
+to pick a backup file with the system picker. Easel mode, the shortcuts and the store review need no permission. On
+iPhone, the app's privacy manifest declares, as Apple requires, that a library the app uses (to read its own version)
+may look up file dates; it only does so for the app's own files, inside its private space (reason C617.1), and that
+information does not leave the phone.
 
 ### Data that is NOT processed
 - The app does not ask for or keep your name, email, phone, age or any account data: there are no accounts. We only
@@ -296,8 +319,8 @@ send us the error log, we use it only to find and fix the error.
 
 | Processing | Purpose | Legal basis (GDPR) |
 |---|---|---|
-| Collections, ink levels and notes, wishlist, own colours, favourites, palettes, blending recipes, diary, "Try on a page" pages and settings on your phone | So that you can use the app and keep your work | We do not receive them: they stay on your device, under your control |
-| "Match", "From a photo", "My colour", "Try on a page", "Diary", real swatch or blending recipe photo | Finding the closest markers, reading the colour of your swatch, extracting the lines, zones and colours of a colouring page or keeping the photo of an artwork, a swatch or a recipe | Processed (and, in the diary, the real swatch and the recipes, stored) only on your phone, at your request; the "Try on a page" photo is not stored; we do not receive it |
+| Collections, your own sets and markers, ink levels and notes, wishlist, own colours, favourites, palettes, blending recipes, diary, "Try on a page" pages and settings on your phone | So that you can use the app and keep your work | We do not receive them: they stay on your device, under your control |
+| "Match", "From a photo", "My colour", "Try on a page", "Get colours", "Import a set", "Diary", real swatch or blending recipe photo | Finding the closest markers, reading the colour of your swatches or of a chart, reading the QR codes of a set, extracting the lines, zones and colours of a colouring page or keeping the photo of an artwork, a swatch or a recipe | Processed (and, in the diary, the real swatch and the recipes, stored) only on your phone, at your request; the "Try on a page", "Get colours" and "Import a set" photos are not stored; we do not receive them |
 | Error log on your phone | Finding and fixing the app's errors | Kept only on your phone; we do not receive it. If you choose to send it to us: your request and our legitimate interest in fixing the error (art. 6.1.f) |
 | ML Kit diagnostics (only with the on-device AI, on Android) | Diagnostics and usage analytics of the SDK, according to Google | Sent only if you choose to turn on the optional AI; Google processes them as the provider of ML Kit, under its own terms and privacy policy; we do not receive them |
 | AI with OpenRouter (optional) | Generating palette suggestions | Your consent when you turn it on and use your own key; OpenRouter performs the processing under its own terms |

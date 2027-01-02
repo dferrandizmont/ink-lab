@@ -123,14 +123,31 @@ reads the operating system and version from `dart:io`.
   bytes are checked before anything is written, and the photos are written
   before the document and undone when one of them or the document fails, so
   an archive that
-  is refused leaves the data the user has exactly as it was.
+  is refused leaves the data the user has exactly as it was. An export reads
+  the document and the files as one state (it starts again when their owners
+  change meanwhile) and reports missing photos, unreadable photos and lost
+  editable pages; an incomplete copy is only shared after asking, and then
+  counts as the last backup (what it lacks is not on the device). Every entry
+  is checked against its CRC-32. Before a restore the inspection reports what the
+  archive lacks and how many editable pages on the device would be lost, and
+  keeps what it unpacked for the restore. The ZIP bytes are packed and
+  unpacked in another isolate.
 
 At startup, `lib/data/user_data_recovery.dart` defers recovery copies and
 migrations until the stores have read their data. The app opens with the data
 it can read, shows which sections were damaged, and protects originals if a
-recovery copy fails. `lib/data/restore_state.dart` records a pending clipboard
-or ZIP restore. If the mark survives a restart, the app offers to restore
-again and suspends automatic cleanup.
+recovery copy fails. On Android a preferences file without bytes is also
+announced, but only when the user's own documents or photos show that the app
+was used: a clean install can have one too. `lib/data/restore_state.dart`
+records a pending clipboard or ZIP restore. If the mark survives a restart,
+the app offers to restore again and suspends automatic cleanup.
+`lib/data/recovery_protection.dart` holds that suspension and ends it in the
+same session when the user continues with the data on the device or a ZIP
+restore replaces everything in doubt. A text backup brings no photos, so it
+never ends it; sections that are still damaged stay protected. The notice
+counts as read when it is closed or a restore finishes, not when the user
+goes to restore. A restore never rolls a custom marker journal back, and one
+that replaces the custom markers makes the journal void.
 
 ### `lib/ui/` — screens, widgets, theme
 

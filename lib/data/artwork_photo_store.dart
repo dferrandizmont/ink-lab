@@ -93,9 +93,25 @@ final class ArtworkPhotoReferences {
 
   Iterable<String> Function()? editablePageNames;
 
+  /// Counts the writes of the page draft, which change [draftNames].
+  int Function()? draftRevision;
+
+  /// Moves when a repository with a recovery copy, or the draft, may name
+  /// other files.
+  int get revision => _changes + (draftRevision?.call() ?? 0);
+  int _changes = 0;
+
+  /// A repository that registered its recovery copy published new data.
+  void changed() => _changes++;
+
   /// Whether a ZIP import is staging or publishing files.
   bool get importInProgress => _importing;
   bool _importing = false;
+
+  /// Moves when a ZIP import starts and when it ends: meanwhile the files and
+  /// what refers to them do not match.
+  int get imports => _imports;
+  int _imports = 0;
 
   /// Ownership is incomplete for this session.
   bool cleanupSuspended = false;
@@ -111,10 +127,12 @@ final class ArtworkPhotoReferences {
     }
     return _withAttachmentLock(() async {
       _importing = true;
+      _imports++;
       try {
         return await action();
       } finally {
         _importing = false;
+        _imports++;
       }
     });
   }
@@ -196,16 +214,27 @@ final class ArtworkPhotoReferences {
     );
   }
 
+  /// The recovery copies and the draft are whole documents, so they are read
+  /// once for all [names], and again only when one of them changed. The live
+  /// owners are asked right before each delete.
   Future<List<String>> _deleteUnused(
     Set<String> names,
     ArtworkPhotoStore store, {
     required bool page,
   }) async {
     final kept = <String>[];
+    ({int revision, Set<String>? names})? held;
     for (final name in names) {
       try {
         if (_isLive(name, page: page)) continue;
-        if (await _holdsFile(name, page: page)) {
+        for (int i = 0; i < 3 && held?.revision != revision; i++) {
+          final readAt = revision;
+          held = (revision: readAt, names: await _heldNames(page: page));
+        }
+        final Set<String>? inUse = held?.names;
+        if (held?.revision != revision ||
+            inUse == null ||
+            inUse.contains(name)) {
           kept.add(name);
         } else if (!_isLive(name, page: page)) {
           await store.delete(name);
@@ -221,19 +250,26 @@ final class ArtworkPhotoReferences {
       ? editablePageNames?.call().contains(name) ?? true
       : liveNames.contains(name);
 
-  Future<bool> _holdsFile(String name, {required bool page}) async {
-    for (final readNames in _recovery.values.toList()) {
-      final names = await readNames();
-      if (names == null ||
-          (page ? names.pages : names.photos).contains(name) ||
-          _isLive(name, page: page)) {
-        return true;
+  /// What the recovery copies and the draft name, or `null` when one of them
+  /// cannot be read: then every file is in use.
+  Future<Set<String>?> _heldNames({required bool page}) async {
+    final held = <String>{};
+    try {
+      for (final readNames in _recovery.values.toList()) {
+        final names = await readNames();
+        if (names == null) return null;
+        held.addAll(page ? names.pages : names.photos);
       }
+      final readDraft = draftNames;
+      if (readDraft != null) {
+        final names = await readDraft();
+        if (names == null) return null;
+        held.addAll(names);
+      }
+    } catch (_) {
+      return null;
     }
-    final readDraft = draftNames;
-    if (readDraft == null) return false;
-    final names = await readDraft();
-    return names == null || names.contains(name) || _isLive(name, page: page);
+    return held;
   }
 }
 

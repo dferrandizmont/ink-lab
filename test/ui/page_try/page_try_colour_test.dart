@@ -50,6 +50,8 @@ void main() {
         // The canvas alone, exactly as big as the page: zoom 100 %.
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
             ),

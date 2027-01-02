@@ -228,6 +228,46 @@ class _BackupSectionState extends State<BackupSection> {
     BackupSummary summary,
   ) => summary.legacy ? '$body\n\n${l10n.backupKeepsCustom}' : body;
 
+  /// What an incomplete backup lacks: [photos] photos, and [pages].
+  static String _missing(AppLocalizations l10n, int photos, String? pages) =>
+      <String>[
+        if (photos > 0) l10n.settingsBackupMissingPhotos(photos),
+        ?pages,
+      ].join(' ');
+
+  /// Asks whether to share a backup that would not give everything back.
+  Future<bool> _confirmPartial(AppLocalizations l10n, BackupExport backup) =>
+      confirmAction(
+        context,
+        title: l10n.settingsBackupPartialTitle,
+        body: _missing(
+          l10n,
+          backup.missingPhotos + backup.unreadablePhotos,
+          backup.lostPages == 0
+              ? null
+              : l10n.settingsBackupMissingPages(backup.lostPages),
+        ),
+        confirmLabel: l10n.settingsBackupPartialShare,
+      );
+
+  /// What [archive] lacks and what restoring it takes from this device, or
+  /// `null`. The pages lost here matter more than the ones it never had.
+  static String? _restoreWarning(
+    AppLocalizations l10n,
+    BackupInspection archive,
+  ) {
+    final String text = _missing(
+      l10n,
+      archive.missingPhotos,
+      archive.lostLocalPages > 0
+          ? l10n.settingsRestoreLosesPages(archive.lostLocalPages)
+          : archive.missingPages > 0
+          ? l10n.settingsBackupMissingPages(archive.missingPages)
+          : null,
+    );
+    return text.isEmpty ? null : text;
+  }
+
   /// [done], and how many references to deleted custom markers the restore
   /// left out.
   static String _withDropped(
@@ -252,22 +292,28 @@ class _BackupSectionState extends State<BackupSection> {
     setState(() => _work = _FileWork.saving);
     String? message;
     try {
-      final (:bytes, :omittedPhotos) = await _archiveService
+      final BackupExport backup = await _archiveService
           .exportArchiveWithReport();
+      if (backup.partial) {
+        // Nobody left to ask: an incomplete backup is not shared unasked.
+        if (!mounted) return;
+        setState(() => _work = null);
+        if (!await _confirmPartial(l10n, backup) || !mounted) return;
+        setState(() => _work = _FileWork.saving);
+      }
       final DateTime stamp = widget.now();
       final bool saved = await widget.fileIo.shareBackup(
-        bytes,
+        backup.bytes,
         backupFileName(stamp),
         origin: mounted ? globalRectOf(_saveButton.currentContext) : null,
       );
       if (saved) {
-        if (!_incomplete) await _rememberBackup(stamp);
-        final warnings = [
-          if (_incomplete) l10n.settingsBackupDamagedData,
-          if (omittedPhotos > 0)
-            l10n.settingsBackupPhotosOmitted(omittedPhotos),
-        ];
-        if (warnings.isNotEmpty) message = warnings.join('\n');
+        if (_incomplete) {
+          message = l10n.settingsBackupDamagedData;
+        } else {
+          // Partial too, once accepted: what it lacks is not on the device.
+          await _rememberBackup(stamp);
+        }
       }
     } on BackupArchiveException catch (error) {
       message = backupArchiveMessage(l10n, error);
@@ -300,6 +346,7 @@ class _BackupSectionState extends State<BackupSection> {
     String? problem;
     String? done;
     BackupFilePick? pick;
+    BackupInspection? archive;
     bool restoring = false;
     try {
       pick = await widget.fileIo.pickBackup();
@@ -314,25 +361,19 @@ class _BackupSectionState extends State<BackupSection> {
           reason: BackupArchiveReason.tooLarge,
         );
       }
-      final Uint8List bytes = await pick.read();
-      // A file that is not a ZIP is refused before the user is asked to
-      // replace anything.
-      if (!_looksLikeZip(bytes)) {
-        throw const BackupArchiveException(
-          'the file is not a ZIP archive',
-          reason: BackupArchiveReason.notAnArchive,
-        );
-      }
       // The whole archive is read and checked before the question, so the
       // question can say what the restore does and a refused archive is
-      // refused before it is asked.
-      final BackupSummary summary = await _archiveService.inspectArchive(bytes);
+      // refused before it is asked. What was unpacked is kept for the restore.
+      archive = await _archiveService.inspectArchive(await pick.read());
       if (!mounted) return;
       setState(() => _work = null);
       final bool confirmed = await confirmAction(
         context,
         title: l10n.settingsImportConfirmTitle,
-        body: _confirmBody(l10n, l10n.settingsRestoreConfirmBody, summary),
+        body: <String>[
+          _confirmBody(l10n, l10n.settingsRestoreConfirmBody, archive.summary),
+          ?_restoreWarning(l10n, archive),
+        ].join('\n\n'),
         confirmLabel: l10n.settingsImportConfirm,
       );
       if (!confirmed || !mounted) return;
@@ -340,7 +381,7 @@ class _BackupSectionState extends State<BackupSection> {
       restoring = true;
       setState(() => _work = _FileWork.restoring);
       final (:omittedPhotos, summary: restored) = await _archiveService
-          .importArchiveWithReport(bytes);
+          .importInspected(archive);
       done = _withDropped(
         l10n,
         omittedPhotos == 0
@@ -356,6 +397,7 @@ class _BackupSectionState extends State<BackupSection> {
     } catch (_) {
       problem = l10n.settingsBackupFileReadFailed;
     } finally {
+      archive?.release();
       await pick?.discard();
     }
     if (restoring && problem != null && await _restoreStillPending()) {
@@ -374,10 +416,6 @@ class _BackupSectionState extends State<BackupSection> {
     }
   }
 
-  /// Whether [bytes] start like a ZIP archive.
-  static bool _looksLikeZip(Uint8List bytes) =>
-      bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
-
   BackupService get _service => BackupService(
     appSettings: scope.settings,
     savedPalettes: scope.savedPalettes,
@@ -394,6 +432,7 @@ class _BackupSectionState extends State<BackupSection> {
     customService: scope.customMarkerService,
     wishlistSync: scope.wishlistSync,
     restoreState: scope.restoreState,
+    recoveryProtection: scope.recoveryProtection,
   );
 
   /// The message for a backup document that was refused.

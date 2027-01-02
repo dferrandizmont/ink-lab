@@ -940,6 +940,7 @@ class _SwatchDetailSheetState extends State<SwatchDetailSheet> {
             onChanged: widget.onInkLevelChanged,
             note: widget.refillNote,
             onEditNote: widget.onEditRefillNote,
+            blender: isColourlessBlender(color),
           ),
         ] else if (pigment &&
             !widget.owned &&

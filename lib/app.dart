@@ -54,6 +54,10 @@ class _InkLabAppState extends State<InkLabApp> {
   Stream<AppSettingsState>? _changes;
   late final AppLifecycleListener _lifecycle;
 
+  /// Whether the app opened with data to recover. It stays for the session,
+  /// so solving it does not put the welcome setup over the page in use.
+  bool? _needsRecovery;
+
   @override
   void initState() {
     super.initState();
@@ -110,7 +114,7 @@ class _InkLabAppState extends State<InkLabApp> {
           (BuildContext context, AsyncSnapshot<AppSettingsState> snapshot) {
             final AppSettingsState state =
                 snapshot.data ?? scope.settings.state;
-            final needsRecovery =
+            final needsRecovery = _needsRecovery ??=
                 scope.interruptedRestore ||
                 (scope.dataRecovery?.unrecovered.isNotEmpty ?? false);
             final onboarded = state.onboardingCompleted || needsRecovery;
@@ -232,7 +236,7 @@ class _StartupNoticesState extends State<_StartupNotices> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(context, false),
               child: Text(
                 scope.interruptedRestore
                     ? l10n.pageTryContinue
@@ -247,18 +251,24 @@ class _StartupNoticesState extends State<_StartupNotices> {
         ),
       ),
     );
-    try {
-      await recovery?.markNoticeSeen();
-    } catch (_) {
-      // The notice may be shown again if this cannot be stored.
-    }
-    if (custom?.damagedNotice ?? false) {
+    // Going to restore is not the end of it: the restore may be cancelled, and
+    // the one that finishes settles the notice.
+    if (restore != true) {
       try {
-        await custom!.dismissDamagedNotice();
+        await recovery?.markNoticeSeen();
       } catch (_) {
-        // The notice may be shown again if the flag cannot be cleared.
+        // The notice may be shown again if this cannot be stored.
+      }
+      if (custom?.damagedNotice ?? false) {
+        try {
+          await custom!.dismissDamagedNotice();
+        } catch (_) {
+          // The notice may be shown again if the flag cannot be cleared.
+        }
       }
     }
+    // "Continue": the data on the device is the good one.
+    if (restore == false) await scope.recoveryProtection?.acceptDeviceData();
     if (restore == true && mounted) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(

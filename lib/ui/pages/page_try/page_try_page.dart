@@ -468,6 +468,7 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
   bool _exporting = false;
   bool _saving = false;
   bool _askingPrefill = false;
+  bool _leaving = false;
 
   /// The tools and the colour dock of the paint step: where the snackbars of
   /// the page keep clear of.
@@ -891,6 +892,35 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Back, with changes that are only in memory: they are written first, and
+  /// the user is asked only when that is not possible.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    final NavigatorState navigator = Navigator.of(context);
+    final ModalRoute<dynamic>? route = ModalRoute.of(context);
+    bool canLeave() => mounted && route?.isCurrent != false && !_saving;
+    try {
+      final bool written = await _session.flushDraft();
+      if (!mounted || !canLeave()) return;
+      if (!written) {
+        final AppLocalizations t = context.l10n;
+        final bool leave = await confirmAction(
+          context,
+          title: t.pageTryLeaveTitle,
+          body: t.pageTryLeaveBody,
+          confirmLabel: t.pageTryLeaveConfirm,
+          cancelLabel: t.pageTryResumeDraft,
+        );
+        if (!leave || !canLeave()) return;
+      }
+      // `pop` does not ask the PopScope again.
+      navigator.pop();
+    } finally {
+      _leaving = false;
+    }
+  }
+
   List<InkMenuItem> _menu(AppLocalizations t) => <InkMenuItem>[
     InkMenuItem(
       key: const ValueKey<String>('page-try-save'),
@@ -996,7 +1026,12 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
                   PageTryStage.paint => _PaintStage(
                     session: _session,
                     controller: _canvas,
-                    notice: _noticeOf(t, _session.notice),
+                    notice:
+                        _noticeOf(t, _session.notice) ??
+                        (_session.draftWarning
+                            ? (text: t.pageTryDraftSaveFailed, error: true)
+                            : null),
+                    noticeLive: _session.notice == null,
                     dockKey: _dockKey,
                   ),
                 },
@@ -1005,7 +1040,13 @@ class _PageTryPageState extends State<PageTryPage> with WidgetsBindingObserver {
           ),
         );
         return PopScope<void>(
-          canPop: !_saving,
+          // While the page is still asking whether to go on with it, nothing
+          // has changed since it was left: Back just leaves.
+          canPop: !_saving && (_checkingDraft || !_session.hasUnwrittenChanges),
+          onPopInvokedWithResult: (bool didPop, _) {
+            if (didPop || _saving) return;
+            unawaited(_leave());
+          },
           // Above the Scaffold so touches on the app bar end the reveal too.
           child: Listener(
             behavior: HitTestBehavior.translucent,
@@ -2091,12 +2132,16 @@ class _PaintStage extends StatelessWidget {
     required this.session,
     required this.controller,
     required this.notice,
+    required this.noticeLive,
     required this.dockKey,
   });
 
   final PageTrySession session;
   final PageTryCanvasController controller;
   final _Notice? notice;
+
+  /// See [_NoticeLine.live].
+  final bool noticeLive;
 
   /// Key of the area the tools take: the page's snackbars keep clear of it.
   final GlobalKey dockKey;
@@ -2126,6 +2171,7 @@ class _PaintStage extends StatelessWidget {
                 unawaited(inspectPageTryZone(context, session, x, y)),
             semanticLabel: t.pageTryCanvasSemantics(session.zoneCount),
             semanticHint: t.pageTryHelpGestures,
+            nameDisplay: names,
           ),
           // The view says it is on, over the corner of the canvas: it takes
           // no room, so turning it on moves nothing. Only while a view is on,
@@ -2172,6 +2218,7 @@ class _PaintStage extends StatelessWidget {
     final Widget main = _PaintMain(
       hint: t.pageTryHint,
       notice: notice,
+      noticeLive: noticeLive,
       highlight: session.highlightedMarkerId == null
           ? null
           : PageTryHighlightBar(session: session),
@@ -2262,12 +2309,14 @@ class _PaintMain extends StatefulWidget {
   const _PaintMain({
     required this.hint,
     required this.notice,
+    required this.noticeLive,
     required this.highlight,
     required this.canvas,
   });
 
   final String hint;
   final _Notice? notice;
+  final bool noticeLive;
 
   /// The bar of the highlighted marker, or `null` while none is.
   final Widget? highlight;
@@ -2369,6 +2418,7 @@ class _PaintMainState extends State<_PaintMain> {
                             ? _NoticeLine(
                                 said,
                                 key: const ValueKey<String>('page-try-notice'),
+                                live: widget.noticeLive,
                               )
                             : _hint(context),
                       ),
@@ -2408,6 +2458,7 @@ class _PaintMainState extends State<_PaintMain> {
                                         key: const ValueKey<String>(
                                           'page-try-notice',
                                         ),
+                                        live: widget.noticeLive,
                                       ),
                                     ),
                                   ),

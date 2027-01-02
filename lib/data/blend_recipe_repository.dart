@@ -129,7 +129,8 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
       if (backup?.raw != selected.raw &&
           (canRepairBackup || !_damage.damaged)) {
         // Repair runs after any damaged backup has been set aside.
-        await _refreshBackup(selected.raw);
+        final refreshed = await _refreshBackup(selected.raw);
+        if (canRepairBackup && refreshed) _damage.markBackupRepaired();
       }
     }
 
@@ -205,16 +206,19 @@ final class StoredBlendRecipeRepository implements BlendRecipeRepository {
     ]);
     await _storage.write(raw);
     _recipes = normalized;
+    _photoReferences.changed();
     _controller.add(_recipes);
     if (!_damage.damaged) await _refreshBackup(raw);
   }
 
-  Future<void> _refreshBackup(String raw) async {
+  Future<bool> _refreshBackup(String raw) async {
     try {
       await _storage.write(raw, backup: true);
+      return true;
     } catch (_) {
       // The live document already holds the change. Attachment cleanup also
       // checks the recovery copy, which may still reference older photos.
+      return false;
     }
   }
 

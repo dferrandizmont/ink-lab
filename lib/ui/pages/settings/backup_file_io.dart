@@ -3,9 +3,11 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../data/backup_archive.dart';
 import '../../share/share_sink.dart';
 
 /// A backup file the user picked, not read yet.
@@ -55,14 +57,19 @@ String backupFileName(DateTime date) {
       '${two(date.month)}-${two(date.day)}.zip';
 }
 
-/// [BackupFileIo] on `share_plus` and `file_selector`.
+/// [BackupFileIo] on `share_plus` and, except on Android, `file_selector`.
 ///
 /// The ZIP is written to the temporary folder of the app, which is cache the
 /// system may clear at any time. The older backup files left there are
 /// deleted before a new one is written. The file is not deleted when the
 /// share sheet closes: the app the user picked may still be reading it.
 final class SystemBackupFileIo implements BackupFileIo {
-  const SystemBackupFileIo();
+  const SystemBackupFileIo({this._android});
+
+  final bool? _android;
+
+  /// The Android picker of the app (`BackupPickerChannel.kt`).
+  static const MethodChannel picker = MethodChannel('ink_lab/backup_picker');
 
   static const String _prefix = 'ink-lab-backup-';
 
@@ -102,7 +109,30 @@ final class SystemBackupFileIo implements BackupFileIo {
   }
 
   @override
-  Future<BackupFilePick?> pickBackup() async {
+  Future<BackupFilePick?> pickBackup() =>
+      (_android ?? Platform.isAndroid) ? _pickOnAndroid() : _pickElsewhere();
+
+  /// `file_selector` takes the whole file through the Java heap, where a big
+  /// backup does not fit: here it is copied to the cache in pieces and read
+  /// from there. Without a path the file is over the limit and was not copied.
+  static Future<BackupFilePick?> _pickOnAndroid() async {
+    final Map<String, Object?>? picked = await picker
+        .invokeMapMethod<String, Object?>('pick', <String, Object?>{
+          'maxBytes': BackupArchiveService.defaultMaxArchiveBytes,
+        });
+    if (picked == null) return null;
+    final String? path = picked['path'] as String?;
+    return BackupFilePick(
+      name: picked['name'] as String? ?? '',
+      length: picked['length']! as int,
+      read: () => path == null
+          ? throw const FileSystemException('The backup was not copied')
+          : File(path).readAsBytes(),
+      discard: () => deletePickedCopy(path ?? ''),
+    );
+  }
+
+  static Future<BackupFilePick?> _pickElsewhere() async {
     final XFile? file = await openFile(
       acceptedTypeGroups: const <XTypeGroup>[_zip],
     );

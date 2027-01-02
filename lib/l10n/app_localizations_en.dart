@@ -225,6 +225,47 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsBackupPartialTitle => 'Share an incomplete backup?';
+
+  @override
+  String get settingsBackupPartialShare => 'Share anyway';
+
+  @override
+  String settingsBackupMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos are missing from this backup.',
+      one: 'One photo is missing from this backup.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsBackupMissingPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'You won’t be able to continue $count paintings from this backup: their editable pages are missing.',
+      one: 'You won’t be able to continue one painting from this backup: its editable page is missing.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsRestoreLosesPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'If you import it, you can no longer continue $count paintings that are still editable on this device.',
+      one: 'If you import it, you can no longer continue one painting that is still editable on this device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get settingsBackupFileRestored => 'Backup restored, photos included';
 
   @override
@@ -8803,6 +8844,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Full: Match, Palette and Ideas can suggest it.';
 
   @override
+  String get inkLevelFullBlenderNote =>
+      'Full: a tool to soften joins. It is not suggested as a colour.';
+
+  @override
   String get inkLevelRunningOutNote =>
       'Running out: still used everywhere. It shows in the Running out group of your wishlist.';
 
@@ -9094,6 +9139,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageTryToolPaint => 'Paint';
 
   @override
+  String get pageTryCanvasZonesHint =>
+      'Swipe up or down to change zone. Double tap to paint or erase it.';
+
+  @override
+  String pageTryZoneValue(int zone, int zones, String place, String colour) {
+    return 'Zone $zone of $zones, $place, $colour';
+  }
+
+  @override
+  String pageTryZonePlace(String place) {
+    String _temp0 = intl.Intl.selectLogic(place, {
+      'topLeft': 'top left',
+      'topCentre': 'top centre',
+      'topRight': 'top right',
+      'middleLeft': 'centre left',
+      'middleCentre': 'in the centre',
+      'middleRight': 'centre right',
+      'bottomLeft': 'bottom left',
+      'bottomCentre': 'bottom centre',
+      'bottomRight': 'bottom right',
+      'other': 'in the centre',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get pageTryZoneUnpainted => 'unpainted';
+
+  @override
+  String get pageTryZonesForwardTen => 'Forward 10 zones';
+
+  @override
+  String get pageTryZonesBackTen => 'Back 10 zones';
+
+  @override
   String get pageTryToolErase => 'Erase';
 
   @override
@@ -9113,6 +9193,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTryNewConfirm => 'Start another';
+
+  @override
+  String get pageTryDraftSaveFailed =>
+      'Your latest changes aren’t saved. Check your free space.';
+
+  @override
+  String get pageTryLeaveTitle => 'Leave without saving?';
+
+  @override
+  String get pageTryLeaveBody =>
+      'Your latest changes could not be saved. If the app closes, they will be lost.';
+
+  @override
+  String get pageTryLeaveConfirm => 'Leave anyway';
 
   @override
   String get pageTryViewTitle => 'How it looks';

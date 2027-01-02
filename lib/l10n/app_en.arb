@@ -72,6 +72,32 @@
       }
     }
   },
+  "settingsBackupPartialTitle": "Share an incomplete backup?",
+  "settingsBackupPartialShare": "Share anyway",
+  "settingsBackupMissingPhotos": "{count, plural, one{One photo is missing from this backup.} other{{count} photos are missing from this backup.}}",
+  "@settingsBackupMissingPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsBackupMissingPages": "{count, plural, one{You won’t be able to continue one painting from this backup: its editable page is missing.} other{You won’t be able to continue {count} paintings from this backup: their editable pages are missing.}}",
+  "@settingsBackupMissingPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsRestoreLosesPages": "{count, plural, one{If you import it, you can no longer continue one painting that is still editable on this device.} other{If you import it, you can no longer continue {count} paintings that are still editable on this device.}}",
+  "@settingsRestoreLosesPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsBackupFileRestored": "Backup restored, photos included",
   "settingsBackupFileSaveFailed": "The backup file could not be created.",
   "settingsBackupFileReadFailed": "The file could not be read.",
@@ -3742,6 +3768,7 @@
   },
   "swatchesOtherBrandsYours": "Your brands",
   "inkLevelFullNote": "Full: Match, Palette and Ideas can suggest it.",
+  "inkLevelFullBlenderNote": "Full: a tool to soften joins. It is not suggested as a colour.",
   "inkLevelRunningOutNote": "Running out: still used everywhere. It shows in the Running out group of your wishlist.",
   "swatchesDetailPaneEmpty": "Tap a marker to see its details here.",
   "@swatchesDetailPaneEmpty": {
@@ -3914,6 +3941,14 @@
   },
   "pageTryToolsLabel": "What a tap does",
   "pageTryToolPaint": "Paint",
+  "pageTryCanvasZonesHint": "Swipe up or down to change zone. Double tap to paint or erase it.",
+  "pageTryZoneValue": "Zone {zone} of {zones}, {place}, {colour}",
+  "@pageTryZoneValue": {"placeholders": {"zone": {"type": "int"}, "zones": {"type": "int"}, "place": {"type": "String"}, "colour": {"type": "String"}}},
+  "pageTryZonePlace": "{place, select, topLeft{top left} topCentre{top centre} topRight{top right} middleLeft{centre left} middleCentre{in the centre} middleRight{centre right} bottomLeft{bottom left} bottomCentre{bottom centre} bottomRight{bottom right} other{in the centre}}",
+  "@pageTryZonePlace": {"description": "Screen reader: where a zone is on the page, on a 3 by 3 grid.", "placeholders": {"place": {"type": "String"}}},
+  "pageTryZoneUnpainted": "unpainted",
+  "pageTryZonesForwardTen": "Forward 10 zones",
+  "pageTryZonesBackTen": "Back 10 zones",
   "pageTryToolErase": "Erase",
   "pageTryUndo": "Undo",
   "pageTryRedo": "Redo",
@@ -3921,6 +3956,10 @@
   "pageTryNewTitle": "Start another page?",
   "pageTryNewBody": "What you painted on this page will be lost.",
   "pageTryNewConfirm": "Start another",
+  "pageTryDraftSaveFailed": "Your latest changes aren’t saved. Check your free space.",
+  "pageTryLeaveTitle": "Leave without saving?",
+  "pageTryLeaveBody": "Your latest changes could not be saved. If the app closes, they will be lost.",
+  "pageTryLeaveConfirm": "Leave anyway",
   "pageTryViewTitle": "How it looks",
   "pageTryViewValues": "View in greys",
   "pageTryViewVision": "Simulate colour blindness",

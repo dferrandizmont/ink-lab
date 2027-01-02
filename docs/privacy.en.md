@@ -4,14 +4,23 @@ Not legal advice. Summarises what the app does with data, checked against the co
 
 # Privacy and compliance
 
-Summarises what the app does with data, checked against the code on 7 Nov 2026 and, for "Try on a page", on 1 Dec
-2026. The user-facing policy is
+Summarises what the app does with data, checked against the code on 7 Nov 2026 and, for "Try on a page", on 1 Dec 2026
+and, for the user's own markers and sets, on 1 Jan 2027. The user-facing policy is
 [`docs/legal/politica-privacidad.md`](legal/politica-privacidad.md) (English:
-[`politica-privacidad.en.md`](legal/politica-privacidad.en.md)) and must say the same as this document.
-Spanish version (authoritative): [`privacy.md`](privacy.md).
+[`politica-privacidad.en.md`](legal/politica-privacidad.en.md)) and must say the same as this document. Spanish version
+(authoritative): [`privacy.md`](privacy.md).
 
 ## Data flow
-- **Custom markers:** chart and swatch photos are processed on the phone and not stored; colours and sets are kept on the device and in backups. Sets are shared only when the user chooses, as text, JSON or QR cards. Custom markers and colours are never sent to online AI.
+- **The user's own markers and sets ("My sets"):** "Get colours" (`lib/ui/pages/custom/custom_get_colours_sheet.dart`)
+  takes the colours from a photo of the chart the user printed ("Read chart"), of the maker's chart or the user's
+  swatches ("From a photo of a chart"), or of a single swatch ("One by one"). The photos, taken with the camera or
+  picked, are processed on the phone and not stored; the sets, codes, names and colours are, on the device and in the
+  app's two backups. A set only leaves the phone if the user shares it: as text, a JSON file or QR cards (set name and
+  codes, names and colours), or as a chart to print ("Print chart", `shareReadableChart`: PNG images with the set name
+  and the codes and names, without colours). It goes to the system share sheet or, with "Copy" on the text
+  (`share_text_page.dart`), to the clipboard. "Import a set" reads a text, a file or QR cards picked or photographed
+  (`set_import_page.dart`), without network and without storing the images. The user's own markers and colours are never
+  sent to online AI.
 - **By default the app talks to no server.** No accounts, own server, own analytics or telemetry, ads, purchases or
   crash reports. With AI off there is no network traffic (measured on an emulator) and the app does not call ML Kit. The catalogues of the 15 marker brands (Ohuhu, DecoTime, Copic,
   Finecolour, Touch Twin, Promarker, Promarker Brush, Prismacolor Premier, Spectrum Noir, Arrtx, ZIG Kurecolor, Graph'it,
@@ -122,19 +131,20 @@ Spanish version (authoritative): [`privacy.md`](privacy.md).
 ## What is stored on the phone
 In `shared_preferences` (the app's private storage): active brand, packs and owned markers, favourites
 (`favorite_marker_ids`), wishlist (`wishlist_marker_ids`, brand-scoped marker ids), markers marked as dried out
-(`dried_marker_ids`), the ink level: markers that are running out (`running_out_marker_ids`), refill notes of up to 80 characters
-(`marker_refill_notes`), the file names of the photos of the real paper swatches (`marker_swatch_photos`; the photos
-themselves are files in the app's private folder, next to the diary's), own colours per marker (`own_marker_colors`, `brandId:CODE` → hex: only the derived hex, never the
-photo), saved palettes (`saved_palettes:<brandId>`), the history of the latest Match picks (`color_match_history`:
-sampled colour, matched marker and distance; never the photo), the artwork diary (`artwork_diary`, only on installs from
-before 1.0.0: at launch it moves to its own file, see below), the favourite and recently viewed ideas
-(`idea_favorites`, `idea_recent`: idea ids only, `lib/data/idea_favorites_repository.dart`), the onboarding draft
-(`onboarding_draft`: the brand and packs chosen so far, deleted by Start or Skip), the store review counters
-(`review_state`), appearance preferences, the
-date of the last backup file (`last_backup_at`, epoch milliseconds; shown in Settings and used to suggest a new backup
-after 30 days; never part of a backup) and the AI settings **without the key** (`ai_settings`). No device or user
-identifiers. The OpenRouter key, if the user saves it, is kept apart: Android Keystore (`flutter_secure_storage`) or iOS
-Keychain "this device only" (`lib/data/secure_secret_store.dart`).
+(`dried_marker_ids`), the ink level: markers that are running out (`running_out_marker_ids`), refill notes of up to 80
+characters (`marker_refill_notes`), the file names of the photos of the real paper swatches (`marker_swatch_photos`; the
+photos themselves are files in the app's private folder, next to the diary's), own colours per marker
+(`own_marker_colors`, `brandId:CODE` → hex: only the derived hex, never the photo), saved palettes
+(`saved_palettes:<brandId>`), the history of the latest Match picks (`color_match_history`: sampled colour, matched
+marker and distance; never the photo), the artwork diary (`artwork_diary`, only on installs from before 1.0.0: at launch
+it moves to its own file, see below), the favourite and recently viewed ideas (`idea_favorites`, `idea_recent`: idea ids
+only, `lib/data/idea_favorites_repository.dart`), the onboarding draft (`onboarding_draft`: the brand and packs chosen
+so far, deleted by Start or Skip), the store review counters (`review_state`), appearance preferences, the date of the
+last backup file (`last_backup_at`, epoch milliseconds; shown in Settings and used to suggest a new backup after 30
+days; never part of a backup), the latest charts printed for the user's own sets (`custom_chart_prints`, see below) and
+the AI settings **without the key** (`ai_settings`). No device or user identifiers. The OpenRouter key, if the user
+saves it, is kept apart: Android Keystore (`flutter_secure_storage`) or iOS Keychain "this device only"
+(`lib/data/secure_secret_store.dart`).
 
 The Android home-screen widget ("Idea of the day") reads its own private preferences file, `HomeWidgetPreferences`
 (key `ideas`), which the app writes: the ideas catalogue in the app language (title, summary, category, minutes) and
@@ -148,6 +158,13 @@ of its own, `artwork_diary.json`, in `getApplicationDocumentsDirectory()`, repla
 previous one (`lib/data/artwork_diary_storage.dart`). The user's own blending recipes (Tools → My recipes: name,
 markers, notes and an optional photo) are kept in `blend_recipes.json`, in the same folder and with the same guarantees
 (`lib/data/blend_recipe_repository.dart`).
+
+The user's own sets and markers (set name, codes, names, hex colours and where each colour came from) are kept in
+`custom_markers.json`, in the same folder (`lib/data/custom_marker_repository.dart`). The printed charts are remembered
+separately, under the `custom_chart_prints` key of `shared_preferences` (`lib/data/chart_print_repository.dart`): for
+each one, a random identifier, the set, the date and which marker (code and internal identifier) was in each box of each
+page, so that its photo can be read. At most 3 per set and 10 in all are kept. That record goes in neither of the app's
+two backups; on iOS, like the rest of `UserDefaults`, it may enter the iPhone or iCloud backup.
 
 The diary's photos are not in `shared_preferences`: they are files in `getApplicationDocumentsDirectory()/artworks/` (the
 `artworks/` folder of the app's documents directory), at most 4 per entry, copied reduced to 2048 pixels per side when
@@ -169,7 +186,8 @@ the ZIP.
   greyscale lines (the cleaned ink, one channel), the zone labels, `zone → colour` and the marker of each zone, the undo
   and redo history, the "Keep my colours" or "Start from scratch" decision with the zones detected as coloured and
   their measured colour (Lab and coloured fraction), and, if the page comes from the Diary, the entry id and the name of
-  its painted image. It is only written in the painting stage: 3 seconds after the last change and when the app goes
+  its painted image. It is only written in the painting stage: 1.5 seconds after the last change,
+  at most 8 seconds after the first one while the user keeps painting, and when the app goes
   to the background or the page is left. It is deleted when the page is discarded ("Discard" in "You have an unfinished
   page"), when another one is started and when it is saved in the Diary. It is outside the Diary and both app backups.
   Android: `file` domain, excluded from backup and transfer. iOS: before every write the app flags the
@@ -194,25 +212,25 @@ the ZIP.
 | Where | What happens |
 |---|---|
 | Android system backup | **Disabled:** `allowBackup="false"` plus explicit rules excluding the preferences (`sharedpref`), the database (`database`), the app's files (`file`) and `root/app_flutter/`, which is `getApplicationDocumentsDirectory()` (the diary photos), both for the cloud backup and for the phone-to-phone transfer (`android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`). Neither the settings, nor the key, nor the photos, nor the error log (`files/error_log/`), nor the "Try on a page" draft and pages (`files/page_try/`, `app_flutter/artworks/.pages/`) leave that way. |
-| iOS system backup | **A single exclusion:** the "Try on a page" draft folder (`Application Support/page_try`, `isExcludedFromBackup`) does not enter the backup. The key is in the Keychain "this device only" and does not move to another iPhone; the preferences, the diary, the blending recipes, every stored photo (including the painted and editable pages saved in the Diary) and the error log do enter the iPhone or iCloud backup that the user manages with their Apple ID. |
-| The app's own `Export` backup (clipboard) | See "Backup". It never includes the key, the photos or the editable pages: only the internal file name of each photo (including the painted image, `paintedPhoto`). It never includes the draft. |
-| The app's backup file (ZIP) | See "Backup". It carries the same document plus the diary (with the painted pages), swatch and recipe photos, and the Diary's editable pages (`pages/`); never the key or the draft. It only leaves the phone through the system share sheet, to wherever the user sends it. |
+| iOS system backup | **A single exclusion:** the "Try on a page" draft folder (`Application Support/page_try`, `isExcludedFromBackup`) does not enter the backup. The key is in the Keychain "this device only" and does not move to another iPhone; the preferences (with `custom_chart_prints`), the diary, the blending recipes, the user's own sets and markers (`custom_markers.json`), every stored photo (including the painted and editable pages saved in the Diary) and the error log do enter the iPhone or iCloud backup that the user manages with their Apple ID. |
+| The app's own `Export` backup (clipboard) | See "Backup". It never includes the key, the photos or the editable pages: only the internal file name of each photo (including the painted image, `paintedPhoto`). It never includes the draft or the record of printed charts (`custom_chart_prints`). |
+| The app's backup file (ZIP) | See "Backup". It carries the same document plus the diary (with the painted pages), swatch and recipe photos, and the Diary's editable pages (`pages/`); never the key, the draft or the record of printed charts. It only leaves the phone through the system share sheet, to wherever the user sends it. |
 
 ## Permissions
 They are requested when the user taps the feature, never at launch.
 
 | Permission | What for | Where |
 |---|---|---|
-| Camera and photos (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` on iOS; system picker on Android) | Matching the colour of a photo to a marker, finding a photo's main colours for a palette ("Scene from a photo"), reading a marker's own colour from a photo of a painted swatch ("My colour"; only the hex is stored) and adding photos to a "Diary" entry (Ideas → Diary), to a marker's real swatch ("Real swatch", in the detail) or to a blending recipe (Tools), and photographing a colouring page in "Try on a page". The photo is decoded and analysed **on the phone** and is never sent to any AI provider. In "Match", "Scene from a photo", "My colour" and "Try on a page" it is not stored; in the "Diary", "Real swatch" and the recipes a reduced copy is stored in the app's private folder (see "What is stored on the phone"). | `ios/Runner/Info.plist`, `lib/ui/pages/match/`, `lib/ui/pages/palette/palette_photo_scene.dart`, `lib/ui/pages/swatches/`, `lib/ui/pages/diary/`, `lib/ui/pages/tools/blend_recipe_page.dart`, `lib/ui/pages/page_try/` |
+| Camera and photos (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` on iOS; system picker on Android) | Matching the colour of a photo to a marker, finding a photo's main colours for a palette ("Scene from a photo"), reading a marker's own colour from a photo of a painted swatch ("My colour"; only the hex is stored) and adding photos to a "Diary" entry (Ideas → Diary), to a marker's real swatch ("Real swatch", in the detail) or to a blending recipe (Tools), photographing a colouring page in "Try on a page", reading the colours of a chart or a swatch in "My sets" ("Get colours") and reading QR cards in "Import a set". The photo is decoded and analysed **on the phone** and is never sent to any AI provider. In "Match", "Scene from a photo", "My colour", "Try on a page", "Get colours" and "Import a set" it is not stored; in the "Diary", "Real swatch" and the recipes a reduced copy is stored in the app's private folder (see "What is stored on the phone"). | `ios/Runner/Info.plist`, `lib/ui/pages/match/`, `lib/ui/pages/palette/palette_photo_scene.dart`, `lib/ui/pages/swatches/`, `lib/ui/pages/diary/`, `lib/ui/pages/tools/blend_recipe_page.dart`, `lib/ui/pages/page_try/`, `lib/ui/pages/custom/` |
 | Network (`INTERNET`, and `ACCESS_NETWORK_STATE` via ML Kit, Android) | Only with AI turned on: the optional AI with OpenRouter and ML Kit's diagnostics to Google when the on-device AI is used. With AI off the app opens no socket. | `AndroidManifest.xml`, merged manifest |
 
 No location, contacts, calendar, microphone, general storage, notifications or advertising identifier. Easel mode, the
-shortcuts, the store review and "Try on a page" add no permission: the latter uses the camera and library that Match
-and the Diary already used (no new permission in `AndroidManifest.xml` or
-`Info.plist`; `package:image` asks for nothing). Since 1 Dec 2026 the `NSCameraUsageDescription` and
-`NSPhotoLibraryUsageDescription` texts (`Info.plist` and `ios/Runner/*.lproj/InfoPlist.strings`) mention colouring pages. Sharing a
-palette, a swatch chart, a diary entry or a painted page as an image, the backup file or the error log, needs no permission: the image,
-the ZIP or the log is only handed to the app the user picks in the system share sheet (`share_plus`, `lib/ui/share/`,
+shortcuts, the store review and "Try on a page" add no permission: the latter uses the camera and library that Match and
+the Diary already used (no new permission in `AndroidManifest.xml` or `Info.plist`; `package:image` asks for nothing).
+Since 1 Dec 2026 the `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` texts (`Info.plist` and
+`ios/Runner/*.lproj/InfoPlist.strings`) mention colouring pages. Sharing a palette, a set, a swatch chart, a diary entry
+or a painted page as an image, the backup file or the error log, needs no permission: the image, the ZIP or the log is
+only handed to the app the user picks in the system share sheet (`share_plus`, `lib/ui/share/`,
 `lib/ui/pages/settings/backup_file_io.dart`). Neither does picking a backup file: `file_selector` opens the system
 document picker without declaring any permission. `ios/Runner/PrivacyInfo.xcprivacy` declares no tracking and no
 collected data, and two APIs with a reason: `UserDefaults` (`CA92.1`) and file timestamps
@@ -242,14 +260,15 @@ Off by default. Before turning it on, the app shows what would leave the phone.
 ## Backup
 "Export backup" (Settings) produces a **JSON text** (not a file), with a version (`version`) and **unencrypted**, with
 these sections: the app settings (`appSettings`), the saved palettes (`savedPalettes`), the Match history
-(`colorMatchHistory`), the own colours (`ownColors`), the wishlist (`wishlist`), the dried-out markers (`driedMarkers`),
-the markers that are running out (`runningOutMarkers`), the refill notes (`refillNotes`), the names of the swatch photos
-(`swatchPhotos`), the diary entries (`artworkDiary`), the blending recipes (`blendRecipes`, with the name of their photo), the non-secret AI settings (`aiSettings`) and the favourite and recently viewed
-ideas (`ideaFavorites`, `recentIdeas`) (`lib/data/backup_service.dart`). It hands it over **by copying it to the
-clipboard**; "Import backup" receives it by pasting. Where that text ends up is the user's decision. The system clipboard may be visible to the keyboard or to other
-apps depending on the operating system, so do not leave the backup pasted around. The API key is never part of the
-backup, and neither are the photos (diary, swatch or recipe photos): the entries travel with the **internal file name** of each
-photo, never with the photo.
+(`colorMatchHistory`), the own colours (`ownColors`), the user's own sets and markers (`customMarkers`), the wishlist
+(`wishlist`), the dried-out markers (`driedMarkers`), the markers that are running out (`runningOutMarkers`), the refill
+notes (`refillNotes`), the names of the swatch photos (`swatchPhotos`), the diary entries (`artworkDiary`), the blending
+recipes (`blendRecipes`, with the name of their photo), the non-secret AI settings (`aiSettings`) and the favourite and
+recently viewed ideas (`ideaFavorites`, `recentIdeas`) (`lib/data/backup_service.dart`). It hands it over **by copying
+it to the clipboard**; "Import backup" receives it by pasting. Where that text ends up is the user's decision. The
+system clipboard may be visible to the keyboard or to other apps depending on the operating system, so do not leave the
+backup pasted around. The API key is never part of the backup, and neither are the photos (diary, swatch or recipe
+photos): the entries travel with the **internal file name** of each photo, never with the photo.
 
 Importing **replaces** the data the document carries; the sections that are not in it are left as they are. Since the
 diary travels complete, the entries that are not in the backup are **deleted along with their photos**, and the app warns
@@ -265,11 +284,11 @@ is still version 1). The temporary draft never goes in. `SystemBackupFileIo`
 folder (`getTemporaryDirectory()`, cache the system may clear), first deletes the earlier `ink-lab-backup-*.zip` files
 there and opens the system share sheet (`share_plus`): the file only goes where the user sends it (Files, Drive, another
 app...); it is not deleted when the sheet closes, because the chosen app may still be reading it, and the next save
-deletes it. "Restore from file" opens the system document picker (`file_selector`, filtered to ZIP; no permission
-declared). On Android the picker copies the chosen file into a folder of its own inside the app's cache; the app deletes
+deletes it. "Restore from file" opens the system document picker (`file_selector`; on Android, `BackupPickerChannel.kt`;
+filtered to ZIP; no permission declared). On Android the app copies the chosen file into a folder of its own inside the app's cache; the app deletes
 that copy (never the user's original) when it is done, whether or not the restore succeeded. The file is checked whole
-before anything is written (at most 100 MB, 32 MB per entry, 2000 entries, sanitised photo names, every photo decoded as
-an image, every editable page checked against its CRC and decoded); a refused file leaves the data and the photos as they were. After confirmation, the import replaces the data
+before anything is written (at most 100 MB, 32 MB per entry, 2000 entries, sanitised photo names, every entry checked
+against its CRC, every photo decoded as an image and every editable page decoded); a refused file leaves the data and the photos as they were. After confirmation, the import replaces the data
 like the clipboard one does and, in addition, writes the photos from the file and **deletes the diary, swatch and recipe photos
 that are not in it**; if a photo cannot be written, it is undone and the data stays as it was. The import never turns the AI on or
 touches the key.

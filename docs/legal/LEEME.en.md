@@ -20,12 +20,12 @@ and the policy also in `*.de.md`, `*.fr.md`, `*.pt.md` and `*.it.md`.
 
 | Policy | Language | Address | Last updated |
 |---|---|---|---|
-| `politica-privacidad.md` | Spanish (original) | Informal | 2026-12-04 |
-| `politica-privacidad.en.md` | English | — | 2026-12-04 |
-| `politica-privacidad.de.md` | German | Formal (Sie) | 2026-12-04 |
-| `politica-privacidad.fr.md` | French | Formal (vous) | 2026-12-04 |
-| `politica-privacidad.pt.md` | Portuguese | Formal (você) | 2026-12-04 |
-| `politica-privacidad.it.md` | Italian | Informal | 2026-12-04 |
+| `politica-privacidad.md` | Spanish (original) | Informal | 2027-01-01 |
+| `politica-privacidad.en.md` | English | — | 2027-01-01 |
+| `politica-privacidad.de.md` | German | Formal (Sie) | 2027-01-01 |
+| `politica-privacidad.fr.md` | French | Formal (vous) | 2027-01-01 |
+| `politica-privacidad.pt.md` | Portuguese | Formal (você) | 2027-01-01 |
+| `politica-privacidad.it.md` | Italian | Informal | 2027-01-01 |
 
 ## How they are kept in sync with the website
 The policy is published on the app's website, **generated from this markdown**, never hand-edited HTML:
@@ -201,3 +201,14 @@ retried at once (code change by Codex), so what saving again replaces is deleted
 so with a short caveat in the "Save in Diary" bullet (a file may stay in the private folder; it is not visible and not
 in the backup file; on iPhone it may enter the device or iCloud backup) and section 6 points to it; `docs/privacy.en.md`
 details the normal path and the four cases.
+
+### Your own markers and sets (2027-01-01)
+Drafted by Opus against the code (`lib/ui/pages/custom/`, `lib/data/chart_print_repository.dart`,
+`lib/data/custom_marker_repository.dart`, `lib/ui/share/readable_chart_renderer.dart`).
+
+**What changed in the policy (six languages):** a new "Your own markers and sets" section (what is stored; "Get
+colours" from a photo, which is not stored; the record of the latest 10 printed charts, outside the app's two backups;
+sharing as text, JSON, QR cards or a chart to print, and "Copy" to the clipboard; "Import a set"); the user's own sets
+and markers in "Data that stays on your phone", in the iPhone backup, in "Backup" and in the table of section 3; the
+photos of "My sets" and "Import a set" in "Camera and gallery", in "Permissions" and in that table. On iPhone the
+record of charts is in the preferences and may enter the device or iCloud backup: the policy says so. Date: 2027-01-01.

@@ -37,6 +37,7 @@ android/app/build.gradle.kts
 android/app/proguard-rules.pro
 android/app/src/debug/AndroidManifest.xml
 android/app/src/main/AndroidManifest.xml
+android/app/src/main/kotlin/dev/inklab/ink_lab/BackupPickerChannel.kt
 android/app/src/main/kotlin/dev/inklab/ink_lab/GeminiNanoClient.kt
 android/app/src/main/kotlin/dev/inklab/ink_lab/MainActivity.kt
 android/app/src/main/kotlin/dev/inklab/ink_lab/OnDeviceAiChannel.kt
@@ -355,6 +356,7 @@ lib/data/key_value_store.dart
 lib/data/own_color_repository.dart
 lib/data/preferences_file_recovery.dart
 lib/data/replay_stream.dart
+lib/data/recovery_protection.dart
 lib/data/restore_state.dart
 lib/data/saved_palette_repository.dart
 lib/data/secret_store.dart
@@ -563,6 +565,7 @@ test/data/key_value_store_test.dart
 test/data/language_and_provider_migration_test.dart
 test/data/own_color_repository_test.dart
 test/data/preferences_file_recovery_test.dart
+test/data/recovery_protection_test.dart
 test/data/preferences_read_ahead_test.dart
 test/data/replay_stream_test.dart
 test/data/saved_palette_repository_test.dart
@@ -627,6 +630,7 @@ test/ui/palette/palette_vision_test.dart
 test/ui/own_colors_pages_test.dart
 test/ui/round3_regressions_test.dart
 test/ui/settings/ai_section_test.dart
+test/ui/settings/backup_file_io_test.dart
 test/ui/settings/backup_file_test.dart
 test/ui/settings/language_picker_test.dart
 test/ui/settings/settings_page_test.dart
@@ -1048,6 +1052,7 @@ test/ui/page_try/page_try_crop_test.dart
 test/ui/page_try/page_try_crop_view_test.dart
 test/ui/page_try/page_try_custom_brand_test.dart
 test/ui/page_try/page_try_cut_off_test.dart
+test/ui/page_try/page_try_draft_failure_test.dart
 test/ui/page_try/page_try_entries_test.dart
 test/ui/page_try/page_try_entry_card_test.dart
 test/ui/page_try/page_try_entry_dismiss_test.dart

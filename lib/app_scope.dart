@@ -37,6 +37,7 @@ class AppScope extends InheritedWidget {
     this.wishlistSync,
     this.restoreState,
     this.interruptedRestore = false,
+    this.recoveryProtection,
     this.dataRecovery,
     super.key,
   });
@@ -99,7 +100,13 @@ class AppScope extends InheritedWidget {
   /// ([WishlistOwnershipSync.runSuppressed]).
   final WishlistOwnershipSync? wishlistSync;
   final RestoreState? restoreState;
+
+  /// Whether the app opened after a restore that never finished.
   final bool interruptedRestore;
+
+  /// What is on hold until the data is certain, or `null` where nothing is
+  /// (most tests).
+  final RecoveryProtection? recoveryProtection;
   final UserDataRecovery? dataRecovery;
 
   /// Builds a scope over in-memory stores (tests and previews).
@@ -130,6 +137,7 @@ class AppScope extends InheritedWidget {
     String reviewAppVersion = '1.0.0',
     CustomMarkerSource? customMarkers,
     UserDataRecovery? dataRecovery,
+    RestoreState? restoreState,
     bool interruptedRestore = false,
   }) {
     final store = InMemoryKeyValueStore();
@@ -168,9 +176,29 @@ class AppScope extends InheritedWidget {
       settings: settings,
       wishlist: wishlist,
       markers: markers,
-    )..start();
+    );
     final CustomMarkerRepository? customRepository =
         customMarkers is CustomMarkerRepository ? customMarkers : null;
+    final CustomMarkerService? customService = customRepository == null
+        ? null
+        : CustomMarkerService(
+            repository: customRepository,
+            settings: settings,
+            wishlist: wishlist,
+            dried: dried,
+            extras: markerExtras,
+            savedPalettes: savedPalettes,
+            artworkDiary: diary,
+            blendRecipes: recipes,
+            matchHistory: matchHistory,
+            wishlistSync: wishlistSync,
+            store: store,
+          );
+    final bool held = RecoveryProtection.holds(
+      interruptedRestore: interruptedRestore,
+      recovery: dataRecovery,
+    );
+    if (!held) wishlistSync.start();
     return AppScope(
       key: key,
       errorLog: errorLog,
@@ -201,25 +229,23 @@ class AppScope extends InheritedWidget {
       secrets: resolvedSecrets,
       markers: markers,
       customMarkerRepository: customRepository,
-      customMarkerService: customRepository == null
-          ? null
-          : CustomMarkerService(
-              repository: customRepository,
-              settings: settings,
-              wishlist: wishlist,
-              dried: dried,
-              extras: markerExtras,
-              savedPalettes: savedPalettes,
-              artworkDiary: diary,
-              blendRecipes: recipes,
-              matchHistory: matchHistory,
-              wishlistSync: wishlistSync,
-              store: store,
-            ),
+      customMarkerService: customService,
       chartPrints: StoredChartPrintRepository(store),
       wishlistSync: wishlistSync,
       dataRecovery: dataRecovery,
+      restoreState: restoreState,
       interruptedRestore: interruptedRestore,
+      recoveryProtection: !held
+          ? null
+          : RecoveryProtection(
+              references: ArtworkPhotoReferences.of(diary.photoStore),
+              restoreState: restoreState,
+              recovery: dataRecovery,
+              interruptedRestore: interruptedRestore,
+              recoverCustomMarkers: customService?.recover,
+              startWishlistSync: wishlistSync.start,
+              retryPendingDeletes: diary.retryPendingDeletes,
+            ),
       aiService:
           aiService ??
           ai.AiService(
@@ -264,6 +290,7 @@ class AppScope extends InheritedWidget {
     wishlistSync: wishlistSync,
     restoreState: restoreState,
     interruptedRestore: interruptedRestore,
+    recoveryProtection: recoveryProtection,
     dataRecovery: dataRecovery,
     child: child,
   );

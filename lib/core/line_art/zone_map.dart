@@ -10,6 +10,13 @@ const _minBackgroundArea = 64;
 /// Inclusive pixel coordinates of a zone's paintable bounding box.
 typedef ZoneBounds = ({int minX, int minY, int maxX, int maxY});
 
+/// A zone for someone who does not see the page: a pixel of its paper, to
+/// point at it with, and its bounding box.
+typedef PageZone = ({int zone, int x, int y, ZoneBounds bounds});
+
+/// Bands of the page in which zones are read from left to right.
+const _readingBands = 12;
+
 /// The fixed paper regions of an image after closing gaps in the ink.
 final class ZoneMap {
   ZoneMap._(
@@ -69,6 +76,47 @@ final class ZoneMap {
       maxX: _bounds[i + 2],
       maxY: _bounds[i + 3],
     );
+  }
+
+  /// Every zone a tap can paint, specks included, from the top of the page to
+  /// the bottom and from left to right. Each is placed by its pixel of paper
+  /// closest to the middle of its bounding box.
+  List<PageZone> readingOrder() {
+    final points = Int32List(zoneCount + 1);
+    final distances = Int32List(zoneCount + 1)
+      ..fillRange(0, zoneCount + 1, 0x7fffffff);
+    for (var y = 0, i = 0; y < height; y++) {
+      for (var x = 0; x < width; x++, i++) {
+        final label = labels[i];
+        if (label == 0) continue;
+        final box = (label - 1) * 4;
+        // Twice the distance, to stay in whole numbers.
+        final dx = 2 * x - _bounds[box] - _bounds[box + 2];
+        final dy = 2 * y - _bounds[box + 1] - _bounds[box + 3];
+        final distance = dx * dx + dy * dy;
+        if (distance < distances[label]) {
+          distances[label] = distance;
+          points[label] = i;
+        }
+      }
+    }
+    final zones = <PageZone>[
+      for (var label = 1; label <= zoneCount; label++)
+        (
+          zone: label,
+          x: points[label] % width,
+          y: points[label] ~/ width,
+          bounds: boundsForZone(label)!,
+        ),
+    ];
+    int band(PageZone zone) => zone.y * _readingBands ~/ height;
+    zones.sort((a, b) {
+      var order = band(a).compareTo(band(b));
+      if (order == 0) order = a.x.compareTo(b.x);
+      if (order == 0) order = a.y.compareTo(b.y);
+      return order != 0 ? order : a.zone.compareTo(b.zone);
+    });
+    return List<PageZone>.unmodifiable(zones);
   }
 
   /// Looks up paper at ([x], [y]). On ink, searches up to [radius] pixels

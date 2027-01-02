@@ -20,12 +20,12 @@ política además en `*.de.md`, `*.fr.md`, `*.pt.md` y `*.it.md`.
 
 | Política | Idioma | Trato | Última actualización |
 |---|---|---|---|
-| `politica-privacidad.md` | Español (original) | Tuteo | 2026-12-04 |
-| `politica-privacidad.en.md` | Inglés | — | 2026-12-04 |
-| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2026-12-04 |
-| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2026-12-04 |
-| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2026-12-04 |
-| `politica-privacidad.it.md` | Italiano | Tuteo | 2026-12-04 |
+| `politica-privacidad.md` | Español (original) | Tuteo | 2027-01-01 |
+| `politica-privacidad.en.md` | Inglés | — | 2027-01-01 |
+| `politica-privacidad.de.md` | Alemán | Formal (Sie) | 2027-01-01 |
+| `politica-privacidad.fr.md` | Francés | Formal (vous) | 2027-01-01 |
+| `politica-privacidad.pt.md` | Portugués | Formal (você) | 2027-01-01 |
+| `politica-privacidad.it.md` | Italiano | Tuteo | 2027-01-01 |
 
 ## Cómo se mantienen en sincronía con la web
 La política se publica en la web de la app, **generada desde este markdown** y nunca editada a mano en HTML:
@@ -202,3 +202,15 @@ que la app se cierre justo en medio. La política lo dice con un matiz corto en 
 quedar algún fichero en la carpeta privada; no se ve ni entra en la copia en archivo; en iPhone sí puede entrar en la
 copia del dispositivo o de iCloud) y el apartado 6 remite a él; `docs/privacy.md` detalla el camino normal y los cuatro
 casos.
+
+### Rotuladores y sets propios (2027-01-01)
+Redactado por Opus contra el código (`lib/ui/pages/custom/`, `lib/data/chart_print_repository.dart`,
+`lib/data/custom_marker_repository.dart`, `lib/ui/share/readable_chart_renderer.dart`).
+
+**Qué cambió en la política (seis idiomas):** apartado nuevo «Tus propios rotuladores y sets» (qué se guarda; «Leer
+colores» desde una foto, que no se guarda; el registro de las últimas 10 cartas impresas, fuera de las dos copias de la
+app; compartir como texto, JSON, tarjetas QR o carta para imprimir, y «Copiar» al portapapeles; «Importar un set»); los
+sets y rotuladores propios en «Datos que se quedan en tu móvil», en la copia de iPhone, en «Copia de seguridad» y en la
+tabla del apartado 3; las fotos de «Mis sets» y de «Importar un set» en «Cámara y galería», en «Permisos» y en esa
+tabla. En iPhone, el registro de cartas está en las preferencias y puede entrar en la copia del dispositivo o de
+iCloud: la política lo dice. Fecha: 2027-01-01.

@@ -128,6 +128,9 @@ class _DraftPhoto {
   final Uint8List bytes;
 }
 
+/// What the form is doing with its entry: one thing at a time.
+enum _EntryTask { saving, continuing, deleting }
+
 class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   static const double _thumb = 88;
 
@@ -173,17 +176,25 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   late ArtworkEntry? _entry = widget.entry;
   _DraftPhoto? _initialPaintedPhoto;
   PageTryDraft? _editablePage;
-  bool _continuing = false;
+
+  /// The painting the form still shows while the one that replaced it, in
+  /// [_entry], has not been read.
+  String? _replacedPainting;
+  _EntryTask? _task;
   bool _choosingMarkers = false;
 
   AppScope? _scope;
   StreamSubscription<void>? _catalogChanges;
   late bool _photosReady = (widget.entry?.photos ?? const <String>[]).isEmpty;
   bool _picking = false;
-  bool _saving = false;
   bool _photoReadFailed = false;
   bool _sharing = false;
   String? _error;
+
+  /// Whether the form is out of reach, back included, while its entry is
+  /// being saved or deleted.
+  bool get _blocked =>
+      _task == _EntryTask.saving || _task == _EntryTask.deleting;
 
   /// Whether the "More details" block of the form is open: folded while every
   /// field it holds is empty, open as soon as one of them has a value.
@@ -279,9 +290,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
         !_sameList(_markerIds, _baseMarkerIds)) {
       return true;
     }
-    // Stored photos load a moment after the form opens: until then the list
-    // is empty and says nothing.
-    return _photosReady && !_sameList(_photos, _basePhotos);
+    return !_sameList(_photos, _basePhotos);
   }
 
   static bool _sameDay(DateTime a, DateTime b) =>
@@ -306,15 +315,21 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       confirmLabel: l10n.diaryDiscardConfirm,
       cancelLabel: l10n.diaryKeepEditing,
     );
-    if (!discard || !mounted || _saving) return;
+    if (!discard || !mounted || _blocked) return;
     // `pop` does not ask the PopScope again.
     navigator.pop(false);
   }
 
-  /// Reads the stored photos of the entry; a file that is gone shows no photo
-  /// and is dropped when the entry is saved.
+  /// Reads the stored photos the form does not hold yet: all of them when it
+  /// opens, or only the new painting after "Keep painting". A file that is
+  /// gone shows no photo and is dropped when the entry is saved. When one
+  /// cannot be read, saving waits for a retry, so that nothing is dropped.
   Future<void> _loadPhotos(AppScope scope) async {
-    final List<String> names = widget.entry?.photos ?? const <String>[];
+    final ArtworkEntry? entry = _entry;
+    final String? replaced = _replacedPainting;
+    final List<String> names = replaced == null
+        ? entry?.photos ?? const <String>[]
+        : <String>[?entry?.paintedPhoto];
     final List<_DraftPhoto> loaded = <_DraftPhoto>[];
     try {
       for (final String name in names) {
@@ -326,14 +341,23 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       return;
     }
     if (!mounted) return;
+    void put(List<_DraftPhoto> photos) {
+      if (replaced == null) {
+        photos
+          ..clear()
+          ..addAll(loaded);
+        return;
+      }
+      final int index = photos.indexWhere((photo) => photo.name == replaced);
+      if (index >= 0) photos.replaceRange(index, index + 1, loaded);
+    }
+
     setState(() {
-      _photos
-        ..clear()
-        ..addAll(loaded);
-      _basePhotos = List<_DraftPhoto>.of(loaded);
+      put(_photos);
+      put(_basePhotos);
+      _replacedPainting = null;
       _photosReady = true;
     });
-    final ArtworkEntry? entry = _entry;
     if (entry != null &&
         loaded.any((photo) => photo.name == entry.paintedPhoto)) {
       final page = await scope.artworkDiary.editablePage(entry.id);
@@ -345,14 +369,15 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
 
   Future<void> _continuePainting() async {
     final ArtworkEntry? previous = _entry;
-    if (previous == null || _editablePage == null || _continuing || _saving) {
+    if (previous == null || _editablePage == null || _task != null) {
       return;
     }
-    final diary = AppScope.of(context).artworkDiary;
+    final AppScope scope = AppScope.of(context);
+    final diary = scope.artworkDiary;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
-    setState(() => _continuing = true);
+    setState(() => _task = _EntryTask.continuing);
     try {
       await PageTryPage.openDiary(context, previous.id);
       // "Painting saved" was said on the page that is gone; here it would
@@ -364,50 +389,22 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
       if (latest == null || latest.paintedPhoto == previous.paintedPhoto) {
         return;
       }
-      final String? name = latest.paintedPhoto;
-      final Uint8List? bytes = name == null
-          ? null
-          : await diary.photoBytes(name);
-      final PageTryDraft? updated = bytes == null
-          ? null
-          : await diary.editablePage(latest.id);
-      if (!mounted) return;
+      // The painting is already saved in the diary: the page that came back
+      // is the new starting point, not an unsaved change.
+      final List<String> added = <String>[
+        for (final String id in latest.markerIds)
+          if (!previous.markerIds.contains(id)) id,
+      ];
       setState(() {
-        final int index = _photos.indexWhere(
-          (photo) => photo.name == previous.paintedPhoto,
-        );
-        // The painting is already saved in the diary: the page that came back
-        // is the new starting point, not an unsaved change.
-        final List<String> added = <String>[
-          for (final String id in latest.markerIds)
-            if (!previous.markerIds.contains(id)) id,
-        ];
-        final int baseIndex = _basePhotos.indexWhere(
-          (photo) => photo.name == previous.paintedPhoto,
-        );
-        if (index >= 0) {
-          if (bytes == null) {
-            _photos.removeAt(index);
-          } else {
-            _photos[index] = _DraftPhoto(name: name, bytes: bytes);
-          }
-        }
-        if (baseIndex >= 0) {
-          if (bytes == null) {
-            _basePhotos.removeAt(baseIndex);
-          } else {
-            _basePhotos[baseIndex] = index >= 0
-                ? _photos[index]
-                : _DraftPhoto(name: name, bytes: bytes);
-          }
-        }
-        _baseMarkerIds = <String>{..._baseMarkerIds, ...added}.toList();
         _entry = latest;
-        _editablePage = updated;
+        _replacedPainting = previous.paintedPhoto;
+        _photosReady = false;
+        _baseMarkerIds = <String>{..._baseMarkerIds, ...added}.toList();
         _markerIds = <String>{..._markerIds, ...added}.toList();
       });
+      await _loadPhotos(scope);
     } finally {
-      if (mounted) setState(() => _continuing = false);
+      if (mounted) setState(() => _task = null);
     }
   }
 
@@ -416,7 +413,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // ---------------------------------------------------------------------------
 
   Future<void> _pickDate() async {
-    if (_saving) return;
+    if (_blocked) return;
     final DateTime today = DateTime.now();
     final DateTime last = _date.isAfter(today) ? _date : today;
     final DateTime? picked = await showDatePicker(
@@ -430,7 +427,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   Future<void> _chooseMarkers() async {
-    if (_saving || _choosingMarkers) return;
+    if (_blocked || _choosingMarkers) return;
     _choosingMarkers = true;
     final AppScope scope = AppScope.of(context);
     try {
@@ -444,7 +441,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
           scope: state.scope,
         );
         if (!mounted ||
-            _saving ||
+            _blocked ||
             !identical(scope, _scope) ||
             ModalRoute.of(context)?.isCurrent == false) {
           return;
@@ -505,7 +502,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   Future<void> _choosePalette() async {
-    if (_saving) return;
+    if (_blocked) return;
     final AppScope scope = AppScope.of(context);
     final MarkerBrand current = scope.settings.brand;
     // The palettes of the current brand first, then those of every other
@@ -533,7 +530,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     // Stored photos still loading: the list is about to be replaced, and a
     // photo added now would be lost or go unnoticed when leaving.
     if (!_photosReady ||
-        _saving ||
+        _task != null ||
         _picking ||
         _photos.length >= ArtworkEntry.maxPhotos) {
       return;
@@ -570,7 +567,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   }
 
   void _openViewer(int index) {
-    if (_saving) return;
+    if (_blocked) return;
     ArtworkPhotoViewer.open(
       context,
       photos: <Uint8List>[for (final _DraftPhoto p in _photos) p.bytes],
@@ -585,8 +582,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   bool get _canSave =>
       _title.text.trim().isNotEmpty &&
       _photosReady &&
-      !_saving &&
-      !_continuing &&
+      _task == null &&
       !_picking &&
       !_sharing;
 
@@ -594,7 +590,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     if (!_canSave) return;
     final AppScope scope = AppScope.of(context);
     final ModalRoute<dynamic> route = ModalRoute.of(context)!;
-    setState(() => _saving = true);
+    setState(() => _task = _EntryTask.saving);
     FocusScope.of(context).unfocus();
     final ArtworkEntry? previous = _entry;
     final DateTime now = DateTime.now();
@@ -631,12 +627,13 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
               previous?.createdAtEpochMs ?? now.millisecondsSinceEpoch,
         ),
         editablePage: editablePage,
+        basedOn: previous,
       );
     } catch (_) {
       await ArtworkPhotoReferences.of(scope.artworkDiary.photoStore)
           .deleteUnused(added);
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() => _task = null);
         showMessage(context, context.l10n.diarySaveFailed);
       }
       return;
@@ -654,18 +651,32 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
 
   Future<void> _delete() async {
     final ArtworkEntry? entry = widget.entry;
-    if (entry == null || _saving || !_photosReady) return;
+    if (entry == null || _task != null || !_photosReady) return;
     final AppScope scope = AppScope.of(context);
-    final NavigatorState navigator = Navigator.of(context);
+    final ModalRoute<dynamic> route = ModalRoute.of(context)!;
     final bool confirmed = await confirmAction(
       context,
       title: context.l10n.diaryDeleteTitle,
       body: context.l10n.diaryDeleteBody,
       confirmLabel: context.l10n.diaryDeleteConfirm,
     );
-    if (!confirmed || !mounted || _saving) return;
-    await scope.artworkDiary.delete(entry.id);
-    navigator.pop(false);
+    if (!confirmed || !mounted || _task != null) return;
+    setState(() => _task = _EntryTask.deleting);
+    FocusScope.of(context).unfocus();
+    try {
+      await scope.artworkDiary.delete(entry.id);
+    } catch (_) {
+      // With the entry gone only the clean-up of its files failed: the
+      // deletion is done.
+      if (scope.artworkDiary.byId(entry.id) != null) {
+        if (mounted) {
+          setState(() => _task = null);
+          showMessage(context, context.l10n.customOperationFailed);
+        }
+        return;
+      }
+    }
+    if (mounted) route.navigator?.removeRoute(route, false);
   }
 
   // ---------------------------------------------------------------------------
@@ -673,7 +684,10 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
   // ---------------------------------------------------------------------------
 
   bool get _canShare =>
-      _title.text.trim().isNotEmpty && _photosReady && !_saving && !_sharing;
+      _title.text.trim().isNotEmpty &&
+      _photosReady &&
+      _task == null &&
+      !_sharing;
 
   /// Renders the entry as it is on screen (title, date, status, first photo,
   /// markers and palette) and opens the share sheet. Only on this tap: the
@@ -807,7 +821,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   label: l10n.diaryDelete,
                   icon: InkIcons.trash2,
                   destructive: true,
-                  enabled: !_saving && _photosReady,
+                  enabled: _task == null && _photosReady,
                   onSelected: _delete,
                 ),
             ],
@@ -928,14 +942,16 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                 ),
                 if (_editablePage != null &&
                     _photos.any(
-                      (photo) => photo.name == _entry?.paintedPhoto,
+                      (photo) =>
+                          photo.name ==
+                          (_replacedPainting ?? _entry?.paintedPhoto),
                     )) ...[
                   const SizedBox(height: InkSpacing.buttonGap),
                   InkButton.secondary(
                     key: const ValueKey<String>('diary-continue-painting'),
                     label: l10n.diaryContinuePainting,
                     expand: true,
-                    onPressed: _continuing || _saving
+                    onPressed: _task != null || !_photosReady
                         ? null
                         : _continuePainting,
                   ),
@@ -1064,7 +1080,7 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                   key: const ValueKey<String>('diary-save'),
                   label: l10n.diarySave,
                   expand: true,
-                  loading: _saving,
+                  loading: _task == _EntryTask.saving,
                   onPressed: _canSave ? _save : null,
                 ),
               ],
@@ -1076,17 +1092,17 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
     _shownDirty = _hasChanges;
     return PopScope<bool>(
       // Back and the arrow of the bar end here: an entry with something
-      // unsaved asks before it goes; saving never lets go. With unsaved
-      // changes the swipe back of iOS is simply blocked (it never reaches
-      // this callback), so nothing is lost.
-      canPop: !_saving && !_shownDirty,
+      // unsaved asks before it goes; saving or deleting never lets go. With
+      // unsaved changes the swipe back of iOS is simply blocked (it never
+      // reaches this callback), so nothing is lost.
+      canPop: !_blocked && !_shownDirty,
       onPopInvokedWithResult: (bool didPop, bool? result) {
-        if (didPop || _saving) return;
+        if (didPop || _blocked) return;
         unawaited(_confirmDiscard());
       },
       child: ExcludeFocus(
-        excluding: _saving,
-        child: AbsorbPointer(absorbing: _saving, child: page),
+        excluding: _blocked,
+        child: AbsorbPointer(absorbing: _blocked, child: page),
       ),
     );
   }
@@ -1159,7 +1175,9 @@ class _ArtworkEntryPageState extends State<ArtworkEntryPage> {
                 key: ValueKey<String>('diary-photo-remove-$index'),
                 icon: InkIcons.x,
                 tooltip: context.l10n.diaryPhotoRemove,
-                onPressed: () => setState(() => _photos.removeAt(index)),
+                onPressed: _photosReady
+                    ? () => setState(() => _photos.removeAt(index))
+                    : null,
               ),
             ),
           ),

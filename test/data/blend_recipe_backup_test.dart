@@ -244,9 +244,15 @@ void main() {
       await a.blendRecipes.save(recipe(photo: 'used.jpg'));
       a.photos.put('used.jpg', jpeg(1));
       final Uint8List zip = await archive(a).exportArchive();
-      // Add an orphan photo to the archive by hand.
+      // Add an orphan photo to the archive by hand, and to its count.
       final Archive tampered = ZipDecoder().decodeBytes(zip)
-        ..addFile(ArchiveFile.bytes('photos/orphan.jpg', jpeg(5)));
+        ..addFile(ArchiveFile.bytes('photos/orphan.jpg', jpeg(5)))
+        ..addFile(
+          ArchiveFile.string(
+            'manifest.json',
+            '{"format":"ink-lab-backup","version":1,"photos":2}',
+          ),
+        );
       final Harness b = await harness();
       await archive(b).importArchive(ZipEncoder().encodeBytes(tampered));
       expect(b.photos.names, <String>{'used.jpg'});

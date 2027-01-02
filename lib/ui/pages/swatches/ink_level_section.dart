@@ -22,6 +22,7 @@ class InkLevelSection extends StatelessWidget {
     required this.onChanged,
     required this.note,
     required this.onEditNote,
+    this.blender = false,
   });
 
   final InkLevel level;
@@ -30,6 +31,9 @@ class InkLevelSection extends StatelessWidget {
   /// The refill note, or `null`.
   final String? note;
   final VoidCallback? onEditNote;
+
+  /// The colourless blender is a tool: nothing suggests it as a colour.
+  final bool blender;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +82,7 @@ class InkLevelSection extends StatelessWidget {
         _FixedHint(
           index: level.index,
           texts: <String>[
-            l10n.inkLevelFullNote,
+            blender ? l10n.inkLevelFullBlenderNote : l10n.inkLevelFullNote,
             l10n.inkLevelRunningOutNote,
             l10n.driedNote,
           ],

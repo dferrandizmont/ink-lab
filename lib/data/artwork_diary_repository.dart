@@ -32,7 +32,15 @@ abstract class ArtworkDiaryRepository {
 
   /// Adds [entry], or replaces the entry with the same id. Photos the old
   /// version had and the new one does not are deleted from the device.
-  Future<void> save(ArtworkEntry entry, {PageTryDraft? editablePage});
+  ///
+  /// An edit passes the entry it started from as [basedOn]. It fails, without
+  /// writing, when that entry is gone (a deleted entry never comes back) or
+  /// when it has since got a painting that this save would drop.
+  Future<void> save(
+    ArtworkEntry entry, {
+    PageTryDraft? editablePage,
+    ArtworkEntry? basedOn,
+  });
 
   /// Replaces the painted photo in place and keeps the entry's other fields.
   Future<String> repaint(
@@ -112,7 +120,9 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       ),
     );
     if (draftStore != null) {
-      _photoReferences.draftNames = draftStore.referencedNames;
+      _photoReferences
+        ..draftNames = draftStore.referencedNames
+        ..draftRevision = () => draftStore.revision;
     }
   }
 
@@ -206,6 +216,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
       if (!matchesBackup && (canRepairBackup || !_damage.damaged)) {
         // Repair runs after any damaged backup has been set aside.
         await _refreshBackup(selected);
+        if (canRepairBackup && _backupCurrent) _damage.markBackupRepaired();
       }
       if (removeLegacy && (live != null || _backupCurrent)) {
         await _store.remove(storageKey);
@@ -216,8 +227,27 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
   });
 
   @override
-  Future<void> save(ArtworkEntry entry, {PageTryDraft? editablePage}) =>
-      _serial(() => _save(entry, editablePage));
+  Future<void> save(
+    ArtworkEntry entry, {
+    PageTryDraft? editablePage,
+    ArtworkEntry? basedOn,
+  }) => _serial(() {
+    if (basedOn != null) _checkEdit(entry, basedOn);
+    return _save(entry, editablePage);
+  });
+
+  void _checkEdit(ArtworkEntry entry, ArtworkEntry basedOn) {
+    final ArtworkEntry? stored = byId(entry.id);
+    if (stored == null) {
+      throw StateError('The Diary entry no longer exists');
+    }
+    final String? painting = stored.paintedPhoto;
+    if (painting != null &&
+        painting != basedOn.paintedPhoto &&
+        painting != entry.paintedPhoto) {
+      throw StateError('The Diary entry has a newer painting');
+    }
+  }
 
   Future<void> _save(ArtworkEntry entry, PageTryDraft? page) async {
     _damage.checkWritable();
@@ -395,6 +425,7 @@ final class StoredArtworkDiaryRepository implements ArtworkDiaryRepository {
     ]);
     await _writeLiveVerified(raw);
     _entries = normalized;
+    _photoReferences.changed();
     if (!_damage.damaged) await _refreshBackup(raw);
     _controller.add(_entries);
   }

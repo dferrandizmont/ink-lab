@@ -83,6 +83,7 @@ Future<void> _openApp(
       UserDataRecovery.setAsideKey,
       CustomMarkerService.journalKey,
       CustomMarkerService.journalStepsKey,
+      CustomMarkerService.supersededJournalKey,
       StoredCustomMarkerRepository.damagedNoticeKey,
     }),
   );
@@ -102,7 +103,7 @@ Future<void> _openApp(
   // The diary's photos live in the app's private documents folder.
   final photoStore = DirectoryArtworkPhotoStore(() async {
     final documents = await artworkDocumentsDirectory();
-    return Directory('${documents.path}/artworks');
+    return Directory('${documents.path}/$artworkPhotosFolder');
   });
   // The saved Try on a page draft (its files and the markers it names).
   final draftStore = PageTryDraftStore();
@@ -149,13 +150,23 @@ Future<void> _openApp(
     chartPrints.load(),
   ]);
   bool settingsLost = preferencesDamaged;
+  bool settingsCopied = true;
   if (!settingsLost && preferences.aheadIsEmpty) {
-    settingsLost =
-        await setAsideUnreadPreferences(await preferences.keys()) ||
-        await iosPreferencesSetAside();
+    final keys = await preferences.keys();
+    settingsLost = await setAsideUnreadPreferences(keys);
+    if (!settingsLost) {
+      settingsLost = await preferencesEmptiedAfterUse(keys);
+      // A file without bytes leaves nothing to keep.
+      settingsCopied = !settingsLost;
+    }
+    settingsLost = settingsLost || await iosPreferencesSetAside();
   }
   if (settingsLost) {
-    await recovery.rememberSetAside(preferences, preferencesFileSections);
+    await recovery.rememberSetAside(
+      preferences,
+      preferencesFileSections,
+      copied: settingsCopied,
+    );
   } else {
     settingsLost = await recovery.loadSetAside(preferences);
   }
@@ -183,8 +194,10 @@ Future<void> _openApp(
   } catch (_) {
     // The notice is shown again.
   }
-  final suspendCleanup = interruptedRestore || recovery.photoOwnersDamaged;
-  ArtworkPhotoReferences.of(photoStore).cleanupSuspended = suspendCleanup;
+  final suspendCleanup = RecoveryProtection.holds(
+    interruptedRestore: interruptedRestore,
+    recovery: recovery,
+  );
   if (!suspendCleanup) {
     unawaited(PhotoPickerCache.platform.removeCopies());
     unawaited(removeExpiredPageTryShares());
@@ -211,21 +224,24 @@ Future<void> _openApp(
     draftMarkerIds: draftStore.markerIdsInUse,
     journalPending: suspendCleanup && hasCustomJournal,
   );
-  // An operation the app was killed in the middle of is rolled back, and
-  // photos kept for an Undo that can no longer happen are let go, before the
-  // wishlist sync takes its first baseline and before the UI opens.
-  if (!suspendCleanup) {
-    await recoverStartupCustomMarkers(
+  // Unless something is uncertain, an operation the app was killed in the
+  // middle of is rolled back, and photos kept for an Undo that can no longer
+  // happen are let go, before the wishlist sync takes its first baseline and
+  // before the UI opens.
+  final recoveryProtection = RecoveryProtection(
+    references: ArtworkPhotoReferences.of(photoStore),
+    restoreState: restoreState,
+    recovery: recovery,
+    interruptedRestore: interruptedRestore,
+    recoverCustomMarkers: () => recoverStartupCustomMarkers(
       markers,
       settings,
       customMarkerService.recover,
-    );
-  }
-  if (!suspendCleanup &&
-      !recovery.damaged.contains(UserData.wishlist) &&
-      !recovery.damaged.contains(UserData.settings)) {
-    wishlistSync.start();
-  }
+    ),
+    startWishlistSync: wishlistSync.start,
+    retryPendingDeletes: artworkDiary.retryPendingDeletes,
+  );
+  await recoveryProtection.lift();
   // The "Idea of the day" home-screen widget (Android): keep its data current
   // and open the idea it was tapped on. Both do nothing elsewhere.
   IdeaWidgetSync(settings: settings, markers: markers, dried: dried).start();
@@ -252,6 +268,7 @@ Future<void> _openApp(
       wishlistSync: wishlistSync,
       restoreState: restoreState,
       interruptedRestore: interruptedRestore,
+      recoveryProtection: recoveryProtection,
       dataRecovery: recovery,
       errorLog: errorLog,
       reviewPrompt: ReviewPrompt(

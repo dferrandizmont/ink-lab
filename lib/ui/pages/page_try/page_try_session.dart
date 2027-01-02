@@ -70,6 +70,20 @@ enum PageTryDraftCleanup {
   superseded,
 }
 
+/// How the draft of the page stands against what is on screen.
+enum PageTryDraftState {
+  /// There is no page, or nothing of it needs writing.
+  none,
+
+  /// There are changes the next write takes.
+  pending,
+  saving,
+  saved,
+
+  /// The last write failed: the changes are only in memory.
+  failed,
+}
+
 /// The marker at a point on the page. A stored ID can outlive its catalogue.
 typedef PageTryZoneMarker = ({
   int generation,
@@ -133,6 +147,17 @@ PageQuadSuggestion? _detectTransferredCorners(
 /// 1 is the engine's default.
 const List<double> pageTryBradleyT = <double>[0.22, 0.15, 0.10, 0.06];
 
+/// The waits before a failed draft is written again; the last one repeats.
+const List<Duration> _draftRetryWaits = <Duration>[
+  Duration(seconds: 5),
+  Duration(seconds: 15),
+  Duration(seconds: 30),
+  Duration(seconds: 60),
+];
+
+/// How long leaving the page waits for its draft.
+const Duration _draftFlushLimit = Duration(seconds: 3);
+
 /// How many tiles are asked of the engine, and kept in flight, at once.
 const int _tileBatch = 6;
 
@@ -184,6 +209,12 @@ final class PageTrySession extends ChangeNotifier {
   final PageTryDraftStore? _draftStore;
   Timer? _draftTimer;
   Timer? _draftDeadline;
+  Timer? _draftRetry;
+
+  /// Writes failed in a row.
+  int _draftFailures = 0;
+  bool _draftWriting = false;
+  bool _draftWarning = false;
   bool _draftWriteQueued = false;
   bool _draftDirty = false;
   int _draftRevision = 0;
@@ -252,6 +283,39 @@ final class PageTrySession extends ChangeNotifier {
   void debugSetNotice(PageTryNotice? value) {
     _notice = value;
     notifyListeners();
+  }
+
+  /// Listeners are told when a write ends, well or badly.
+  PageTryDraftState get draftState {
+    if (_draftStore == null || !hasPage) return PageTryDraftState.none;
+    if (_draftWriting) return PageTryDraftState.saving;
+    if (_draftDirty) {
+      return _draftFailures > 0
+          ? PageTryDraftState.failed
+          : PageTryDraftState.pending;
+    }
+    return _storedDraft ? PageTryDraftState.saved : PageTryDraftState.none;
+  }
+
+  /// Whether to tell the user that the draft is not being saved, until a
+  /// write succeeds. A failure the first retry may fix is not worth it, and
+  /// neither is the draft of a page the Diary holds as it is.
+  bool get draftWarning =>
+      _draftWarning && hasPage && (_unsavedPage || _entryId == null);
+
+  /// Whether the user changed the page after the last copy of it was written.
+  bool get hasUnwrittenChanges =>
+      _draftStore != null && hasPage && _draftDirty && _unsavedPage;
+
+  /// Writes the draft now. Returns whether the page can be left with nothing
+  /// at risk; a write that takes too long counts as failed.
+  Future<bool> flushDraft() async {
+    Future<bool> flush() async {
+      await _chain(() => _writeDraft(leaving: true));
+      return !hasUnwrittenChanges || !await checkWorkToLose();
+    }
+
+    return flush().timeout(_draftFlushLimit, onTimeout: () => false);
   }
 
   bool get canOfferDraft =>
@@ -362,6 +426,8 @@ final class PageTrySession extends ChangeNotifier {
   int _appliedRevision = 0;
   int _paintRevision = 0;
   List<int> _zoneAreas = const <int>[];
+  List<PageZone>? _zones;
+  bool _loadingZones = false;
   final Map<int, String> _zoneMarkers = <int, String>{};
   final Map<String, MarkerColor> _paintMarkers = <String, MarkerColor>{};
   List<PrefilledZone> _prefilledZones = const [];
@@ -1045,6 +1111,46 @@ final class PageTrySession extends ChangeNotifier {
     });
   }
 
+  /// The zones of the page in reading order, for a screen reader: `null` until
+  /// [loadZones] has them.
+  List<PageZone>? get zones => _zones;
+
+  /// Asks the engine for [zones], once for each page.
+  Future<void> loadZones() async {
+    final engine = _engine;
+    if (_zones != null || _loadingZones || !hasPage) return;
+    if (engine == null || engine.isClosed) return;
+    _loadingZones = true;
+    final generation = _generation;
+    try {
+      final zones = await engine.zoneList();
+      if (generation != _generation) return;
+      _zones = zones;
+      notifyListeners();
+    } on LineArtEngineException {
+      // The page was released: it is asked again when it is back.
+    } finally {
+      _loadingZones = false;
+    }
+  }
+
+  /// What is on [zone]: `null` while it is unpainted. The marker is `null` when
+  /// the catalogue lost it or has yet to load.
+  ({MarkerColor? marker})? paintOfZone(int zone) {
+    final assignment = _zoneMarkers[zone];
+    return assignment == null
+        ? null
+        : (marker: _markerById(PageTryDraft.markerId(assignment)));
+  }
+
+  MarkerColor? _markerById(String id) =>
+      _paintMarkers[id] ??
+      _collection?.catalogues.values
+          .expand((colors) => colors)
+          .where((marker) => marker.colorId == id)
+          .firstOrNull ??
+      sourceColors.where((marker) => marker.colorId == id).firstOrNull;
+
   /// Resolves the painted zone as a tap would. Unpainted points return null.
   /// If the catalogue has yet to load or lost the marker, its ID still works.
   Future<PageTryZoneMarker?> markerAt(int x, int y) async {
@@ -1059,13 +1165,7 @@ final class PageTrySession extends ChangeNotifier {
         final assignment = _zoneMarkers[zone];
         if (zone == null || assignment == null) return null;
         final id = PageTryDraft.markerId(assignment);
-        final marker =
-            _paintMarkers[id] ??
-            _collection?.catalogues.values
-                .expand((colors) => colors)
-                .where((marker) => marker.colorId == id)
-                .firstOrNull ??
-            sourceColors.where((marker) => marker.colorId == id).firstOrNull;
+        final marker = _markerById(id);
         return (
           generation: generation,
           zone: zone,
@@ -1482,6 +1582,18 @@ final class PageTrySession extends ChangeNotifier {
 
   /// Rebuilds the page released by [suspend].
   Future<void> resume() => _chain(() async {
+    await _resume();
+    // A draft that could not be written is tried again at once.
+    if (_draftFailures > 0 &&
+        _draftDirty &&
+        hasPage &&
+        !_disposed &&
+        !_draftWriteQueued) {
+      _queueDraftWrite();
+    }
+  });
+
+  Future<void> _resume() async {
     if (!_suspended) return;
     final PageTryDraft? snapshot = _snapshot;
     if (snapshot == null) {
@@ -1491,7 +1603,7 @@ final class PageTrySession extends ChangeNotifier {
       return;
     }
     await _restoreFrom(snapshot);
-  });
+  }
 
   /// Opens a standalone snapshot without taking ownership of the draft file.
   Future<void> restoreFrom(LineArtSnapshot snapshot) => _chain(() async {
@@ -1729,7 +1841,7 @@ final class PageTrySession extends ChangeNotifier {
 
   void _scheduleDraft({bool markUnsaved = true}) {
     if (markUnsaved) _unsavedPage = true;
-    if (_draftStore == null) return;
+    if (_disposed || _draftStore == null) return;
     _draftDirty = true;
     _draftRevision++;
     if (_draftWriteQueued) return;
@@ -1743,10 +1855,18 @@ final class PageTrySession extends ChangeNotifier {
     _draftTimer = null;
     _draftDeadline?.cancel();
     _draftDeadline = null;
+    _draftRetry?.cancel();
+    _draftRetry = null;
+  }
+
+  void _forgetDraftFailures() {
+    _draftFailures = 0;
+    _draftWarning = false;
   }
 
   void _queueDraftWrite() {
     _cancelDraftTimers();
+    if (_disposed) return;
     _draftWriteQueued = true;
     unawaited(
       _chain(() {
@@ -1756,19 +1876,31 @@ final class PageTrySession extends ChangeNotifier {
     );
   }
 
-  Future<void> _writeDraft() async {
+  Future<void> _writeDraft({bool leaving = false}) async {
     _cancelDraftTimers();
     final PageTryDraftStore? store = _draftStore;
     if (_disposed || store == null || !_draftDirty) return;
     final int revision = _draftRevision;
+    _draftWriting = true;
     try {
       final PageTryDraft? draft = await capturePage();
       if (draft == null) return;
       await store.write(draft);
       _storedDraft = true;
       if (_draftRevision == revision) _draftDirty = false;
+      _forgetDraftFailures();
     } catch (_) {
-      // Keep the in-memory page, and give the next edit or pause a retry.
+      // The page stays in memory and the last good draft in the store. While
+      // the page is open it is tried again; otherwise, when it comes back.
+      _draftFailures++;
+      if (leaving || _suspended || _draftFailures > 1) _draftWarning = true;
+      if (!_suspended && !_disposed) {
+        final int wait = _draftFailures.clamp(1, _draftRetryWaits.length) - 1;
+        _draftRetry = Timer(_draftRetryWaits[wait], _queueDraftWrite);
+      }
+    } finally {
+      _draftWriting = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -1823,6 +1955,7 @@ final class PageTrySession extends ChangeNotifier {
       }
       _cancelDraftTimers();
       _draftDirty = false;
+      _forgetDraftFailures();
     } catch (_) {
       // Link the retained copy to the saved revision as a clean draft.
       _draftDirty = true;
@@ -1904,6 +2037,7 @@ final class PageTrySession extends ChangeNotifier {
 
   Future<void> _dropPage({bool loadingPhoto = false}) async {
     _cancelDraftTimers();
+    _forgetDraftFailures();
     _draftDirty = false;
     _storedDraft = false;
     _entryId = null;
@@ -1931,6 +2065,7 @@ final class PageTrySession extends ChangeNotifier {
     _appliedRevision = 0;
     _paintRevision = 0;
     _zoneAreas = const <int>[];
+    _zones = null;
     _zoneMarkers.clear();
     _paintMarkers.clear();
     _prefilledZones = const [];

@@ -484,6 +484,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{One unreadable photo was skipped.} other{{count} unreadable photos were skipped.}}'**
   String settingsBackupPhotosOmitted(int count);
 
+  /// No description provided for @settingsBackupPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share an incomplete backup?'**
+  String get settingsBackupPartialTitle;
+
+  /// No description provided for @settingsBackupPartialShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share anyway'**
+  String get settingsBackupPartialShare;
+
+  /// No description provided for @settingsBackupMissingPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{One photo is missing from this backup.} other{{count} photos are missing from this backup.}}'**
+  String settingsBackupMissingPhotos(int count);
+
+  /// No description provided for @settingsBackupMissingPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{You won’t be able to continue one painting from this backup: its editable page is missing.} other{You won’t be able to continue {count} paintings from this backup: their editable pages are missing.}}'**
+  String settingsBackupMissingPages(int count);
+
+  /// No description provided for @settingsRestoreLosesPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{If you import it, you can no longer continue one painting that is still editable on this device.} other{If you import it, you can no longer continue {count} paintings that are still editable on this device.}}'**
+  String settingsRestoreLosesPages(int count);
+
   /// No description provided for @settingsBackupFileRestored.
   ///
   /// In en, this message translates to:
@@ -14047,6 +14077,12 @@ abstract class AppLocalizations {
   /// **'Full: Match, Palette and Ideas can suggest it.'**
   String get inkLevelFullNote;
 
+  /// No description provided for @inkLevelFullBlenderNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Full: a tool to soften joins. It is not suggested as a colour.'**
+  String get inkLevelFullBlenderNote;
+
   /// No description provided for @inkLevelRunningOutNote.
   ///
   /// In en, this message translates to:
@@ -14515,6 +14551,42 @@ abstract class AppLocalizations {
   /// **'Paint'**
   String get pageTryToolPaint;
 
+  /// No description provided for @pageTryCanvasZonesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up or down to change zone. Double tap to paint or erase it.'**
+  String get pageTryCanvasZonesHint;
+
+  /// No description provided for @pageTryZoneValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone {zone} of {zones}, {place}, {colour}'**
+  String pageTryZoneValue(int zone, int zones, String place, String colour);
+
+  /// Screen reader: where a zone is on the page, on a 3 by 3 grid.
+  ///
+  /// In en, this message translates to:
+  /// **'{place, select, topLeft{top left} topCentre{top centre} topRight{top right} middleLeft{centre left} middleCentre{in the centre} middleRight{centre right} bottomLeft{bottom left} bottomCentre{bottom centre} bottomRight{bottom right} other{in the centre}}'**
+  String pageTryZonePlace(String place);
+
+  /// No description provided for @pageTryZoneUnpainted.
+  ///
+  /// In en, this message translates to:
+  /// **'unpainted'**
+  String get pageTryZoneUnpainted;
+
+  /// No description provided for @pageTryZonesForwardTen.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward 10 zones'**
+  String get pageTryZonesForwardTen;
+
+  /// No description provided for @pageTryZonesBackTen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back 10 zones'**
+  String get pageTryZonesBackTen;
+
   /// No description provided for @pageTryToolErase.
   ///
   /// In en, this message translates to:
@@ -14556,6 +14628,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start another'**
   String get pageTryNewConfirm;
+
+  /// No description provided for @pageTryDraftSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your latest changes aren’t saved. Check your free space.'**
+  String get pageTryDraftSaveFailed;
+
+  /// No description provided for @pageTryLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without saving?'**
+  String get pageTryLeaveTitle;
+
+  /// No description provided for @pageTryLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your latest changes could not be saved. If the app closes, they will be lost.'**
+  String get pageTryLeaveBody;
+
+  /// No description provided for @pageTryLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave anyway'**
+  String get pageTryLeaveConfirm;
 
   /// No description provided for @pageTryViewTitle.
   ///

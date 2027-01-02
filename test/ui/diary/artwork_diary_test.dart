@@ -71,6 +71,55 @@ Future<void> _openMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Lets a test hold the next write of the diary, or make it fail.
+final class _ControlledStorage implements ArtworkDiaryStorage {
+  final ArtworkDiaryStorage _storage = InMemoryArtworkDiaryStorage();
+  Completer<void>? held;
+  bool fail = false;
+
+  @override
+  Future<String?> read({bool backup = false}) => _storage.read(backup: backup);
+
+  @override
+  Future<void> write(String json, {bool backup = false}) async {
+    await held?.future;
+    if (fail) throw const DataStoreException('the disk is full');
+    await _storage.write(json, backup: backup);
+  }
+}
+
+/// Opens an entry with a photo and confirms its deletion.
+Future<
+  ({
+    StoredArtworkDiaryRepository diary,
+    InMemoryArtworkPhotoStore photos,
+    String photo,
+  })
+>
+_confirmDelete(
+  WidgetTester tester,
+  _ControlledStorage storage,
+  void Function() beforeConfirm,
+) async {
+  final photos = InMemoryArtworkPhotoStore();
+  final diary = StoredArtworkDiaryRepository(
+    InMemoryKeyValueStore(),
+    photos: photos,
+    storage: storage,
+  );
+  final String photo = await diary.addPhoto(tinyPng);
+  await diary.save(entry(photos: [photo]));
+  await pumpDiary(tester, diary: diary);
+  await _openEntry(tester, 'e1');
+  await _openMenu(tester);
+  await tester.tap(key('diary-delete'));
+  await tester.pumpAndSettle();
+  beforeConfirm();
+  await tester.tap(find.text(l10n.diaryDeleteConfirm));
+  await tester.pumpAndSettle();
+  return (diary: diary, photos: photos, photo: photo);
+}
+
 void main() {
   testWidgets(
     'the unfinished filter follows live entries and keeps global statistics',
@@ -321,6 +370,201 @@ void main() {
       expect(await photos.read('original.jpg'), tinyPng);
     },
   );
+
+  for (final missing in [false, true]) {
+    testWidgets(
+      missing
+          ? 'a new painting with no file is dropped, as when the form opens'
+          : 'a failed read of the new painting blocks saving and loses nothing',
+      (tester) async {
+        final editable = (await tester.runAsync(editablePageFixture))!;
+        final photos = TemporaryPhotoRead()
+          ..failNext = false
+          ..photos.put('old.jpg', tinyPng);
+        final diary = StoredArtworkDiaryRepository(
+          InMemoryKeyValueStore(),
+          photos: photos,
+          storage: InMemoryArtworkDiaryStorage(),
+        );
+        final session = PageTrySession();
+        PageTrySession.shared = session;
+        addTearDown(() {
+          PageTrySession.shared = null;
+          session.dispose();
+        });
+        await tester.runAsync(
+          () => diary.save(
+            ArtworkEntry(
+              id: 'painted',
+              title: 'Painted',
+              date: DateTime(2026, 10, 4),
+              notes: 'First layer',
+              photos: const ['old.jpg'],
+              paintedPhoto: 'old.jpg',
+              createdAtEpochMs: 1,
+            ),
+            editablePage: editable,
+          ),
+        );
+        await pumpDiary(
+          tester,
+          diary: diary,
+          picker: FakeImagePickerService(PhotoPicked(tinyPng)),
+        );
+        await _openEntry(tester, 'painted');
+        final resume = key('diary-continue-painting');
+        await settle(tester, () => resume.evaluate().isNotEmpty);
+        // Typed and added before painting, not saved yet.
+        await tester.enterText(key('diary-title'), 'Painted twice');
+        await _tapKey(tester, 'diary-photo-gallery');
+        expect(key('diary-photo-1'), findsOneWidget);
+
+        await tester.ensureVisible(resume);
+        await tester.tap(resume);
+        await settle(
+          tester,
+          () =>
+              find.byType(PageTryPage).evaluate().isNotEmpty &&
+              session.hasPage &&
+              !session.loadingTiles,
+        );
+        await tester.pumpAndSettle();
+        final String revision = (await tester.runAsync(
+          () => diary.repaint('painted', tinyPng, editable, const [
+            'ohuhu_oahu:R1',
+          ], expectedPaintedPhoto: 'old.jpg'),
+        ))!;
+        if (missing) {
+          await photos.photos.delete(revision);
+        } else {
+          photos.unreadable.add(revision);
+        }
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(PageTryPage), findsNothing);
+        final retry = find.text(l10n.commonTryAgain);
+        await settle(
+          tester,
+          () => retry.evaluate().isNotEmpty || _canSave(tester),
+        );
+        await tester.pumpAndSettle();
+
+        if (missing) {
+          expect(retry, findsNothing);
+          expect(key('diary-photo-0'), findsOneWidget);
+          expect(key('diary-photo-1'), findsNothing);
+          expect(_canSave(tester), isTrue);
+          return;
+        }
+        expect(retry, findsOneWidget);
+        expect(_canSave(tester), isFalse);
+        await tester.enterText(key('diary-notes'), 'Second layer');
+        // The form cannot be left without asking, nor its photos taken out.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.diaryKeepEditing));
+        await tester.pumpAndSettle();
+        await _tapKey(tester, 'diary-photo-remove-0');
+        expect(key('diary-photo-1'), findsOneWidget);
+        // It fails again: everything stays as it is.
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(retry, findsOneWidget);
+        expect(_canSave(tester), isFalse);
+        expect(diary.byId('painted')?.paintedPhoto, revision);
+
+        photos.unreadable.clear();
+        await tester.tap(retry);
+        await settle(tester, () => _canSave(tester));
+        await tester.pumpAndSettle();
+        expect(retry, findsNothing);
+        expect(
+          tester.widget<TextField>(key('diary-title')).controller!.text,
+          'Painted twice',
+        );
+        expect(
+          tester.widget<TextField>(key('diary-notes')).controller!.text,
+          'Second layer',
+        );
+        expect(key('diary-photo-1'), findsOneWidget);
+        expect(resume, findsOneWidget);
+        await tester.ensureVisible(key('diary-save'));
+        await tester.tap(key('diary-save'));
+        await settle(
+          tester,
+          () => diary.byId('painted')?.title == 'Painted twice',
+        );
+        await tester.pumpAndSettle();
+
+        final ArtworkEntry saved = diary.byId('painted')!;
+        expect(saved.title, 'Painted twice');
+        expect(saved.notes, 'Second layer');
+        expect(saved.markerIds, ['ohuhu_oahu:R1']);
+        expect(saved.paintedPhoto, revision);
+        expect(saved.photos, hasLength(2));
+        expect(saved.photos.first, revision);
+        expect(await photos.read(revision), tinyPng);
+        expect(
+          await tester.runAsync(() => diary.editablePage('painted')),
+          isNotNull,
+        );
+      },
+    );
+  }
+
+  testWidgets('a deletion in progress blocks the form and closes only it', (
+    tester,
+  ) async {
+    final storage = _ControlledStorage();
+    final h = await _confirmDelete(
+      tester,
+      storage,
+      () => storage.held = Completer<void>(),
+    );
+    expect(h.diary.entries, hasLength(1));
+    expect(_canSave(tester), isFalse);
+    await tester.tap(key('diary-save'), warnIfMissed: false);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(ArtworkEntryPage.pageKey), findsOneWidget);
+    expect(find.text(l10n.diaryDiscardTitle), findsNothing);
+
+    // Another page comes up before the deletion ends.
+    final navigator = Navigator.of(
+      tester.element(find.byKey(ArtworkEntryPage.pageKey)),
+    );
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('Another page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    storage.held!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Another page'), findsOneWidget);
+    expect(h.diary.entries, isEmpty);
+    expect(h.photos.names, isEmpty);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(ArtworkEntryPage.pageKey), findsNothing);
+    expect(find.text(l10n.diaryEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('a failed deletion says so and keeps the entry', (tester) async {
+    final storage = _ControlledStorage();
+    final h = await _confirmDelete(tester, storage, () => storage.fail = true);
+    expect(find.text(l10n.customOperationFailed), findsOneWidget);
+    expect(find.byKey(ArtworkEntryPage.pageKey), findsOneWidget);
+    expect(h.diary.entries.single.photos, [h.photo]);
+    expect(h.photos.names, {h.photo});
+
+    storage.fail = false;
+    expect(_canSave(tester), isTrue);
+    await _tapKey(tester, 'diary-save');
+    expect(h.diary.entries.single.photos, [h.photo]);
+    expect(find.byKey(ArtworkEntryPage.pageKey), findsNothing);
+  });
 
   group('the Diary segment of the Ideas tab', () {
     testWidgets('sits next to Ideas and shows the empty state', (

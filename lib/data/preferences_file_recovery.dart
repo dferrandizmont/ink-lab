@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:path_provider/path_provider.dart';
 
+import 'artwork_diary_storage.dart';
+import 'blend_recipe_repository.dart';
+import 'custom_marker_repository.dart';
 import 'user_data_recovery.dart';
 
 /// Everything that lives in the preferences file.
@@ -47,6 +50,38 @@ Future<bool> setAsideUnreadPreferences(
   return _setAside(directory, onlyWithBytes: true);
 }
 
+/// Whether the preferences file is there without a single byte although the
+/// app has been used. A healthy store without values is an empty file too, so
+/// only the user's own documents and photos tell the two apart: a first start
+/// writes none of them, and by the time they exist there are preferences.
+///
+/// Nothing is set aside: there is nothing to keep.
+Future<bool> preferencesEmptiedAfterUse(
+  Set<String> keys, {
+  Future<Directory> Function() directory = getApplicationSupportDirectory,
+  Future<Directory> Function() documents = artworkDocumentsDirectory,
+  bool? android,
+}) async {
+  if (!(android ?? Platform.isAndroid) || keys.isNotEmpty) return false;
+  try {
+    final File file = await _preferencesFile(directory);
+    if (!await file.exists() || await file.length() != 0) return false;
+    final Directory own = await documents();
+    for (final String name in const <String>[
+      FileArtworkDiaryStorage.fileName,
+      StoredBlendRecipeRepository.fileName,
+      FileCustomCatalogStorage.fileName,
+    ]) {
+      if (await File('${own.path}/$name').exists()) return true;
+    }
+    final Directory photos = Directory('${own.path}/$artworkPhotosFolder');
+    return await photos.exists() &&
+        await photos.list(recursive: true).any((entry) => entry is File);
+  } on Exception {
+    return false;
+  }
+}
+
 /// iOS deletes a preferences file it cannot parse before any Dart code runs.
 /// `ios/Runner/main.swift` renames it first, next to the original, to
 /// `<bundle id>.plist.damaged-<ms>`. This says whether such a copy is there.
@@ -72,15 +107,18 @@ Future<bool> iosPreferencesSetAside({
 
 final RegExp _iosCopy = RegExp(r'\.plist\.damaged-\d+$');
 
+Future<File> _preferencesFile(Future<Directory> Function() directory) async =>
+    File(
+      '${(await directory()).path}/datastore/'
+      'FlutterSharedPreferences.preferences_pb',
+    );
+
 Future<bool> _setAside(
   Future<Directory> Function() directory, {
   bool onlyWithBytes = false,
 }) async {
   try {
-    final Directory support = await directory();
-    final File file = File(
-      '${support.path}/datastore/FlutterSharedPreferences.preferences_pb',
-    );
+    final File file = await _preferencesFile(directory);
     if (!await file.exists()) return false;
     if (onlyWithBytes && await file.length() == 0) return false;
     final int now = DateTime.now().millisecondsSinceEpoch;

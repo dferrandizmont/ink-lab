@@ -248,7 +248,12 @@ final class CustomMarkerService {
   /// point: from then on the operation is never rolled back.
   static const String journalStepsKey = 'custom_marker_journal_steps';
 
-  /// A journal that could not be read, kept aside.
+  /// The journal a restore replaced the custom markers over. It is never
+  /// rolled back: what it knows is older than the data. Kept as a copy of the
+  /// journal, so a later one is not taken for it.
+  static const String supersededJournalKey = 'custom_marker_journal.superseded';
+
+  /// A journal that could not be read, or was superseded, kept aside.
   static const String damagedJournalKey = 'custom_marker_journal.damaged';
 
   /// [journalStepsKey] after a rollback finished: only the clearing is left.
@@ -279,13 +284,48 @@ final class CustomMarkerService {
 
   /// Runs [action] alone in the queue of custom operations. Backup restore
   /// runs inside it, so a restore never interleaves with a custom operation.
-  Future<T> exclusive<T>(Future<T> Function() action) {
+  ///
+  /// A restore passes [recoverJournal] false: it must stay possible whatever
+  /// the journal is like, and must not change anything before it starts.
+  Future<T> exclusive<T>(
+    Future<T> Function() action, {
+    bool recoverJournal = true,
+  }) {
     final Future<T> result = _queue.then((_) async {
-      if (_journalLeft) await _recoverJournal(rethrowFailure: true);
+      if (recoverJournal && _journalLeft) {
+        await _recoverJournal(rethrowFailure: true);
+      }
       return action();
     });
     _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
+  }
+
+  /// A restore is about to replace the custom markers: from here on a journal
+  /// left by an earlier operation is not rolled back, even if the app is
+  /// killed half-way. [keepJournal] takes it back when the restore fails, and
+  /// [dropJournal] ends it when the restore is committed. `false` when there
+  /// is nothing to take back: no journal, or an earlier restore that never
+  /// finished had already superseded it.
+  Future<bool> supersedeJournal() async {
+    final String? raw = await _store.getString(journalKey);
+    if (raw == null || raw == await _store.getString(supersededJournalKey)) {
+      return false;
+    }
+    await _store.setString(supersededJournalKey, raw);
+    return true;
+  }
+
+  Future<void> keepJournal() => _store.remove(supersededJournalKey);
+
+  /// Never throws: a superseded journal that stays is set aside later.
+  Future<void> dropJournal() async {
+    try {
+      if (await _store.containsKey(journalKey)) await _clearJournal();
+      _journalLeft = false;
+    } catch (_) {
+      _journalLeft = true;
+    }
   }
 
   /// [exclusive] for an operation that writes custom markers: refused while
@@ -349,7 +389,9 @@ final class CustomMarkerService {
         _journalLeft = false;
         return;
       }
-      final _Receipt? receipt = _readReceipt(raw);
+      final bool superseded =
+          await _store.getString(supersededJournalKey) == raw;
+      final _Receipt? receipt = superseded ? null : _readReceipt(raw);
       if (receipt == null) {
         // It cannot be rolled back. It is kept aside (with the photos it may
         // have detached: the start-up sweep leaves them while it is there)
@@ -1378,6 +1420,7 @@ final class CustomMarkerService {
   Future<void> _clearJournal() async {
     await _store.remove(journalKey);
     await _store.remove(journalStepsKey);
+    await _store.remove(supersededJournalKey);
   }
 
   CustomCatalog _next(

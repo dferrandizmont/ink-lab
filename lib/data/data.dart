@@ -26,6 +26,7 @@ export 'key_value_store.dart';
 export 'marker_extras_repository.dart';
 export 'onboarding_draft.dart';
 export 'own_color_repository.dart';
+export 'recovery_protection.dart';
 export 'restore_state.dart';
 export 'review_prompt.dart';
 export 'saved_palette_repository.dart';

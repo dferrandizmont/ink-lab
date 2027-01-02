@@ -92,6 +92,29 @@ void main() {
       expect(storage.backupWrites, 0);
     });
 
+    for (final (label, live, backup, held) in [
+      ('a damaged copy of a whole document', true, false, false),
+      ('a document recovered from its copy', false, true, true),
+    ]) {
+      test('$label ${held ? 'stays' : 'is not'} protected', () async {
+        final storage = _FlakyStorage();
+        final whole = jsonEncode([recipe().toJson()]);
+        await storage.write(live ? whole : '[unfinished');
+        await storage.write(backup ? whole : '[unfinished', backup: true);
+        final recovery = UserDataRecovery(deferStartupWrites: true);
+        final repository = StoredBlendRecipeRepository(
+          storage: storage,
+          photos: InMemoryArtworkPhotoStore(),
+          recovery: recovery,
+        );
+        await repository.load();
+        await recovery.finishStartup();
+        expect(repository.recipes.single.id, 'r1');
+        expect(recovery.unrecovered, isEmpty);
+        expect(recovery.photoOwnersDamaged, held);
+      });
+    }
+
     for (final (label, contents, unreadable) in [
       ('missing', null, false),
       ('stale', '[]', false),
@@ -113,6 +136,9 @@ void main() {
         expect(storage.backupWrites, 1);
         expect(await storage.read(backup: true), live);
         if (label == 'corrupt') expect(storage.preserved, [contents]);
+        // And the copy follows the next changes.
+        await repository.save(recipe(id: 'later'));
+        expect(await storage.read(backup: true), contains('later'));
       });
     }
 

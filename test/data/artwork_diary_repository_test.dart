@@ -506,6 +506,153 @@ void main() {
       },
     );
 
+    test('a hundred deletes read the recovery copies once per batch', () async {
+      final storage = _FaultyDiaryStorage();
+      final photos = InMemoryArtworkPhotoStore();
+      final pages = InMemoryArtworkPhotoStore();
+      final diary = StoredArtworkDiaryRepository(
+        InMemoryKeyValueStore(),
+        photos: photos,
+        storage: storage,
+        editablePages: pages,
+      );
+      int draftReads = 0;
+      ArtworkPhotoReferences.of(photos).draftNames = () async {
+        draftReads++;
+        return <String>{'p7.jpg'};
+      };
+      await diary.restore(<ArtworkEntry>[
+        for (int i = 0; i < 100; i++)
+          _entry(id: '$i', photos: ['p$i.jpg'], paintedPhoto: 'p$i.jpg'),
+      ]);
+      for (int i = 0; i < 100; i++) {
+        photos.put('p$i.jpg', _jpeg(1));
+        pages.put('p$i.jpg', _jpeg(1));
+      }
+      storage.reads.clear();
+      draftReads = 0;
+      await diary.restore(const <ArtworkEntry>[]);
+      // Still held by the draft; everything else goes.
+      expect(photos.names, {'p7.jpg'});
+      expect(pages.names, {'p7.jpg'});
+      // One batch of photos and one of pages.
+      expect(storage.reads, hasLength(2));
+      expect(draftReads, 2);
+    });
+
+    test('a change in the middle of a batch is read before going on', () async {
+      final photos = _HookedStore();
+      final references = ArtworkPhotoReferences.of(photos);
+      final live = <String>{};
+      final copy = <String>{};
+      int reads = 0;
+      references
+        ..register(ArtworkPhotoOwner.recipes, () => live)
+        ..registerRecovery(ArtworkPhotoOwner.recipes, () async {
+          reads++;
+          return (photos: {...copy}, pages: <String>{});
+        });
+      for (final name in ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']) {
+        photos.put(name, _jpeg(1));
+      }
+      photos.onDelete = (name) {
+        if (name != 'a.jpg') return;
+        // While the first file goes, a repository saves: one file is in use
+        // again and another one is only in its recovery copy.
+        live.add('b.jpg');
+        copy.add('c.jpg');
+        references.changed();
+      };
+      final kept = await references.deleteUnused([
+        'a.jpg',
+        'b.jpg',
+        'c.jpg',
+        'd.jpg',
+      ]);
+      expect(photos.names, {'b.jpg', 'c.jpg'});
+      expect(kept, ['c.jpg']);
+      expect(reads, 2);
+    });
+
+    test('a draft on its way to disk keeps every file', () async {
+      final temp = Directory.systemTemp.createTempSync('diary-draft-write');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final photos = InMemoryArtworkPhotoStore();
+      final diary = StoredArtworkDiaryRepository(
+        InMemoryKeyValueStore(),
+        photos: photos,
+        storage: InMemoryArtworkDiaryStorage(),
+        draftStore: PageTryDraftStore(directory: () async => temp),
+      );
+      photos.put('a.jpg', _jpeg(1));
+      await diary.save(_entry(photos: ['a.jpg']));
+
+      final reached = Completer<void>();
+      final resume = Completer<void>();
+      // The page that paints has a store of its own, stuck before its file.
+      final writing = PageTryDraftStore(
+        directory: () async {
+          if (!reached.isCompleted) reached.complete();
+          await resume.future;
+          return temp;
+        },
+      ).write(await editablePageFixture());
+      // From the very first moment, while the page is encoded, too.
+      expect(
+        await PageTryDraftStore(directory: () async => temp).referencedNames(),
+        isNull,
+      );
+      await reached.future;
+      await diary.delete('a1');
+      expect(photos.names, {'a.jpg'});
+
+      resume.complete();
+      await writing;
+      await diary.retryPendingDeletes();
+      expect(photos.names, isEmpty);
+
+      // A write that fails does not hold the files for good.
+      await expectLater(
+        PageTryDraftStore(
+          directory: () async => throw const FileSystemException('gone'),
+        ).write(await editablePageFixture()),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(
+        await PageTryDraftStore(directory: () async => temp).referencedNames(),
+        isNotNull,
+      );
+    });
+
+    test('the repositories and the draft announce their changes', () async {
+      final temp = Directory.systemTemp.createTempSync('diary-revision');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final draftStore = PageTryDraftStore(directory: () async => temp);
+      final photos = InMemoryArtworkPhotoStore();
+      final diary = StoredArtworkDiaryRepository(
+        InMemoryKeyValueStore(),
+        photos: photos,
+        storage: InMemoryArtworkDiaryStorage(),
+        draftStore: draftStore,
+      );
+      final recipes = StoredBlendRecipeRepository(
+        storage: InMemoryArtworkDiaryStorage(),
+        photos: photos,
+      );
+      final references = ArtworkPhotoReferences.of(photos);
+      final page = await editablePageFixture();
+      for (final change in <Future<void> Function()>[
+        () => diary.save(_entry()),
+        () => recipes.restore(const <BlendRecipe>[]),
+        // The page that paints has a store of its own.
+        () => PageTryDraftStore(directory: () async => temp).write(page),
+      ]) {
+        final before = references.revision;
+        await change();
+        expect(references.revision, greaterThan(before));
+      }
+    });
+
     test('an IPD2 draft blocks cleanup of unrelated JPEGs and pages too', () async {
       final temp = Directory.systemTemp.createTempSync('diary-draft-refs');
       addTearDown(() => temp.deleteSync(recursive: true));
@@ -639,6 +786,59 @@ void main() {
     },
   );
 
+  test('an edit never brings a deleted entry back', () async {
+    final h = _repo();
+    h.photos.put('paint.jpg', _jpeg(1));
+    final original = _entry(photos: ['paint.jpg'], paintedPhoto: 'paint.jpg');
+    await h.repo.save(original);
+    await h.repo.delete('a1');
+
+    await expectLater(
+      h.repo.save(
+        _entry(title: 'Edited', photos: ['paint.jpg']),
+        basedOn: original,
+      ),
+      throwsStateError,
+    );
+    expect(h.repo.entries, isEmpty);
+    expect(jsonDecode((await h.storage.read())!), isEmpty);
+
+    // Creating it again, as undo and restore do, is still possible.
+    await h.repo.save(original);
+    expect(h.repo.entries.single.id, 'a1');
+  });
+
+  test('an edit of an older revision cannot drop a newer painting', () async {
+    final h = _repo();
+    h.photos
+      ..put('old.jpg', _jpeg(1))
+      ..put('new.jpg', _jpeg(2));
+    final original = _entry(photos: ['old.jpg'], paintedPhoto: 'old.jpg');
+    final painted = _entry(photos: ['new.jpg'], paintedPhoto: 'new.jpg');
+    await h.repo.save(original);
+    await h.repo.save(painted, basedOn: original);
+    final before = await h.storage.read();
+
+    for (final stale in [
+      _entry(title: 'Edited'),
+      _entry(title: 'Edited', photos: ['old.jpg'], paintedPhoto: 'old.jpg'),
+      // The image stays, but not its editable page.
+      _entry(title: 'Edited', photos: ['new.jpg']),
+    ]) {
+      await expectLater(
+        h.repo.save(stale, basedOn: original),
+        throwsStateError,
+      );
+      expect(h.repo.entries.single, painted);
+      expect(await h.storage.read(), before);
+      expect(await h.photos.read('new.jpg'), _jpeg(2));
+    }
+
+    // Whoever saw the new painting can still take it out.
+    await h.repo.save(_entry(title: 'Edited'), basedOn: painted);
+    expect(h.repo.entries.single.photos, isEmpty);
+  });
+
   group('file storage and migration', () {
     late Directory temp;
     late FileArtworkDiaryStorage storage;
@@ -724,18 +924,24 @@ void main() {
             StoredArtworkDiaryRepository.storageKey: UserData.diary,
           });
 
-          await repository(store: prefs, documents: documents).load();
+          final diary = repository(store: prefs, documents: documents);
+          await diary.load();
           expect(documents.backupWrites, 0);
           expect(documents.preserved, isEmpty);
           await recovery.finishStartup();
 
-          expect(recovery.damaged, contains(UserData.diary));
+          // Repaired, there is nothing left to protect.
+          expect(recovery.photoOwnersDamaged, !canPreserve);
           expect(recovery.allCopiesKept, canPreserve);
           expect(documents.preserved, canPreserve ? [damaged] : isEmpty);
           expect(
             await documents.read(backup: true),
             canPreserve ? json() : damaged,
           );
+          if (!canPreserve) return;
+          // And the copy follows the next changes again.
+          await diary.save(_entry(id: 'later'));
+          expect(await documents.read(backup: true), contains('later'));
         },
       );
     }
@@ -1358,6 +1564,24 @@ final class _DeleteDeniedFile implements File {
   @override
   Future<File> delete({bool recursive = false}) async {
     throw PathAccessException(_file.path, const OSError('access denied'));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Runs [onDelete] while a file is being deleted.
+final class _HookedStore implements ArtworkPhotoStore {
+  final _inner = InMemoryArtworkPhotoStore();
+  void Function(String name) onDelete = (_) {};
+
+  Set<String> get names => _inner.names;
+  void put(String name, Uint8List bytes) => _inner.put(name, bytes);
+
+  @override
+  Future<void> delete(String name) async {
+    await _inner.delete(name);
+    onDelete(name);
   }
 
   @override
